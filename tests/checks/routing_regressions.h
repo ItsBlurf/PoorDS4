@@ -1,0 +1,151 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Included only by the host routing harness. */
+static void setup(unsigned first){
+ memset(g_game_bridge_slot_seq,0,sizeof g_game_bridge_slot_seq);
+ memset(g_game_bridge_slot_packets,0,sizeof g_game_bridge_slot_packets);
+ g_game_bridge_direct_seq=g_game_bridge_direct_packets=0;
+ reader_error_mask=frozen_mask=reject_write=unstable=0;
+ memset(&focus,0,sizeof focus);
+ memset(table_memory,0,sizeof table_memory);native_present=0;
+ int32_t handles[4]={-1,-1,-1,-1};uint32_t sony[4]={0},matches[4]={0};
+ handles[first]=0x05000700+first;matches[first]=1;
+ initialize(handles[first],first,handles,sony,matches);
+ full_game.client_binding_magic=POORDS4_CLIENT_BINDING_MAGIC;
+ full_game.client_table=(intptr_t)table_memory;full_game.client_stride=0x5c8;
+ full_game.client_primary_slot=first;game.slots[0].reserved[2]=POORDS4_CLIENT_BINDING_MAGIC;
+ for(int i=0;i<4;i++){g_game_reader_slots[i]=-1;full_game.client_users[i]=-1;}
+ full_game.client_users[first]=11;full_game.client_users[1-first]=22;g_game_reader_slots[1-first]=1;
+ live_client(first,0x5c8,11,0x05000700+first,0);
+ live_client(1-first,0x5c8,22,0x05000700+1-first,0);
+ reader_available_mask=2;
+ make_neutral_connected_pad(&primary);primary.buttons=0x4000;primary.timestamp=700;primary.count=3;
+ secondary=primary; secondary.buttons=0x80;secondary.timestamp=900;
+}
+static PoorDS4GameBridgeStatus status;
+static void feed(unsigned slot) {feed_multi_controller_slots(99,1,42,(intptr_t)&game,1,slot,&status,&focus);}
+static int partial_joins(void){
+ int tested=0,bad=0;
+ for (int mix=0;mix<=1;mix++)for(int n=2;n<=4-mix;n++){
+  int runs=0,lost=0,all=0,none=0,partial=0;
+  for(int i=1;i<=n;i++)for(int j=1;j<=(n>=3?n:1);j++)for(int k=1;k<=(n==4?n:1);k++){
+   if(i==1 || (n>2 && (j==1 || j==i)) || (n==4 && (k==1 || k==i || k==j)))continue;
+   int ordering[4]={1,i,j,k};
+   for(unsigned mask=0;mask<(1u<<(n-1));mask++){
+    setup(0);memset(table_memory,0,sizeof table_memory);native_present=mix;
+    for(int slot=0;slot<4;slot++)g_reader_users[slot]=slot<n?(slot+1)*11:-1;
+    if(mix)live_client(0,fixture_stride,55,0x05000700,1);
+    for(int slot=0;slot<n;slot++)if(!slot || (mask&(1u<<(slot-1))))live_client(slot+mix,fixture_stride,11*ordering[slot],0x05000700+slot+mix,0);
+    int32_t h=-1,index=-1,handles[4]={-1,-1,-1,-1},users[4];uint32_t sony[4]={0},matches[4]={0};
+    CHECK(game_bridge_select_pad_handle(42,table_address-0x20018,1,11,mix,-1,&h,&index,handles,sony,matches)==0);
+    int endpoint=game_bridge_prepare_client_bindings(11,&h,&index,handles,sony,matches,users);
+    CHECK(endpoint==mix);
+    initialize(h,index,handles,sony,matches);
+    full_game.client_binding_magic=POORDS4_CLIENT_BINDING_MAGIC;
+    full_game.client_table=(intptr_t)table_memory;full_game.client_stride=fixture_stride;
+    full_game.client_primary_slot=(unsigned)endpoint;game.slots[0].reserved[2]=POORDS4_CLIENT_BINDING_MAGIC;
+    memcpy(full_game.client_users,users,sizeof users);
+    for(int slot=0;slot<n;slot++)live_client(slot+mix,fixture_stride,11*ordering[slot],0x05000700+slot+mix,0);
+    reader_available_mask=14;
+    make_neutral_connected_pad(&tertiary);tertiary.buttons=0x2000;
+    make_neutral_connected_pad(&quaternary);quaternary.buttons=0x1000;
+    CHECK(publish_game_pad(&focus,42,(intptr_t)&game,endpoint,&primary,0)==0);
+    feed(endpoint);
+    int missing=0;
+    for(int slot=0;slot<n;slot++){
+      int endpoint2=game_bridge_find_slot(&game,0x05000700+slot+mix);
+      if(endpoint2<0 || users[endpoint2]!=ordering[slot]*11){missing++;continue;}
+      ScePadData sample;
+      const ScePadData *expected[4]={&primary,&secondary,&tertiary,&quaternary};
+      CHECK(read(0,0x05000700+slot+mix,&sample)==0 && sample.connected &&
+            sample.buttons==expected[ordering[slot]-1]->buttons);
+    }
+    tested++;runs++;
+    if(missing){
+     bad++;lost++;
+     if(mask==0)none++;else if(mask+1==(1u<<(n-1)))all++;else partial++;
+    }
+   }
+  }
+  printf("ds4=%d ds5=%d tested=%d layouts_with_lost_users=%d initially_no_secondaries=%d initially_partial=%d initially_all=%d\n",n,mix,runs,lost,none,partial,all);
+ }
+ printf("stride=%x matrix_total=%d layouts_with_lost_users=%d\n",fixture_stride,tested,bad);
+ CHECK(tested==68 && !bad);
+ return 0;
+}
+static int trigger_rebind(void) {
+ setup(0);
+ PoorDS4PadSource source={11,0,0x1100,1};
+ g_reader_users[0]=11;g_reader_users[1]=22;g_reader_users[2]=g_reader_users[3]=-1;
+ CHECK(publish_game_pad(&focus,42,(intptr_t)&game,0,&primary,0)==0);
+ feed(0);
+ full_game.magic=POORDS4_TRIGGER_ARGS_MAGIC;
+ full_game.effect_magic=POORDS4_EFFECT_ARGS_MAGIC;
+ full_game.fp_get_trigger_effect_state=(intptr_t)get_trigger;
+ full_game.fp_set_trigger_effect=(intptr_t)set_trigger;
+ int h1=0x05000701,h2=0x05000702;
+ int32_t state[2]={0};
+ CHECK(game_pad_get_trigger_effect_state_stub(h1,state,&game)==0);
+ int initial=state[0];PoorDS4TriggerParam command={0};
+ command.mask=1;command.commands[0].mode=1;command.commands[0].data[0]=4;command.commands[0].data[1]=3;
+ CHECK(game_pad_set_trigger_effect_stub(h1,&command,&game)==0);
+ CHECK(game_pad_get_trigger_effect_state_stub(h1,state,&game)==0);
+ int requested=state[0];
+ g_reader_users[1]=33;live_client(1,0x5c8,0,0,0);
+ CHECK(wireless_ds4_game_bridge_rebind_readers(42,(intptr_t)&game,&source)==0);
+ live_client(2,0x5c8,33,h2,0);
+ feed(0);
+ CHECK(game_bridge_find_slot(&game,h2)==1);
+ CHECK(game_pad_get_trigger_effect_state_stub(h2,state,&game)==0);
+ printf("before_request=%d user22_requested=%d user33_without_request=%d\n",initial,requested,state[0]);
+ CHECK(initial==0 && requested==1 && state[0]==initial);
+ return 0;
+}
+static int delivery_errors(void) {
+ ScePadData pad;
+ const int h0=0x05000700,h1=0x05000701;
+ for(int frames=1;frames<=2;frames++){
+  setup(1);for(int i=0;i<frames;i++)feed(1);
+  CHECK(read(0,h0,&pad)==0 && pad.connected && pad.buttons==0x80);
+  reader_available_mask=0;feed(1);
+  CHECK(!game.slots[0].active && read(0,h0,&pad)==0 && !pad.connected && !pad.buttons);
+ }
+ setup(0);feed(0);
+ CHECK(read(2,h1,&pad)==1);
+ frozen_mask=2;feed(0);CHECK(read(2,h1,&pad)==0 && pad.connected);
+ frozen_mask=0;reader_error_mask=2;feed(0);
+ CHECK(read(0,h1,&pad)==0 && pad.connected);
+ for(int i=0;i<7;i++)feed(0);
+ release_stale_game_inputs(&focus,42,(intptr_t)&game);
+ CHECK(read(0,h1,&pad)==0 && pad.connected && !pad.buttons);
+ reader_error_mask=0;feed(0);CHECK(read(0,h1,&pad)==0 && pad.buttons==0x80);
+ reader_available_mask=0;reject_write=1;feed(0);
+ CHECK(focus.slots[1].fed);
+ reject_write=0;feed(0);
+ CHECK(!focus.slots[1].fed && read(0,h1,&pad)==0 && !pad.connected);
+ setup(0);
+ secondary.leftStick.x=134;secondary.touchData.fingers=1;
+ secondary.touchData.touch[0].finger=1;secondary.touchData.touch[0].y=941;
+ feed(0);
+ CHECK(read(0,h1,&pad)==0 && pad.leftStick.x==128 && pad.touchData.touch[0].y==1079);
+ focus.blocked=1;reject_write=1;feed(0);CHECK(focus.slots[1].write_failures==1);
+ reject_write=0;release_stale_game_inputs(&focus,42,(intptr_t)&game);
+ CHECK(read(0,h1,&pad)==0 && pad.connected && pad.buttons==0 && pad.touchData.fingers==0);
+ setup(0);primary.buttons=0xf00;
+ CHECK(publish_game_pad(&focus,42,(intptr_t)&game,0,&primary,0)==0);
+ for(int i=0;i<128;i++)CHECK(read(0,h0,&pad)==0);
+ CHECK(!game.reset_requested);
+ PoorDS4ResetHold hold={0};
+ for(int i=0;i<100;i++){primary.timestamp++;CHECK(!poords4_reset_sample(&hold,&primary));}
+ primary.timestamp++;primary.buttons=0;CHECK(!poords4_reset_sample(&hold,&primary));
+ primary.buttons=0xf00;primary.timestamp++;
+ for(int i=0;i<100;i++)CHECK(!poords4_reset_sample(&hold,&primary));
+ CHECK(hold.ticks==1);
+ int requests=0;
+ for(int i=0;i<180;i++){primary.timestamp++;requests+=poords4_reset_sample(&hold,&primary);}
+ CHECK(requests==1);
+ unstable=1;
+ CHECK(wireless_ds4_game_bridge_status(42,(intptr_t)&game,&status)==0 && !status.snapshot_stable);
+ unstable=0;
+ CHECK(wireless_ds4_game_bridge_status(42,(intptr_t)&game,&status)==0 && status.snapshot_stable);
+ return 0;
+}

@@ -36,16 +36,21 @@ Linux. Earlier builds in this release line confirmed Eden input and Isaac
 Repentance gameplay with a single DS4 or a DS4 + DualSense on firmware 11.60.
 Multiplayer with several DS4s, other firmware versions and additional connection
 orders need more testing.
-The latest controller-table correction passes captured-code checks on a PS5,
-and live Isaac reads receive connected DS4 input. Gameplay in the affected
+The earlier controller-table correction passed captured-code checks on a PS5,
+and live Isaac reads received connected DS4 input. Gameplay in the affected
 tester setup still needs a retest.
-The current build's input delivery, optional logging and normal recovery were
-also checked in Eden on 11.60.
+Eden input delivery, optional logging and normal recovery were also checked
+on 11.60 with an earlier build.
 
-DS4 vibration does not work in this build. The DS4 also lacks the DualSense's
-haptic actuators and adaptive-trigger hardware, so those effects are not
-supported. Vibration support is a low priority for now, but ideas, technical
-findings and pull requests are welcome.
+**Local 0.2.1-rc4** keeps game input neutral in system menus. On firmware
+11.60, FC 26, TEKKEN 8, Marvel's Spider-Man 2 and Split Fiction each read
+a connected DS4 across application switches. See [testing](docs/TESTING.md)
+for the limits of these checks.
+
+DS4 vibration is unavailable in v0.2.0. In rc4 the console acknowledged
+ordinary vibration commands in FC 26 and TEKKEN 8. Motor movement still
+needs physical confirmation. DualSense haptics and adaptive triggers
+require hardware absent from the DS4.
 
 ## Payloads
 

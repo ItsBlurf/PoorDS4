@@ -58,7 +58,8 @@ static int32_t g_reader_users[4]={22,11,-1,-1};
 static int g_game_reader_slots[4];
 static PoorDS4PadSource g_pad_source;
 static int g_sim_mask,native_present=1;
-static unsigned reader_available_mask=14;
+static unsigned reader_available_mask=14, reader_error_mask, frozen_mask;
+static uint32_t source_seq[4];
 static uint32_t g_sim_buttons[4];
 static uint8_t g_sim_lx[4],g_sim_ly[4],g_sim_rx[4],g_sim_ry[4],g_sim_l2[4],g_sim_r2[4];
 static void refresh_simulated_pads_config(void){}
@@ -77,6 +78,7 @@ static int game_bridge_process_read(pid_t pid,intptr_t address,void *out,size_t 
  if(off>sizeof table_memory || size>sizeof table_memory-off)return -1;
  memcpy(out,table_memory+off,size);return 0;
 }
+static unsigned fixture_stride=0x5c8;
 static int mdbg_copyout(pid_t pid,intptr_t address,void *out,size_t size){
  intptr_t internal=table_address-0x20018+0x1610;
  if(address==internal && size<=0x800){
@@ -84,27 +86,33 @@ static int mdbg_copyout(pid_t pid,intptr_t address,void *out,size_t size){
   code[0]=0x48;code[1]=0x8d;code[2]=0x0d;
   int32_t displacement=(int32_t)(table_address-internal-7);memcpy(code+3,&displacement,4);
   const unsigned char loop[]={0x8b,0x54,0x08,0x1c,0x48,0x05,0xc8,0x05,0,0,0x48,0x3d,0xc0,0x8a,0,0};
-  memcpy(code+7,loop,sizeof loop);memcpy(out,code,size);return 0;
+  memcpy(code+7,loop,sizeof loop);
+  uint32_t span=24*fixture_stride;
+  memcpy(code+13,&fixture_stride,4);memcpy(code+19,&span,4);memcpy(out,code,size);return 0;
  }
  return game_bridge_process_read(pid,address,out,size);
 }
 static uint64_t poords4_fnv1a64(const void *p,size_t n){(void)p;(void)n;return 0;}
 static int game_cache_follow_read_state(pid_t p,intptr_t b,uint64_t n,intptr_t r,intptr_t *out){(void)p;(void)n;(void)r;*out=b+0x1610;return 0;}
 static void game_cache_report_user_hits(pid_t p,intptr_t b,uint64_t n,int u,int fd){(void)p;(void)b;(void)n;(void)u;(void)fd;}
+static int reject_write,unstable;
 static int game_bridge_process_write(pid_t pid,intptr_t address,const void *in,size_t size){
  uintptr_t off=(uintptr_t)address-(uintptr_t)&game;
- if(pid!=42 || off>sizeof game || size>sizeof game-off)return -1;
- memcpy((uint8_t*)&game+off,in,size);return 0;
+ if(reject_write || pid!=42 || off>sizeof full_game || size>sizeof full_game-off)return -1;
+ memcpy((uint8_t*)&full_game+off,in,size);return 0;
 }
 static int native_state(int h,void *out,int mode){(void)mode;ScePadData d={0};if((h&255)==0 && native_present)d=native;memcpy(out,&d,sizeof d);return 0;}
 static int native_state_ext(int h,void *out){return native_state(h,out,1);}
 static int native_read(int h,void *out,int n,int mode){if((h&255)!=0 || !native_present)return 0;if(n>0)native_state(h,out,mode);return n>0?1:0;}
 static int native_read_ext(int h,void *out,int n){return native_read(h,out,n,1);}
 static int native_info(int h,void *out){memset(out,0,28);if((h&255)==0 && native_present)((unsigned char *)out)[12]=1;return 0;}
-static int game_bridge_copy_args(pid_t pid,intptr_t address,GamePadBridgeArgs *out){if(pid!=42 || address!=(intptr_t)&game)return -1;*out=game;return 0;}
-static int remote_reader_copyout(pid_t pid,intptr_t address,void *out,size_t size){uintptr_t off=(uintptr_t)address-(uintptr_t)&game;if(pid!=42 || off>sizeof game || size>sizeof game-off)return -1;memcpy(out,(uint8_t*)&game+off,size);return 0;}
+static int game_bridge_copy_args(pid_t pid,intptr_t address,GamePadBridgeArgs *out){if(pid!=42 || address!=(intptr_t)&game)return -1;*out=game;if(unstable){game.slots[0].direct_seq++; game.direct_seq++;}return 0;}
+static int remote_reader_copyout(pid_t pid,intptr_t address,void *out,size_t size){uintptr_t off=(uintptr_t)address-(uintptr_t)&game;if(pid!=42 || off>sizeof full_game || size>sizeof full_game-off)return -1;memcpy(out,(uint8_t*)&full_game+off,size);return 0;}
 int wireless_ds4_game_bridge_image_state(pid_t pid){(void)pid;return 0;}
-int wireless_ds4_remote_reader_read_slot(pid_t pid,intptr_t args,unsigned slot,void *out,uint32_t size,uint32_t *seq){(void)args;if(pid!=99 || slot<1 || slot>3 || !(reader_available_mask&(1u<<slot)) || size!=sizeof secondary)return -1;const ScePadData *pad=slot==1?&secondary:slot==2?&tertiary:&quaternary;memcpy(out,pad,size);if(seq)*seq=2;return 0;}
+int wireless_ds4_remote_reader_read_slot(pid_t pid,intptr_t args,unsigned slot,void *out,uint32_t size,uint32_t *seq){(void)args;if(pid!=99 || slot<1 || slot>3 || (reader_error_mask&(1u<<slot)) || size!=sizeof secondary)return -1;const ScePadData *pad=slot==1?&secondary:slot==2?&tertiary:&quaternary;memcpy(out,pad,size);
+ if(!(reader_available_mask&(1u<<slot)))((ScePadData*)out)->connected=0;
+ if(!(frozen_mask&(1u<<slot)))source_seq[slot]+=2;
+ if(seq)*seq=source_seq[slot];return 0;}
 '''
 program+='static int '+function(s,'remote_pad_is_known_ds4')+'\n'
 if '\ngame_cache_table_reference_stride(' in s:
@@ -387,12 +395,28 @@ static int live_open_information_routes(void){
  }
  return 0;
 }
+'''
+if 'POORDS4_GAME_BRIDGE_UNSAFE_RETRY' in (payload/'wireless_ds4.h').read_text():
+ program+='''#define HAVE_REGRESSIONS 1
+static void poords4_log(const char *fmt,...) {(void)fmt;}
+static int get_lib_quiet(pid_t pid,const char *n,uint32_t *value){*value=1;return 0;}
+static intptr_t kernel_dynlib_mapbase_addr(pid_t pid,uint32_t library){return 0x10000;}
+static intptr_t resolve_sym(pid_t pid,uint32_t library,const char *s){return (intptr_t)native_state;}
+static int32_t get_trigger(int32_t handle,void *out){memset(out,0,8);return 0;}
+static int32_t set_trigger(int32_t handle,const void *in){return 0;}
+'''
+ program+='int '+function(s,'wireless_ds4_game_bridge_rebind_readers')+'\n'
+ for cb in ('game_pad_get_trigger_effect_state_stub','game_pad_set_trigger_effect_stub'):
+  program+='int32_t '+function(s,cb)+'\n'
+ program+=(Path(__file__).with_name('routing_regressions.h')).read_text()
+program+=r'''
 int main(void){
  memset(&native,0,sizeof native);native.connected=1;native.buttons=0x20;native.leftStick.x=17;native.rightStick.y=19;native.timestamp=1234;native.count=1;
  memset(&primary,0,sizeof primary);primary.connected=1;primary.buttons=0x4000;primary.leftStick.x=199;primary.rightStick.y=211;primary.analogButtons.l2=117;primary.timestamp=5678;primary.count=1;
+ primary.touchData.touch[0].finger=primary.touchData.touch[1].finger=0x80;
  secondary=primary;secondary.buttons=0x8000;secondary.leftStick.x=31;secondary.rightStick.y=47;secondary.analogButtons.l2=231;secondary.timestamp=9012;
  tertiary=secondary;tertiary.buttons=0x1000;tertiary.leftStick.x=91;tertiary.analogButtons.l2=15;tertiary.timestamp=11001;
- quaternary=secondary;quaternary.buttons=0x2000;quaternary.leftStick.x=131;quaternary.analogButtons.l2=47;quaternary.timestamp=12001;
+ quaternary=secondary;quaternary.buttons=0x2000;quaternary.leftStick.x=151;quaternary.analogButtons.l2=47;quaternary.timestamp=12001;
  int failed=recorded_selection();
  for(int source_index=0;source_index<8;source_index++)failed+=initialized_high_primary(source_index);
  failed+=recorded_secondary_feed(0)+recorded_secondary_feed(1);
@@ -401,6 +425,14 @@ int main(void){
 #endif
  failed+=full_table_source_orders();
  failed+=live_open_information_routes();
+#ifdef HAVE_REGRESSIONS
+ failed+=partial_joins();
+ fixture_stride=0x548;
+ failed+=partial_joins();
+ fixture_stride=0x5c8;
+ failed+=trigger_rebind();
+ failed+=delivery_errors();
+#endif
  printf("production locator/selection/init/status/publications/five input callbacks and open-information routing; native DS5 bytes preserved; four independent DS4 feeds, cold joins and handle recreation modeled; failed=%d\n",failed);
  return failed!=0;
 }

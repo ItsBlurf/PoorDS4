@@ -14,6 +14,7 @@ program=r'''
 #include <pthread.h>
 #include "trigger_effect_state.h"
 static PoorDS4TriggerCache cache[4];
+static uint32_t owners[4];
 static unsigned done[4],accepted[4],bad[4],refused[4],published[4];
 static void *writer(void *arg){
  unsigned slot=(unsigned)(uintptr_t)arg;
@@ -23,7 +24,7 @@ static void *writer(void *arg){
    p.commands[side].mode=4;
    for(unsigned byte=0;byte<48;byte++)p.commands[side].data[byte]=side?(uint8_t)(value^0xaa):value;
   }
-  if(poords4_trigger_publish(&cache[slot],&p))refused[slot]++;else published[slot]++;
+  if(poords4_trigger_publish_for(&cache[slot],&p,&owners[slot],slot+1))refused[slot]++;else published[slot]++;
  }
  __atomic_store_n(&done[slot],1,__ATOMIC_RELEASE);return 0;
 }
@@ -31,7 +32,7 @@ static void *reader(void *arg){
  unsigned slot=(unsigned)(uintptr_t)arg;
  do{
   PoorDS4TriggerParam p;
-  if(poords4_trigger_snapshot(&cache[slot],&p)){
+  if(poords4_trigger_snapshot_for(&cache[slot],&p,&owners[slot],slot+1)){
    accepted[slot]++;uint8_t value=p.commands[0].data[0];
    if(p.mask!=3 || p.commands[0].mode!=4 || p.commands[1].mode!=4)bad[slot]++;
    for(unsigned byte=0;byte<48;byte++)
@@ -43,7 +44,7 @@ int main(void){
  pthread_t w[4],r[4];
  for(unsigned s=0;s<4;s++){
   PoorDS4TriggerParam empty;
-  if(poords4_trigger_snapshot(&cache[s],&empty))return 3;
+  if(poords4_trigger_snapshot_for(&cache[s],&empty,&owners[s],s+1))return 3;
   /* An unpublished cache has no request. Seed a
    * complete request before testing concurrent request consistency. */
   PoorDS4TriggerParam seed={0};seed.mask=3;
@@ -51,7 +52,7 @@ int main(void){
    seed.commands[side].mode=4;
    for(unsigned b=0;b<48;b++)seed.commands[side].data[b]=side?0xaa:0;
   }
-  if(poords4_trigger_publish(&cache[s],&seed))return 4;
+  if(poords4_trigger_publish_for(&cache[s],&seed,&owners[s],s+1))return 4;
  }
  for(unsigned s=0;s<4;s++){if(pthread_create(&r[s],0,reader,(void*)(uintptr_t)s)||pthread_create(&w[s],0,writer,(void*)(uintptr_t)s))return 2;}
  unsigned failed=0;

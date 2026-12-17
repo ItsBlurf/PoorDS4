@@ -51,7 +51,8 @@ poords4_trigger_state(const PoorDS4TriggerCommand *c,uint8_t pressure)
 }
 
 static __attribute__((always_inline)) inline int
-poords4_trigger_publish(PoorDS4TriggerCache *cache,const PoorDS4TriggerParam *p)
+poords4_trigger_publish_for(PoorDS4TriggerCache *cache,const PoorDS4TriggerParam *p,
+                            uint32_t *owner, uint32_t user)
 {
     unsigned acquired=0;
     for(unsigned attempt=0;attempt<8;attempt++) {
@@ -65,6 +66,12 @@ poords4_trigger_publish(PoorDS4TriggerCache *cache,const PoorDS4TriggerParam *p)
     if(!acquired)return -1;
     uint32_t even=__atomic_load_n(&cache->sequence,__ATOMIC_RELAXED)&~1u;
     __atomic_store_n(&cache->sequence,even+1u,__ATOMIC_RELEASE);
+    /* An endpoint can move to another player during in-place recovery. A
+     * partial trigger update must not inherit the previous player's other side. */
+    if (__atomic_load_n(owner,__ATOMIC_RELAXED) != user) {
+        __atomic_store_n(&cache->mask,0,__ATOMIC_RELAXED);
+        __atomic_store_n(owner,user,__ATOMIC_RELAXED);
+    }
     for(unsigned side=0;side<2;side++) {
         if(!(p->mask&(1u<<side)))continue;
         volatile uint8_t *dst=(volatile uint8_t*)&cache->commands[side];
@@ -80,11 +87,13 @@ poords4_trigger_publish(PoorDS4TriggerCache *cache,const PoorDS4TriggerParam *p)
 }
 
 static __attribute__((always_inline)) inline int
-poords4_trigger_snapshot(PoorDS4TriggerCache *cache,PoorDS4TriggerParam *p)
+poords4_trigger_snapshot_for(PoorDS4TriggerCache *cache,PoorDS4TriggerParam *p,
+                             const uint32_t *owner, uint32_t user)
 {
     for(unsigned attempt=0;attempt<3;attempt++) {
         uint32_t before=__atomic_load_n(&cache->sequence,__ATOMIC_ACQUIRE);
         if(!before || (before&1u))continue;
+        if (__atomic_load_n(owner,__ATOMIC_RELAXED) != user) return 0;
         p->mask=(uint8_t)__atomic_load_n(&cache->mask,__ATOMIC_RELAXED);
         for(unsigned side=0;side<2;side++) {
             const volatile uint8_t *src=(const volatile uint8_t*)&cache->commands[side];

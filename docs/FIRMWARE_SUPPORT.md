@@ -40,11 +40,10 @@ recognition depends on the loaded library's instructions, rather than the
 firmware number alone.
 
 Multiplayer with several DS4s, guest profiles, additional connection orders and
-other firmware/game combinations need more testing. DS4 vibration does not work
-in this build. The DS4 also lacks the DualSense's haptic actuators and
-adaptive-trigger hardware, so those effects are not supported. Vibration
-support is a low priority for now, but ideas, technical findings and pull
-requests are welcome.
+other firmware/game combinations need more testing. DS4 vibration was
+unavailable in v0.2.0. In 0.2.1-rc4, the native API acknowledged ordinary
+vibration commands on 11.60. Motor response remains unverified. The DS4
+lacks DualSense haptic actuators and adaptive-trigger hardware.
 
 For a useful compatibility report, include the exact firmware/build, title
 version, controller setup and fresh diagnostics. See [usage](USAGE.md) and

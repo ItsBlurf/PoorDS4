@@ -64,6 +64,7 @@ static volatile sig_atomic_t g_shutdown_requested;
 static volatile sig_atomic_t g_suspend_requested;
 static volatile sig_atomic_t g_resume_gap_detected;
 static volatile sig_atomic_t g_skip_remote_cleanup;
+static int g_reader_stop_uncertain;
 static volatile sig_atomic_t g_lifecycle_reason;
 static intptr_t g_app_focus_flag = -1;
 static intptr_t g_overlay_flag = -1;
@@ -433,7 +434,7 @@ write_supervisor_state(const char *state, pid_t game_pid,
         now - g_last_supervisor_write < 5)
         return;
 
-    char report[1024];
+    char report[1536];
     int length = snprintf(
         report, sizeof(report),
         "pid=%d\nheartbeat_epoch=%lld\nversion=%s\n"
@@ -457,7 +458,7 @@ write_supervisor_state(const char *state, pid_t game_pid,
         "lifecycle_status_open_result=0x%08x\n"
         "lifecycle_status_poll_result=0x%08x\n"
         "lifecycle_status_pattern=0x%016llx\n"
-        "lifecycle_status_shutdown=%u\n",
+        "lifecycle_status_shutdown=%u\nreport_complete=1\n",
         getpid(), (long long)now, POORDS4_VERSION,
         POORDS4_AUTO_WATCH,
         state ? state : "unknown", game_pid, sessions, output_frames,
@@ -481,31 +482,28 @@ write_supervisor_state(const char *state, pid_t game_pid,
         (uint32_t)g_system_state_status_poll_result,
         (unsigned long long)g_system_state_status_pattern,
         g_system_state_status_shutdown);
-    if (length <= 0)
+    if (length <= 0 || (size_t)length >= sizeof(report)) return;
+    /* The singleton is the only writer. Never expose a partial identity. */
+    const char *temporary = GAME_BRIDGE_STATE_FILE ".tmp";
+    int state_fd = open(temporary, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_NONBLOCK, 0600);
+    if (state_fd < 0) return;
+    ssize_t bytes = write(state_fd, report, (size_t)length);
+    int closed = close(state_fd);
+    if (bytes != length || closed != 0 || rename(temporary, GAME_BRIDGE_STATE_FILE) != 0) {
+        (void)unlink(temporary);
+        poords4_log("[PoorDS4] supervisor report update failed\n");
         return;
-    size_t write_length = (size_t)length;
-    if (write_length >= sizeof(report))
-        write_length = sizeof(report) - 1u;
-
-    int state_fd = open(
-        GAME_BRIDGE_STATE_FILE,
-        O_WRONLY | O_CREAT | O_TRUNC, 0600);
-    if (state_fd >= 0) {
-        (void)write(state_fd, report, write_length);
-        close(state_fd);
     }
 
     char lock[128];
-    int lock_length = snprintf(
-        lock, sizeof(lock), "pid=%d\nheartbeat_epoch=%lld\n",
-        getpid(), (long long)now);
-    if (g_supervisor_lock_fd >= 0) {
-        (void)ftruncate(g_supervisor_lock_fd, 0);
-        (void)lseek(g_supervisor_lock_fd, 0, SEEK_SET);
-        if (lock_length > 0)
-            (void)write(
-                g_supervisor_lock_fd, lock, (size_t)lock_length);
-    }
+    int lock_length = snprintf(lock, sizeof(lock), "pid=%d\nheartbeat_epoch=%lld\n",
+                               getpid(), (long long)now);
+    if (g_supervisor_lock_fd >= 0 &&
+        (lock_length <= 0 || (size_t)lock_length >= sizeof(lock) ||
+         ftruncate(g_supervisor_lock_fd, 0) != 0 ||
+         lseek(g_supervisor_lock_fd, 0, SEEK_SET) < 0 ||
+         write(g_supervisor_lock_fd, lock, (size_t)lock_length) != lock_length))
+        poords4_log("[PoorDS4] heartbeat write failed\n");
     g_last_supervisor_write = now;
 }
 
@@ -514,7 +512,7 @@ acquire_supervisor_lock(void)
 {
     int fd = open(
         GAME_BRIDGE_LOCK_FILE,
-        O_RDWR | O_CREAT, 0600);
+        O_RDWR | O_CREAT | O_NOFOLLOW | O_NONBLOCK, 0600);
     if (fd < 0)
         return -1;
     if (flock(fd, LOCK_EX | LOCK_NB) != 0) {
@@ -710,16 +708,6 @@ poll_source_user_additions(void)
     return 1;
 }
 
-static inline int
-is_reset_combo_held(uint32_t buttons, uint8_t l2, uint8_t r2)
-{
-    int l1_held = (buttons & 0x00000400u) != 0;
-    int r1_held = (buttons & 0x00000800u) != 0;
-    int l2_held = ((buttons & 0x00000100u) != 0) || (l2 >= 32u);
-    int r2_held = ((buttons & 0x00000200u) != 0) || (r2 >= 32u);
-    return l1_held && r1_held && l2_held && r2_held;
-}
-
 static void
 make_neutral_connected_pad(ScePadData *pad)
 {
@@ -809,10 +797,14 @@ publish_game_pad(GameInputFocus *focus, pid_t game_pid, intptr_t bridge_args,
             if (!intercepted && source->buttons)
                 focus->menu_buttons++;
         }
+        slot->write_failures = 0;
+        slot->fed = 1;
         slot->needs_release = !focus->blocked && !intercepted;
         slot->timestamp = output.timestamp;
         slot->count = output.count;
         slot->simulated = simulated;
+    } else if (++slot->write_failures >= 120u) {
+        focus->writer_failed = 1;
     }
     return result;
 }
@@ -824,7 +816,7 @@ release_stale_game_inputs(GameInputFocus *focus, pid_t game_pid, intptr_t bridge
 {
     for (unsigned i = 0; i < POORDS4_MAX_SLOTS; ++i) {
         GameFocusSlot *slot = &focus->slots[i];
-        if (!slot->needs_release)
+        if (!slot->needs_release || (!focus->blocked && slot->missed < 8u))
             continue;
         ScePadData neutral;
         make_neutral_connected_pad(&neutral);
@@ -832,8 +824,12 @@ release_stale_game_inputs(GameInputFocus *focus, pid_t game_pid, intptr_t bridge
         neutral.count = slot->count;
         if (wireless_ds4_game_bridge_update_slot(
                 game_pid, bridge_args, i, &neutral, sizeof(neutral),
-                slot->simulated, 0) == 0)
+                slot->simulated, 0) == 0) {
             slot->needs_release = 0;
+            slot->write_failures = 0;
+        } else if (++slot->write_failures >= 120u) {
+            focus->writer_failed = 1;
+        }
     }
 }
 
@@ -894,6 +890,8 @@ event_stub_name(uint8_t stub_kind)
     }
 }
 
+static unsigned g_summary_number;
+
 static void
 write_game_session_summary(
     pid_t game_pid, const PoorDS4GameBridgeStatus *status,
@@ -923,8 +921,8 @@ write_game_session_summary(
 
     char archive_path[160];
     snprintf(archive_path, sizeof(archive_path),
-             POORDS4_DATA_DIR "/reports/session-summary-fw-%08x-pid-%d.txt",
-             fw, game_pid);
+             POORDS4_DATA_DIR "/reports/session-summary-fw-%08x-pid-%d-%u.txt",
+             fw, game_pid, (unsigned)(g_summary_number++ % 8u));
     const char *paths[2] = {
         POORDS4_DATA_DIR "/game-pad-bridge-summary.txt",
         archive_path
@@ -960,6 +958,8 @@ write_game_session_summary(
         fprintf(f, "\n");
 
         fprintf(f, "--------------------------------------------------------------------------------\n");
+        fprintf(f, "Interval start (monotonic ms): %llu\n", (unsigned long long)session_start_ms);
+        fprintf(f, "Input and output frames cover this reader interval. Game counters are cumulative.\n");
         fprintf(f, "Controller Handle & Dispatch Telemetry:\n");
         fprintf(f, "--------------------------------------------------------------------------------\n");
         fprintf(f, "  Configured Bridge Handle: 0x%08x (Slot: %d)\n", (uint32_t)status->pad_handle, status->game_pad_index);
@@ -1079,6 +1079,8 @@ static uint8_t g_sim_ry[POORDS4_MAX_SLOTS] = {128, 128, 128, 128};
 static uint8_t g_sim_l2[POORDS4_MAX_SLOTS] = {0, 0, 0, 0};
 static uint8_t g_sim_r2[POORDS4_MAX_SLOTS] = {0, 0, 0, 0};
 
+static void parse_simulated_settings(char *buf);
+
 static void
 refresh_simulated_pads_config(void)
 {
@@ -1087,19 +1089,26 @@ refresh_simulated_pads_config(void)
         return;
     g_sim_last_check_ms = now_ms;
 
-    int fd = open("/data/poords4/simulated_pads.txt", O_RDONLY);
-    if (fd < 0) {
-        g_sim_mask = 0;
-        return;
-    }
+    g_sim_mask = 0;
+    int fd = open("/data/poords4/simulated_pads.txt", O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+    if (fd < 0) return;
     char buf[1024];
-    ssize_t n = read(fd, buf, sizeof(buf) - 1);
-    close(fd);
-    if (n <= 0) {
-        g_sim_mask = 0;
+    struct stat info;
+    if (fstat(fd, &info) != 0 || !S_ISREG(info.st_mode) ||
+        info.st_size <= 0 || (uint64_t)info.st_size >= sizeof(buf)) {
+        close(fd);
         return;
     }
+    ssize_t n = read(fd, buf, (size_t)info.st_size);
+    close(fd);
+    if (n != info.st_size || memchr(buf, 0, (size_t)n)) return;
     buf[n] = '\0';
+    parse_simulated_settings(buf);
+}
+
+static void
+parse_simulated_settings(char *buf)
+{
     g_sim_mask = 0;
     for (unsigned s = 0; s < POORDS4_MAX_SLOTS; ++s) {
         g_sim_buttons[s] = 0;
@@ -1111,60 +1120,45 @@ refresh_simulated_pads_config(void)
         g_sim_r2[s] = 0;
     }
 
-    if (strstr(buf, "slots=none")) {
-        g_sim_mask = 0;
-        return;
-    }
-
-    char *p_slots = strstr(buf, "slots=");
-    if (strstr(buf, "slots=all") || (p_slots && strstr(p_slots, "all"))) {
-        g_sim_mask = 0x0f;
-    } else if (p_slots) {
-        char *end = strchr(p_slots, '\n');
-        size_t len = end ? (size_t)(end - p_slots) : strlen(p_slots);
-        char line[128];
-        if (len >= sizeof(line)) len = sizeof(line) - 1;
-        memcpy(line, p_slots, len);
-        line[len] = '\0';
-        for (unsigned s = 0; s < POORDS4_MAX_SLOTS; ++s) {
-            char digit = (char)('0' + s);
-            if (strchr(line + 6, digit))
-                g_sim_mask |= (1 << s);
+    int mask = -1;
+    char *context = NULL;
+    for (char *line = strtok_r(buf, "\r\n", &context); line;
+         line = strtok_r(NULL, "\r\n", &context)) {
+        if (*line == '#') continue;
+        if (!strncmp(line, "slots=", 6)) {
+            if (mask >= 0) return;
+            const char *list = line + 6;
+            mask = 0;
+            if (!strcmp(list, "none")) continue;
+            if (!strcmp(list, "all")) { mask = 15; continue; }
+            for (;;) {
+                if (*list < '0' || *list > '3') return;
+                mask |= 1 << (*list++ - '0');
+                if (!*list) break;
+                if (*list++ != ',') return;
+            }
+            continue;
         }
-    } else if (strstr(buf, "all")) {
-        g_sim_mask = 0x0f;
+        char *eq = strchr(line, '=');
+        if (!eq || eq <= line + 1 || eq[-1] < '0' || eq[-1] > '3' ||
+            eq[1] < '0' || eq[1] > '9') return;
+        unsigned slot = (unsigned)(eq[-1] - '0');
+        eq[-1] = 0;
+        char *end;
+        errno = 0;
+        unsigned long value = strtoul(eq + 1, &end, 0);
+        if (errno || *end || value > UINT32_MAX) return;
+        if (!strcmp(line, "btn")) g_sim_buttons[slot] = (uint32_t)value;
+        else if (value > 255) return;
+        else if (!strcmp(line, "lx")) g_sim_lx[slot] = (uint8_t)value;
+        else if (!strcmp(line, "ly")) g_sim_ly[slot] = (uint8_t)value;
+        else if (!strcmp(line, "rx")) g_sim_rx[slot] = (uint8_t)value;
+        else if (!strcmp(line, "ry")) g_sim_ry[slot] = (uint8_t)value;
+        else if (!strcmp(line, "l2_")) g_sim_l2[slot] = (uint8_t)value;
+        else if (!strcmp(line, "r2_")) g_sim_r2[slot] = (uint8_t)value;
+        else return;
     }
-
-    for (unsigned s = 0; s < POORDS4_MAX_SLOTS; ++s) {
-        char key[16];
-        snprintf(key, sizeof(key), "btn%u=", s);
-        char *p = strstr(buf, key);
-        if (p) g_sim_buttons[s] = (uint32_t)strtoul(p + strlen(key), NULL, 0);
-
-        snprintf(key, sizeof(key), "lx%u=", s);
-        p = strstr(buf, key);
-        if (p) g_sim_lx[s] = (uint8_t)strtoul(p + strlen(key), NULL, 0);
-
-        snprintf(key, sizeof(key), "ly%u=", s);
-        p = strstr(buf, key);
-        if (p) g_sim_ly[s] = (uint8_t)strtoul(p + strlen(key), NULL, 0);
-
-        snprintf(key, sizeof(key), "rx%u=", s);
-        p = strstr(buf, key);
-        if (p) g_sim_rx[s] = (uint8_t)strtoul(p + strlen(key), NULL, 0);
-
-        snprintf(key, sizeof(key), "ry%u=", s);
-        p = strstr(buf, key);
-        if (p) g_sim_ry[s] = (uint8_t)strtoul(p + strlen(key), NULL, 0);
-
-        snprintf(key, sizeof(key), "l2_%u=", s);
-        p = strstr(buf, key);
-        if (p) g_sim_l2[s] = (uint8_t)strtoul(p + strlen(key), NULL, 0);
-
-        snprintf(key, sizeof(key), "r2_%u=", s);
-        p = strstr(buf, key);
-        if (p) g_sim_r2[s] = (uint8_t)strtoul(p + strlen(key), NULL, 0);
-    }
+    if (mask >= 0) g_sim_mask = mask;
 }
 
 static void
@@ -1174,8 +1168,6 @@ feed_multi_controller_slots(pid_t reader_pid, intptr_t reader_args,
                             const PoorDS4GameBridgeStatus *bridge_status,
                             GameInputFocus *focus)
 {
-    static int s_prev_fed_mask = 0;
-    int current_fed_mask = 0;
     refresh_simulated_pads_config();
 
     uint64_t now_ms = monotonic_milliseconds();
@@ -1188,7 +1180,6 @@ feed_multi_controller_slots(pid_t reader_pid, intptr_t reader_args,
             continue;
         }
         if (g_sim_mask & (1 << s)) {
-            current_fed_mask |= (1 << s);
             ScePadData sim_pad;
             memset(&sim_pad, 0, sizeof(sim_pad));
             sim_pad.buttons = g_sim_buttons[s];
@@ -1204,22 +1195,38 @@ feed_multi_controller_slots(pid_t reader_pid, intptr_t reader_args,
 
             (void)publish_game_pad(focus, game_pid, bridge_args, s, &sim_pad, 1);
         } else {
+            GameFocusSlot *slot = &focus->slots[s];
             ScePadData physical_pad;
             uint32_t slot_seq = 0;
-            if (reader_pid > 0 && reader_args > 0 &&
+            int valid = reader_pid > 0 && reader_args > 0 &&
                 wireless_ds4_remote_reader_read_game_slot(
                     reader_pid, reader_args, s,
-                    &physical_pad, sizeof(physical_pad), &slot_seq) == 0 &&
-                physical_pad.connected != 0) {
-                current_fed_mask |= (1 << s);
-                (void)publish_game_pad(focus, game_pid, bridge_args, s, &physical_pad, 0);
-            } else if (s_prev_fed_mask & (1 << s)) {
-                focus->slots[s] = (GameFocusSlot){0};
-                (void)wireless_ds4_game_bridge_deactivate_slot(game_pid, bridge_args, s);
+                    &physical_pad, sizeof(physical_pad), &slot_seq) == 0;
+            /* A contended snapshot is not evidence of a disconnect. Never
+             * produce a second queued event from the same reader sequence. */
+            if (!valid || (!slot->simulated && slot_seq == slot->last_sequence)) {
+                if (!slot->fed) continue;
+                if (slot->simulated) slot->missed = 120u;
+                if (++slot->missed < 120u) continue;
+            } else if (physical_pad.connected) {
+                slot->missed = 0;
+                normalize_ds4_sample(&physical_pad);
+                if (publish_game_pad(focus, game_pid, bridge_args, s, &physical_pad, 0) == 0)
+                    slot->last_sequence = slot_seq;
+                continue;
+            }
+            if (!slot->fed) continue;
+            /* Remember the last successful publication until withdrawal
+             * succeeds. Do not replay a frozen packet after expiration. */
+            if (wireless_ds4_game_bridge_deactivate_slot(game_pid, bridge_args, s) == 0) {
+                uint32_t last = valid ? slot_seq : slot->last_sequence;
+                *slot = (GameFocusSlot){.last_sequence = last};
+            } else {
+                slot->missed = 120u;
+                if (++slot->write_failures >= 120u) focus->writer_failed = 1;
             }
         }
     }
-    s_prev_fed_mask = current_fed_mask;
 }
 
 static void
@@ -1296,7 +1303,6 @@ run_game_session(pid_t reader_pid, intptr_t reader_args,
     PoorDS4RemoteReaderStatus last_reader_status;
     memset(&last_reader_status, 0, sizeof(last_reader_status));
     int game_alive = 1;
-    uint32_t session_reset_combo_ticks = 0;
     GameSessionEndReason end_reason = SESSION_END_STOP_REQUESTED;
     uint64_t session_start_ms = monotonic_milliseconds();
     g_bridge_args = bridge_args;
@@ -1332,19 +1338,30 @@ run_game_session(pid_t reader_pid, intptr_t reader_args,
         ScePadData pad;
         uint32_t seq = 0;
         memset(&pad, 0, sizeof(pad));
-        uint64_t rumble_now=monotonic_milliseconds()*UINT64_C(1000000);
-        if(!last_rumble_tick || rumble_now-last_rumble_tick>=UINT64_C(33000000)) {
-            game_rumble_routes_tick(rumbles,rumble_now,game_alive);
-            last_rumble_tick=rumble_now;
-        }
         refresh_simulated_pads_config();
         int sim_on_primary = (g_sim_mask & (1 << primary_slot)) != 0;
 
         int read_result = wireless_ds4_remote_reader_read(
             reader_pid, reader_args, &pad, sizeof(pad), &seq);
         update_game_focus(&focus, game_pid, loop_count);
-        if (focus.blocked && (read_result != 0 || seq == last_seq))
-            release_stale_game_inputs(&focus, game_pid, bridge_args);
+        /* Stop effects while the system UI owns input. A fresh game command
+         * is required after the menu closes, even across an outstanding ACK. */
+        uint64_t rumble_now=monotonic_milliseconds()*UINT64_C(1000000);
+        if (!last_rumble_tick || rumble_now-last_rumble_tick>=UINT64_C(33000000) ||
+            rumbles[0].muted != (unsigned)focus.blocked) {
+            for (unsigned i=0; i<POORDS4_MAX_SLOTS; i++) {
+                if (rumbles[i].muted && !focus.blocked)
+                    rumbles[i].resume_after = rumble_now + UINT64_C(999999);
+                rumbles[i].muted = (unsigned)focus.blocked;
+            }
+            game_rumble_routes_tick(rumbles,rumble_now,game_alive);
+            last_rumble_tick=rumble_now;
+        }
+        GameFocusSlot *primary = &focus.slots[primary_slot];
+        if (read_result != 0 || seq == last_seq)
+            primary->missed++;
+        else
+            primary->missed = 0;
         if (read_result == 0 || sim_on_primary) {
             consecutive_read_failures = 0;
             if (read_result != 0 && sim_on_primary) {
@@ -1371,32 +1388,7 @@ run_game_session(pid_t reader_pid, intptr_t reader_args,
             if (seq != last_seq) {
                 input_frames++;
                 int neutral_for_disconnect = !pad.connected;
-                if (pad.touchData.fingers == 0) {
-                    pad.touchData.touch[0].finger |= 0x80;
-                    pad.touchData.touch[1].finger |= 0x80;
-                } else {
-                    for (unsigned int f = 0; f < 2; ++f) {
-                        if ((pad.touchData.touch[f].finger & 0x80) == 0) {
-                            uint32_t y = pad.touchData.touch[f].y;
-                            if (y < 942u) {
-                                y = (y * 1080u + 471u) / 942u;
-                                if (y > 1079u)
-                                    y = 1079u;
-                                pad.touchData.touch[f].y = (uint16_t)y;
-                            }
-                        }
-                    }
-                }
-                /* DualShock 4 potentiometer resting snap: eliminate mechanical deadband drift
-                 * within +/- 12 of 128 so menus and sensitive controls remain rock-solid. */
-                if (pad.leftStick.x >= 116 && pad.leftStick.x <= 140)
-                    pad.leftStick.x = 128;
-                if (pad.leftStick.y >= 116 && pad.leftStick.y <= 140)
-                    pad.leftStick.y = 128;
-                if (pad.rightStick.x >= 116 && pad.rightStick.x <= 140)
-                    pad.rightStick.x = 128;
-                if (pad.rightStick.y >= 116 && pad.rightStick.y <= 140)
-                    pad.rightStick.y = 128;
+                normalize_ds4_sample(&pad);
                 int input_changed = have_previous_input &&
                     (pad.buttons != previous_buttons ||
                      pad.leftStick.x > previous_lx + 4 ||
@@ -1444,21 +1436,6 @@ run_game_session(pid_t reader_pid, intptr_t reader_args,
                 previous_l2 = pad.analogButtons.l2;
                 previous_r2 = pad.analogButtons.r2;
                 have_previous_input = 1;
-                if (!(pad.buttons & POORDS4_PAD_INTERCEPTED) &&
-                    is_reset_combo_held(pad.buttons, pad.analogButtons.l2, pad.analogButtons.r2)) {
-                    session_reset_combo_ticks++;
-                    if (session_reset_combo_ticks >= 45u) {
-                        poords4_log(
-                            "[PoorDS4] reset requested via supervisor DS4 stream\n");
-                        end_reason = SESSION_END_RESET_REQUESTED;
-                        break;
-                    }
-                } else {
-                    if (session_reset_combo_ticks >= 1u)
-                        session_reset_combo_ticks -= 1u;
-                    else
-                        session_reset_combo_ticks = 0;
-                }
                 if (!pad.connected) {
                     uint64_t now = monotonic_milliseconds();
                     if (disconnect_started_ms == 0) {
@@ -1554,11 +1531,7 @@ run_game_session(pid_t reader_pid, intptr_t reader_args,
                     write_failures++;
                     consecutive_write_failures++;
                 }
-                feed_multi_controller_slots(
-                    reader_pid, reader_args,
-                    game_pid, bridge_args, input_frames, primary_slot,
-                    &last_bridge_status, &focus);
-                last_seq = seq;
+                if (publish_result == 0) last_seq = seq;
             } else {
                 stale_frames++;
             }
@@ -1567,6 +1540,15 @@ run_game_session(pid_t reader_pid, intptr_t reader_args,
             consecutive_read_failures++;
         }
 
+        feed_multi_controller_slots(reader_pid, reader_args, game_pid, bridge_args,
+                                    input_frames, primary_slot, &last_bridge_status, &focus);
+        release_stale_game_inputs(&focus, game_pid, bridge_args);
+        if (focus.writer_failed || primary->missed >= 240u) {
+            poords4_log("[PoorDS4] input unavailable stale=%u writer_failed=%d\n",
+                        primary->missed, focus.writer_failed);
+            end_reason = focus.writer_failed ? SESSION_END_WRITER_FAILED : SESSION_END_READER_FAILED;
+            break;
+        }
         if (input_frames != 0 && (input_frames % 600u) == 0 &&
             input_frames != last_health_frame) {
             poords4_log(
@@ -1829,6 +1811,17 @@ run_game_session(pid_t reader_pid, intptr_t reader_args,
     }
     int remove_result = 0;
     if (keep_bridge_for_reader_recovery) {
+        /* The existing recovery wrapper below handles the primary only. */
+        focus.blocked = 1;
+        focus.slots[primary_slot].needs_release = 0;
+        release_stale_game_inputs(&focus, game_pid, bridge_args);
+        for (unsigned i = 0; i < POORDS4_MAX_SLOTS; ++i) {
+            if (!focus.slots[i].needs_release) continue;
+            keep_bridge_for_reader_recovery = 0;
+            end_reason = SESSION_END_WRITER_FAILED;
+        }
+    }
+    if (keep_bridge_for_reader_recovery) {
         ScePadData neutral;
         make_neutral_connected_pad(&neutral);
         if(wireless_ds4_game_bridge_update(
@@ -1997,9 +1990,13 @@ start_wireless_reader(PoorDS4PadSource *source, pid_t *reader_pid,
         int32_t user_ids[POORDS4_MAX_USER_CANDIDATES];
         memset(user_ids, 0xff, sizeof(user_ids));
         uint32_t user_count = collect_user_candidates(user_ids);
-        if (wireless_ds4_remote_reader_start(
-                user_ids, user_count, source,
-                reader_pid, reader_args) == 0) {
+        int started = wireless_ds4_remote_reader_start(
+            user_ids, user_count, source, reader_pid, reader_args);
+        if (started == POORDS4_READER_STOP_UNCERTAIN) {
+            g_reader_stop_uncertain = 1;
+            return -1;
+        }
+        if (started == 0) {
             record_source_user_candidates(user_ids, user_count);
             g_reader_pid = *reader_pid;
             g_reader_args = *reader_args;
@@ -2101,9 +2098,10 @@ recover_wireless_reader_in_place(
             pid_t candidate_pid = -1;
             intptr_t candidate_args = 0;
             attempts++;
-            if (wireless_ds4_remote_reader_start(
-                    users, user_count, &candidate,
-                    &candidate_pid, &candidate_args) == 0) {
+            int started = wireless_ds4_remote_reader_start(
+                users, user_count, &candidate, &candidate_pid, &candidate_args);
+            if (started == POORDS4_READER_STOP_UNCERTAIN) return started;
+            if (started == 0) {
                 record_source_user_candidates(users, user_count);
                 int user_changed = old_user_id >= 0 && candidate.user_id != old_user_id;
                 *source = candidate;
@@ -2167,7 +2165,7 @@ main(void)
     }
 
     poords4_log_reset();
-    poords4_log("[PoorDS4] version=" POORDS4_VERSION " build=20261217r41-overlay "
+    poords4_log("[PoorDS4] version=" POORDS4_VERSION " build=20261217r43-recovery "
                 "imports=plt+nonplt transport=source-reader ps4=native trigger-state=neutral-compat rumble=game-relay\n");
     (void)unlink(GAME_BRIDGE_STOP_FILE);
     (void)unlink(GAME_BRIDGE_RESET_FILE);
@@ -2205,6 +2203,7 @@ main(void)
     pid_t launch_candidate_pid = -1;
     uint64_t launch_candidate_since_ms = 0;
     uint64_t last_waiting_source_log_ms = 0;
+    unsigned uncertain_preflights = 0;
     for (;;) {
         if (lifecycle_should_stop())
             break;
@@ -2229,6 +2228,12 @@ main(void)
             reader_preflight.stop == 0 &&
             reader_preflight.last_result == 0 &&
             reader_preflight.connected != 0;
+        if (!reader_restart_required && !reader_ready && reader_pid > 0 &&
+            process_alive(reader_pid) && ++uncertain_preflights < 3u) {
+            if (sleep_interruptible(50000) != 0) break;
+            continue;
+        }
+        uncertain_preflights = 0;
         if (reader_restart_required || !reader_ready) {
             poords4_log(
                 "[PoorDS4] restoring wireless reader before game scan "
@@ -2255,12 +2260,8 @@ main(void)
                     "[PoorDS4] pre-game reader stop=%d\n",
                     stop_result);
                 if (stop_result != 0) {
-                    write_supervisor_state(
-                        "waiting_reader_stop", -1, sessions,
-                        total_output_frames, 1);
-                    if (sleep_interruptible(1000000) != 0)
-                        break;
-                    continue;
+                    g_reader_stop_uncertain = 1;
+                    break;
                 }
             }
             reader_pid = -1;
@@ -2411,9 +2412,9 @@ main(void)
                     install_retries = 0;
                 }
                 install_retries++;
-                if (install_result == -6) {
+                if (install_result == POORDS4_GAME_BRIDGE_UNSAFE_RETRY) {
                     poords4_log(
-                        "[PoorDS4] verified stale bridge recovery failed "
+                        "[PoorDS4] bridge cleanup not confirmed "
                         "pid=%d; refusing repeated attach attempts until "
                         "the game exits\n", game_pid);
                     wait_for_game_exit_or_stop(
@@ -2423,12 +2424,15 @@ main(void)
                     install_retries = 0;
                     continue;
                 }
-                /* A fail-closed structural snapshot can be transient while a
-                 * newly launched title is still publishing its pad imports.
-                 * RC33 treated result 0 as permanent immediately, which could
-                 * strand one game switch until close/reinject. Every failed
-                 * install rolls back hooks and its anonymous mapping, so a
-                 * short bounded retry is safe. */
+                if (install_result == POORDS4_GAME_BRIDGE_RECOVERED) {
+                    if (install_retries > 1u) {
+                        wait_for_game_exit_or_stop(game_pid, "recovery_incomplete",
+                                                   sessions, total_output_frames);
+                    } else if (sleep_interruptible(250000) != 0) break;
+                    continue;
+                }
+                /* Only pre-publication failures may take the bounded retry
+                 * path. Handoffs and uncertain rollback are handled above. */
                 unsigned retry_limit = install_result == -4
                     ? 300u : (install_result == 0 ? 5u : 15u);
                 if (install_retries <= retry_limit) {
@@ -2577,6 +2581,8 @@ main(void)
                     &g_pad_source, &reader_pid, &reader_args,
                     game_pid, bridge_args, sessions,
                     total_output_frames);
+                if (recovery_result == POORDS4_READER_STOP_UNCERTAIN)
+                    g_reader_stop_uncertain = 1;
                 if (recovery_result == 0) {
                     reader_restart_required = 0;
                     poords4_log(
@@ -2630,6 +2636,7 @@ main(void)
                 }
             }
 
+            if (reader_stop != 0) g_reader_stop_uncertain = 1;
             int safe_cleanup = !g_skip_remote_cleanup;
             const char *recovery_cleanup_mode = NULL;
             int recovery_cleanup = teardown_game_bridge(
@@ -2652,7 +2659,7 @@ main(void)
             break;
         }
 
-        if (!POORDS4_AUTO_WATCH || lifecycle_should_stop())
+        if (g_reader_stop_uncertain || !POORDS4_AUTO_WATCH || lifecycle_should_stop())
             break;
         if (end_reason == SESSION_END_GAME_IMAGE_CHANGED && process_alive(game_pid)) {
             poords4_log("[PoorDS4] executable replaced; reacquiring current image pid=%d\n", game_pid);
@@ -2706,7 +2713,7 @@ main(void)
                 /* The game bridge has already been removed. Do not erase an
                  * uncertain reader identity or start another reader. Its
                  * existing owner watchdog performs final source cleanup. */
-                g_skip_remote_cleanup = 1;
+                g_reader_stop_uncertain = 1;
                 break;
             }
             reader_pid = -1;
@@ -2749,12 +2756,13 @@ main(void)
     }
 
 cleanup:
-    if (!g_skip_remote_cleanup && reader_pid >= 0 && reader_args != 0 &&
+    if (!g_reader_stop_uncertain && !g_skip_remote_cleanup && reader_pid >= 0 && reader_args != 0 &&
         process_alive(reader_pid)) {
         int reader_stop =
             wireless_ds4_remote_reader_stop(reader_pid, reader_args);
         poords4_log(
             "[PoorDS4] wireless reader stop=%d\n", reader_stop);
+        if (reader_stop != 0) g_reader_stop_uncertain = 1;
     }
     else if (reader_pid >= 0 && reader_args != 0) {
         poords4_log(
@@ -2790,10 +2798,17 @@ cleanup:
         g_app_focus_flag = -1;
     }
     (void)unlink(GAME_BRIDGE_STOP_FILE);
-    write_supervisor_state(
-        "stopped", -1, sessions, total_output_frames, 1);
+    g_reader_pid = -1;
+    g_reader_args = 0;
+    g_bridge_args = 0;
+    if (g_reader_stop_uncertain) exit_code = 1;
+    write_supervisor_state(g_reader_stop_uncertain ? "reader_stop_uncertain" :
+                           g_skip_remote_cleanup ? "cleanup_deferred" : "stopped",
+                           -1, sessions, total_output_frames, 1);
     if (!g_suspend_requested && !g_resume_gap_detected)
-        game_bridge_notify("PoorDS4: wireless DS4 bridge stopped");
+        game_bridge_notify(g_reader_stop_uncertain ?
+            "PoorDS4: reader shutdown not confirmed. Do not reload." :
+            "PoorDS4: wireless DS4 bridge stopped");
     if (g_supervisor_lock_fd >= 0) {
         (void)flock(g_supervisor_lock_fd, LOCK_UN);
         close(g_supervisor_lock_fd);

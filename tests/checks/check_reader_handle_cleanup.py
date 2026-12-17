@@ -33,9 +33,9 @@ program=r'''
 #include "reader_rumble_channel.h"
 static unsigned calls[4],bad_handles,failed,checks;
 static RemotePadReaderTransport *active;
-static int watchdog;
+static int watchdog,fail_close;
 static void close_record(int h){if(h<44 || h>47)bad_handles++;else calls[h-44]++;}
-static int32_t native_close(int32_t h){close_record(h);return 0;}
+static int32_t native_close(int32_t h){close_record(h);return fail_close?-1:0;}
 static int32_t native_read(int32_t h,void *out){(void)h;memset(out,0,sizeof(ScePadData));((ScePadData*)out)->connected=1;return 0;}
 static void native_sleep(unsigned us){(void)us;if(!watchdog)active->input.stop=1;}
 static int32_t native_owner(int32_t pid,int32_t signal){(void)pid;(void)signal;return -1;}
@@ -69,8 +69,26 @@ static void expect(const char *phase,unsigned ownership){
   if(calls[s]!=expected){if(failed<8)fprintf(stderr,"%s ownership=0x%x slot=%u closes=%u expected=%u\n",phase,ownership,s,calls[s],expected);failed++;}}
  if(bad_handles){failed++;fprintf(stderr,"unexpected handle operation\n");}
 }
+static unsigned source_frame;
+static int hold_already_down,trigger_handle;
+static int32_t gesture(int32_t h,void *out){
+ ScePadData *p=out;memset(p,0,sizeof *p);p->connected=1;p->timestamp=source_frame+1;
+ if(h==trigger_handle && (hold_already_down || source_frame))p->buttons=0xf00;
+ return 0;
+}
+static void next_frame(unsigned us){(void)us;if(++source_frame>=100)active->input.stop=1;}
 static void reset_calls(void){memset(calls,0,sizeof calls);bad_handles=0;}
 int main(void){
+ for(trigger_handle=44;trigger_handle<48;trigger_handle++){
+  for(hold_already_down=0;hold_already_down<2;hold_already_down++){
+   RemotePadReaderTransport t=actual_factory(0);
+   source_frame=0;active=&t;t.input.fp_readstate=(intptr_t)gesture;
+   t.input.fp_read=0;t.input.fp_usleep=(intptr_t)next_frame;t.input.fp_kill=0;
+   t.input.fp_closepad=(intptr_t)native_close;
+   remote_pad_reader_stub(&t);
+   if(t.input.reset_requested!=!hold_already_down)failed++;
+  }
+ }
  for(unsigned ownership=0;ownership<16;ownership++){
   RemotePadReaderTransport t=actual_factory(ownership);
   if(t.input.close_pad_on_exit!=(int)(ownership&1u)){failed++;fprintf(stderr,"primary bool changed\n");}
@@ -99,6 +117,10 @@ int main(void){
  reset_calls();remote_pad_reader_stub(&alias);expect("borrowed-primary-alias-preserved",0);
  alias=actual_factory(15);active=&alias;alias.input.stop=1;alias.input.fp_closepad=0;
  reset_calls();remote_pad_reader_stub(&alias);expect("missing-close-api-no-call",0);
+ alias=actual_factory(15);active=&alias;alias.input.stop=1;alias.input.fp_closepad=(intptr_t)native_close;
+ reset_calls();fail_close=1;remote_pad_reader_stub(&alias);fail_close=0;
+ expect("uncertain-close-counted-once",15);
+ if(alias.discovery.close_errors!=4)failed++;
  reset_calls();actual_failed_bootstrap(0,0,0);expect("early-failure-no-admission",0);
  printf("actual constructor, stopped/watchdog reader and failed bootstrap: 16 ownership masks, checks=%u failed=%u\n",checks,failed);
  return failed?1:0;

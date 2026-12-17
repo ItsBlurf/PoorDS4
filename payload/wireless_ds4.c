@@ -638,6 +638,7 @@ remote_pad_reader_stub(void *arg)
     close_pad_fn_t close_pad =
         (close_pad_fn_t)(uintptr_t)a->fp_closepad;
     uint32_t owner_countdown = a->owner_check_interval;
+    PoorDS4ResetHold holds[POORDS4_MAX_SLOTS] = {0};
 
     __atomic_store_n(&a->ready, 1, __ATOMIC_RELEASE);
     while (!__atomic_load_n(&a->stop, __ATOMIC_ACQUIRE)) {
@@ -678,30 +679,10 @@ remote_pad_reader_stub(void *arg)
                 &a->state_fallback_frames, 1,
                 __ATOMIC_RELAXED);
         }
-        if (result == 0) {
-            const ScePadData *pad =
-                (const ScePadData *)(const void *)a->pad_data;
-            int l1_held = (pad->buttons & 0x00000400u) != 0;
-            int r1_held = (pad->buttons & 0x00000800u) != 0;
-            int l2_held = ((pad->buttons & 0x00000100u) != 0) ||
-                (pad->analogButtons.l2 >= 32u);
-            int r2_held = ((pad->buttons & 0x00000200u) != 0) ||
-                (pad->analogButtons.r2 >= 32u);
-            if (l1_held && r1_held && l2_held && r2_held) {
-                uint16_t ticks = a->reset_combo_ticks;
-                if (ticks < 65535u)
-                    ticks++;
-                a->reset_combo_ticks = ticks;
-                if (ticks >= 45u)
-                    __atomic_store_n(
-                        &a->reset_requested, 1u, __ATOMIC_RELEASE);
-            } else {
-                if (a->reset_combo_ticks >= 1u)
-                    a->reset_combo_ticks -= 1u;
-                else
-                    a->reset_combo_ticks = 0;
-            }
-        }
+        if (result == 0 && poords4_reset_sample(&holds[0],
+                (const ScePadData *)(const void *)a->pad_data))
+            __atomic_store_n(&a->reset_requested, 1u, __ATOMIC_RELEASE);
+        a->reset_combo_ticks = holds[0].ticks;
         __atomic_store_n(&a->last_result, result, __ATOMIC_RELAXED);
         __atomic_store_n(&a->seq, odd + 1u, __ATOMIC_RELEASE);
 
@@ -724,6 +705,9 @@ remote_pad_reader_stub(void *arg)
                 }
                 if (s_res != 0)
                     s_res = readstate(sh, a->slot_data[s]);
+                if (s_res == 0 && poords4_reset_sample(&holds[s],
+                        (const ScePadData *)(const void *)a->slot_data[s]))
+                    __atomic_store_n(&a->reset_requested, 1u, __ATOMIC_RELEASE);
                 __atomic_store_n(&a->slot_results[s], s_res, __ATOMIC_RELAXED);
                 __atomic_store_n(&a->slot_seqs[s], s_odd + 1u, __ATOMIC_RELEASE);
             }
@@ -758,7 +742,7 @@ remote_pad_reader_stub(void *arg)
     poords4_source_discovery_release(&transport->discovery, a);
     if (close_pad) {
         if (a->close_pad_on_exit && a->pad_handle >= 0)
-            (void)close_pad(a->pad_handle);
+            if (close_pad(a->pad_handle) != 0) transport->discovery.close_errors++;
         for (unsigned s = 1; s < POORDS4_MAX_SLOTS; ++s) {
             if ((transport->owned_secondary_pad_slots & (1u << s)) != 0 &&
                 a->slot_handles[s] > 0 && a->slot_handles[s] != a->pad_handle) {
@@ -769,7 +753,7 @@ remote_pad_reader_stub(void *arg)
                         a->slot_handles[previous] == a->slot_handles[s];
                 if (already_closed)
                     continue;
-                (void)close_pad(a->slot_handles[s]);
+                if (close_pad(a->slot_handles[s]) != 0) transport->discovery.close_errors++;
             }
         }
     }
@@ -1130,15 +1114,9 @@ game_bridge_direct_available_slot(GamePadBridgeArgs *args, unsigned slot)
         return 0;
     /* A matching user does not give this handle another slot's physical feed.
      * Handle-generation aliases already resolve to their own slot. */
-    if (slot == 0) {
-        if (__atomic_load_n(&args->slots[0].active, __ATOMIC_ACQUIRE)) {
-            uint32_t lease = __atomic_load_n(&args->slots[0].direct_lease, __ATOMIC_RELAXED);
-            while (lease != 0) {
-                if (__atomic_compare_exchange_n(&args->slots[0].direct_lease, &lease, lease - 1u, 0,
-                                                __ATOMIC_RELAXED, __ATOMIC_RELAXED))
-                    return 1;
-            }
-        }
+    /* A live slot has its own lease. Never revive it through the legacy mirror. */
+    if (slot == 0 && !args->slots[0].direct_packets &&
+        !__atomic_load_n(&args->slots[0].active, __ATOMIC_ACQUIRE)) {
         if (!__atomic_load_n(&args->direct_active, __ATOMIC_ACQUIRE))
             return 0;
         uint32_t lease = __atomic_load_n(&args->direct_lease, __ATOMIC_RELAXED);
@@ -1338,6 +1316,11 @@ game_bridge_check_reset_shortcut(GamePadBridgeArgs *args, int32_t handle, void *
      * conflate a high-index DS4 with a native controller and allows unknown
      * handles to request a reset. Disconnected records cannot hold a combo. */
     if (slot < 0 || !pad->connected)
+        return;
+    /* Live DS4s are counted once in the source reader, including while
+     * waiting for a game. Keep the legacy controller path independent. */
+    if (args->slots[0].reserved[2] == POORDS4_CLIENT_BINDING_MAGIC &&
+        !args->slots[slot].is_dualsense)
         return;
     if (game_bridge_is_reset_combo_held(pad->buttons, pad->analogButtons.l2, pad->analogButtons.r2)) {
         uint8_t ticks = args->reset_ticks[slot];
@@ -2295,7 +2278,8 @@ game_pad_get_trigger_effect_state_stub(int32_t handle,void *out,GamePadBridgeArg
     if(slot>=0 && !args->slots[slot].is_dualsense && !args->slots[slot].is_simulated &&
        transport->effect_magic==POORDS4_EFFECT_ARGS_MAGIC) {
         PoorDS4TriggerParam requested;
-        if(poords4_trigger_snapshot(&transport->effects[slot],&requested) &&
+        if(poords4_trigger_snapshot_for(&transport->effects[slot],&requested,
+               &args->slots[slot].reserved[1], (uint32_t)transport->client_users[slot]) &&
            requested.mask && game_bridge_direct_available_slot(args,(unsigned)slot)) {
             ScePadData pad;
             uint32_t *seq=slot==0 && !args->slots[0].direct_packets?
@@ -2362,7 +2346,8 @@ game_pad_set_trigger_effect_stub(int32_t handle,const void *input,GamePadBridgeA
     for(unsigned byte=0;byte<sizeof requested;byte++)destination[byte]=source[byte];
     mask=requested.mask;left=requested.commands[0].mode;right=requested.commands[1].mode;
     if(!poords4_trigger_param_valid(&requested)){reason=7;goto finished;}
-    if(poords4_trigger_publish(&transport->effects[slot],&requested)){
+    if(poords4_trigger_publish_for(&transport->effects[slot],&requested,
+           &args->slots[slot].reserved[1], (uint32_t)transport->client_users[slot])){
         reason=8;if(live)result=-1;goto finished;
     }
     (void)__atomic_fetch_add(&transport->effect_set_accepts,1,__ATOMIC_RELAXED);
@@ -2402,7 +2387,8 @@ static __attribute__((always_inline)) inline int
 game_bridge_publish_rumble(GamePadBridgeArgs *args,int32_t handle,const void *input,int mode_only)
 {
     PoorDS4GameOutput *output=game_bridge_rumble_output(args);
-    if(!output || !args->active)return -2;
+    /* Queued transport uses the per-slot lease below. The legacy receiver is off. */
+    if(!output)return -2;
     int slot=game_bridge_find_slot(args,handle);
     if(slot<0 || args->slots[slot].is_dualsense || args->slots[slot].is_simulated ||
        !game_bridge_direct_available_slot(args,(unsigned)slot))return -2;
@@ -2936,7 +2922,7 @@ wireless_ds4_game_rumble_native_qualification(pid_t reader_pid,intptr_t reader_a
     memset(fixture,0,sizeof *fixture);
     GamePadBridgeArgs *input=&fixture->input;
     input->magic=POORDS4_GAME_BRIDGE_MAGIC;input->reserved1=POORDS4_GAME_BRIDGE_LAYOUT_V1;
-    input->active=1;input->pad_handle=source.handle;input->direct_active=1;input->direct_lease=1200;
+    input->pad_handle=source.handle;input->direct_active=1;input->direct_lease=1200;
     for(unsigned slot=0;slot<4;slot++){input->slots[slot].pad_handle=-1;input->slots[slot].pad_index=-1;}
     input->slots[0].pad_handle=source.handle;input->slots[0].pad_index=0;
     input->slots[0].active=1;input->slots[0].direct_lease=1200;
@@ -3924,7 +3910,8 @@ cleanup:
             (uint32_t)snapshot.last_result, snapshot.seq,
             snapshot.pad_data[offsetof(ScePadData, connected)]);
     }
-    (void)wireless_ds4_remote_reader_stop(target, args_addr);
+    if (wireless_ds4_remote_reader_stop(target, args_addr) != 0)
+        return POORDS4_READER_STOP_UNCERTAIN;
     return -1;
 #endif
 }
@@ -5355,16 +5342,8 @@ game_bridge_recover_stale_v1(
             gateway[7] != 0xe9 || gateway[12] != 0x90 ||
             gateway[13] != 0x90 || gateway[14] != 0x90 ||
             gateway[15] != 0x90) {
-            report_printf(
-                report_fd,
-                "stale_recovery_warning=orphaned_import index=%u "
-                "slot=0x%lx current=0x%lx restoring_original=0x%lx\n",
-                index, (unsigned long)hooks[index].slot,
-                (unsigned long)current, (unsigned long)hooks[index].original);
-            (void)game_bridge_process_write(
-                target, hooks[index].slot, &hooks[index].original,
-                sizeof(hooks[index].original));
-            continue;
+            report_printf(report_fd, "stale_recovery_error=unowned_import index=%u\n", index);
+            return -1;
         }
         memcpy(&displacement, gateway + 3, sizeof(displacement));
         intptr_t candidate = current + 7 + (intptr_t)displacement;
@@ -5406,21 +5385,8 @@ game_bridge_recover_stale_v1(
         args.read_ext_address != originals[3] ||
         args.data_internal_address != originals[4] ||
         args.controller_info_address != originals[5]) {
-        report_printf(
-            report_fd,
-            "stale_recovery_warning=args_validation args=0x%lx "
-            "unexpected=%u hooks=%u saved=%u; restoring all hooks\n",
-            (unsigned long)args_address, unexpected, hook_count,
-            args.import_hook_count);
-        for (uint32_t i = 0; i < hook_count; ++i) {
-            intptr_t cur = 0;
-            if (game_bridge_process_read(target, hooks[i].slot, &cur, sizeof(cur)) == 0 &&
-                cur != hooks[i].original) {
-                (void)game_bridge_process_write(
-                    target, hooks[i].slot, &hooks[i].original, sizeof(intptr_t));
-            }
-        }
-        return 1;
+        report_printf(report_fd, "stale_recovery_error=unverified_layout\n");
+        return -1;
     }
 
     unsigned saved_unexpected = 0;
@@ -5769,6 +5735,8 @@ game_bridge_prepare_client_bindings(int32_t source_user, int32_t *handle,
     users[primary] = source_user;
     native[primary] = 0;
     matches[primary] = 1;
+    int pending[POORDS4_MAX_SLOTS] = {0};
+    /* Reserve all existing clients before assigning deferred users. */
     for (unsigned reader = 1; reader < POORDS4_MAX_SLOTS; ++reader) {
         int32_t user = g_reader_users[reader];
         unsigned owners = 0;
@@ -5779,11 +5747,21 @@ game_bridge_prepare_client_bindings(int32_t source_user, int32_t *handle,
         for (unsigned slot = 0; slot < POORDS4_MAX_SLOTS; ++slot)
             if (slot != (unsigned)primary && previous[slot] == (int)reader && !native[slot])
                 target = (int)slot;
-        for (unsigned slot = 0; target < 0 && slot < POORDS4_MAX_SLOTS; ++slot)
-            if (users[slot] < 0 && !native[slot]) target = (int)slot;
-        if (target < 0) continue;
+        if (target < 0) {
+            pending[reader] = 1;
+            continue;
+        }
         users[target] = user;
         g_game_reader_slots[target] = (int)reader;
+    }
+    for (unsigned reader = 1; reader < POORDS4_MAX_SLOTS; ++reader) {
+        if (!pending[reader]) continue;
+        for (unsigned slot = 0; slot < POORDS4_MAX_SLOTS; ++slot) {
+            if (users[slot] >= 0 || native[slot]) continue;
+            users[slot] = g_reader_users[reader];
+            g_game_reader_slots[slot] = (int)reader;
+            break;
+        }
     }
     return primary;
 }
@@ -6231,6 +6209,7 @@ wireless_ds4_game_bridge_run_passive(
     int report_fd = -1;
     int result = -1;
     uint32_t patched_count = 0;
+    int may_have_entered = 0;
     GameBridgeImportHook hooks[POORDS4_GAME_BRIDGE_MAX_IMPORT_HOOKS];
     uint32_t hook_count = 0;
     uint32_t firmware = kernel_get_fw_version();
@@ -6638,7 +6617,8 @@ wireless_ds4_game_bridge_run_passive(
          * original slots are visible. An unowned unexpected import fails
          * closed and must not be overwritten. A transient scan failure (e.g.
          * modules still loading) returns -4 to retry during launch grace. */
-        result = stale_result > 0 ? -5 : (stale_result == -2 ? -4 : -6);
+        result = stale_result > 0 ? POORDS4_GAME_BRIDGE_RECOVERED :
+            (stale_result == -2 ? -4 : POORDS4_GAME_BRIDGE_UNSAFE_RETRY);
         goto done;
     }
 
@@ -6854,6 +6834,9 @@ wireless_ds4_game_bridge_run_passive(
             goto rollback;
         }
         intptr_t gateway = args.import_hook_gateways[index];
+        /* A failed operation can still have changed the current entry. */
+        patched_count = index + 1u;
+        may_have_entered = 1;
         if (poords4_remote_cow_write(
                 target, hooks[index].slot, &gateway,
                 sizeof(gateway), (int)hooks[index].protection,
@@ -6867,7 +6850,6 @@ wireless_ds4_game_bridge_run_passive(
                 (long long)write_stages[6]);
             goto rollback;
         }
-        patched_count++;
     }
     g_game_bridge_direct_args = args_address;
     g_game_bridge_direct_seq = 0;
@@ -6885,17 +6867,24 @@ wireless_ds4_game_bridge_run_passive(
     goto done;
 
 rollback:
+    /* Do not retry a partial installation. Only undo entries still owned
+     * by this instance. Keep published memory alive until application exit. */
+    result = POORDS4_GAME_BRIDGE_UNSAFE_RETRY;
     while (patched_count > 0 && wireless_ds4_game_bridge_image_state(target) == 0) {
         uint32_t index = --patched_count;
+        intptr_t current = 0;
         int64_t restore_stages[9];
-        if (poords4_remote_cow_write(
-                target, hooks[index].slot, &hooks[index].original,
-                sizeof(hooks[index].original),
-                (int)hooks[index].protection, restore_stages) != 0) {
-            (void)game_bridge_process_write(
-                target, hooks[index].slot, &hooks[index].original,
-                sizeof(hooks[index].original));
+        if (game_bridge_process_read(target, hooks[index].slot, &current,
+                                     sizeof(current)) == 0) {
+            if (current == hooks[index].original) continue;
+            if (current == args.import_hook_gateways[index] &&
+                poords4_remote_cow_write(target, hooks[index].slot, &hooks[index].original,
+                    sizeof(current), (int)hooks[index].protection, restore_stages) == 0 &&
+                game_bridge_process_read(target, hooks[index].slot, &current,
+                                         sizeof(current)) == 0 &&
+                current == hooks[index].original) continue;
         }
+        report_printf(report_fd, "error=rollback_unconfirmed index=%u\n",index);
     }
 done:
     if (wireless_ds4_game_bridge_image_state(target) > 0)
@@ -6910,10 +6899,12 @@ done:
         g_report_archive_fd = -1;
     }
     if (result != 1) {
-        if (remote_mapping > 0 && remote_mapping_size != 0 &&
-            wireless_ds4_game_bridge_image_state(target) == 0)
-            (void)poords4_remote_unmap(
-                target, remote_mapping, remote_mapping_size);
+        if (!may_have_entered && remote_mapping > 0 && remote_mapping_size != 0 &&
+            wireless_ds4_game_bridge_image_state(target) == 0 &&
+            poords4_remote_unmap(target, remote_mapping, remote_mapping_size) != 0) {
+            poords4_log("[PoorDS4] unpublished allocation cleanup failed\n");
+            result = POORDS4_GAME_BRIDGE_UNSAFE_RETRY;
+        }
         poords4_game_process_watch_close(&g_game_process_watch);
         g_game_bridge_direct_pid = -1;
         g_game_bridge_direct_args = 0;
@@ -7050,12 +7041,16 @@ wireless_ds4_game_bridge_quiesce(pid_t game_pid, intptr_t args_kaddr)
             return -1;
         if (current == args.import_hook_originals[index])
             continue;
+        if (current != args.import_hook_gateways[index]) return -1;
         /* Deliberately use the physical mapping here. Suspend teardown must
          * not borrow a target thread or depend on kstuff's syscall state. */
         if (game_bridge_process_write(
                 game_pid, args.import_hook_slots[index],
                 &args.import_hook_originals[index],
-                sizeof(args.import_hook_originals[index])) != 0)
+                sizeof(args.import_hook_originals[index])) != 0 ||
+            game_bridge_process_read(game_pid, args.import_hook_slots[index],
+                                     &current, sizeof(current)) != 0 ||
+            current != args.import_hook_originals[index])
             return -1;
     }
     klog_printf(
@@ -7303,7 +7298,6 @@ wireless_ds4_game_bridge_status(pid_t game_pid, intptr_t args_kaddr,
             break;
         }
     }
-    (void)stable_snapshot;
     if (args.magic != POORDS4_GAME_BRIDGE_MAGIC ||
         args.pad_size != POORDS4_GAME_BRIDGE_PAD_SIZE ||
         args.remote_block <= 0 || args.remote_block_size == 0)
@@ -7431,6 +7425,8 @@ wireless_ds4_game_bridge_status(pid_t game_pid, intptr_t args_kaddr,
     out_status->active = slot_publication ? args.slots[primary_slot].active : args.direct_active;
     out_status->seq = slot_publication ? args.slots[primary_slot].direct_seq : args.direct_seq;
     out_status->pad_handle = args.pad_handle;
+    /* Set only after the complete header is valid. Invalid reports stay zero. */
+    out_status->snapshot_stable = (uint32_t)stable_snapshot;
     out_status->bridge_ready = 1;
     out_status->published_packets = slot_publication ? args.slots[primary_slot].direct_packets : args.direct_packets;
     out_status->lease_expirations = args.lease_expirations;
@@ -7650,6 +7646,7 @@ wireless_ds4_game_bridge_remove(pid_t game_pid, intptr_t args_kaddr)
                     game_pid, slot, &current, sizeof(current)) != 0)
                 return -1;
             if (current != original) {
+                if (current != transport_args.import_hook_gateways[index]) return -1;
                 int64_t restore_stages[9];
                 if (poords4_remote_cow_write(
                         game_pid, slot, &original, sizeof(original),
@@ -7664,23 +7661,14 @@ wireless_ds4_game_bridge_remove(pid_t game_pid, intptr_t args_kaddr)
                         (long long)restore_stages[6]);
                     return -1;
                 }
+                if (game_bridge_process_read(game_pid, slot, &current, sizeof(current)) ||
+                    current != original) return -1;
             }
         }
-        /* Import restoration prevents new entries. Give any pad call that
-         * already crossed a gateway time to return before the anonymous
-         * code/args mapping disappears. */
-        usleep(50000);
-        int unmap_result = poords4_remote_unmap(
-            game_pid, transport_args.remote_block,
-            transport_args.remote_block_size);
-        klog_printf(
-            "[PoorDS4] passive game bridge removed imports=%u "
-            "without ptrace calls state=%llu controller_info=%llu "
-            "unmap=%d\n",
-            transport_args.import_hook_count,
-            (unsigned long long)transport_args.read_state_calls,
-            (unsigned long long)transport_args.controller_info_calls,
-            unmap_result);
+        /* A fixed delay cannot prove that every in-flight call returned.
+         * The game owns this retired mapping until its image exits. */
+        klog_printf("[PoorDS4] restored imports=%u verified=1 mapping_retained_until_exit=1\n",
+                    transport_args.import_hook_count);
         poords4_game_process_watch_close(&g_game_process_watch);
         g_game_bridge_direct_pid = -1;
         g_game_bridge_direct_args = 0;

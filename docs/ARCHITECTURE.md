@@ -100,6 +100,18 @@ Reader cleanup closes owned handles and retains borrowed handles. Application
 handoff and recovery use current process/source evidence. Status exports,
 normal stop requests and actual process disappearance are separate observations.
 
+A failed installation restores only entries still owned by this bridge and
+verifies the result. An uncertain rollback blocks automatic reinstallation.
+After publication a delayed game call can still reach the code. Its mapping
+stays allocated until game exit. A detached reader can also still be returning
+when it reports completion. Its allocation remains in the source process.
+Repeated manual restarts therefore have a memory cost.
+
+The supervisor replaces its state file atomically. Status checks the report
+version, completion marker, heartbeat, lock and reader owner. Session summaries
+rotate over eight suffixes for each firmware and game PID. Their frame counts
+describe one reader interval and game statistics cover the whole attachment.
+
 ## Compatibility boundaries
 
 Fixes operate on shared API, source ownership and lifecycle contracts. No

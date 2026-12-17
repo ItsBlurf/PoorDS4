@@ -18,8 +18,10 @@ def fixture(payload):
     new = "GameInputFocus" in session
     sample = session[session.index("        int read_result = wireless_ds4_remote_reader_read("):
                      session.index("        if (read_result == 0 || sim_on_primary)")]
+    if '/* Stop effects' in sample:
+        sample = sample[:sample.index('        /* Stop effects')] + sample[sample.index('        GameFocusSlot *primary'):]
     publish = session[session.index("                int publish_result = neutral_for_disconnect"):
-                      session.index("                feed_multi_controller_slots(")]
+                      session.index("                if (publish_result == 0) last_seq")]
     program = r'''
 #include <stdio.h>
 #include <stdint.h>
@@ -85,8 +87,9 @@ static void tick(uint64_t active, int fresh) {
     loop_count++;
     if (!read_result && seq != last_seq) {
 ''' + publish + r'''
-        last_seq=seq;
+        if (!publish_result) last_seq=seq;
     }
+    release_stale_game_inputs(&focus,game_pid,bridge_args);
 }
 static int neutral(void) {
     ScePadData expected;
@@ -101,6 +104,10 @@ int main(void) {
     input.buttons=0x4000; input.leftStick.y=233; input.analogButtons.l2=255;
     input.touchData.fingers=1; input.touchData.touch[0].finger=5;
     input.velocity.x=0.5f; input.extension[0]=0x56;
+    tick(app,1); CHECK(!memcmp(&input,&packet,sizeof(input)));
+    for (int i=0;i<7;i++) tick(app,0);
+    CHECK(!memcmp(&input,&packet,sizeof(input)));
+    tick(app,0); CHECK(neutral());
     tick(app,1); CHECK(!memcmp(&input,&packet,sizeof(input)));
     tick(7,1); CHECK(neutral());
     unsigned before=writes;

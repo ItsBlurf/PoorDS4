@@ -10,6 +10,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <signal.h>
+#include <sys/file.h>
+#include <sys/stat.h>
+#include <time.h>
 
 #include <ps5/klog.h>
 #include <ps5/payload.h>
@@ -26,6 +30,7 @@ typedef struct app_info {
 } app_info_t;
 extern int sceKernelGetAppInfo(pid_t pid, app_info_t *info);
 
+#define SUPERVISOR_LOCK "/data/poords4/game-pad-bridge-supervisor.lock"
 #define SUPERVISOR_REPORT "/data/poords4/game-pad-bridge-supervisor.txt"
 #define STATUS_REPORT     "/data/poords4/game-pad-bridge-status.txt"
 #define STATUS_REPORT_TMP STATUS_REPORT ".tmp"
@@ -49,59 +54,38 @@ poords4_log(const char *format, ...)
 static ssize_t
 read_text(const char *path, char *buffer, size_t capacity)
 {
-    int fd = open(path, O_RDONLY);
-    if (fd < 0)
-        return -1;
-    ssize_t length = read(fd, buffer, capacity - 1u);
+    int fd = open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+    if (fd < 0) return -1;
+    struct stat st;
+    ssize_t length = -1;
+    if (fstat(fd, &st) == 0 && S_ISREG(st.st_mode) &&
+        st.st_size > 0 && (uint64_t)st.st_size < capacity) {
+        length = read(fd, buffer, (size_t)st.st_size);
+        if (length != st.st_size || memchr(buffer, 0, (size_t)length))
+            length = -1;
+    }
     close(fd);
-    if (length < 0)
-        return -1;
-    buffer[length] = '\0';
+    if (length >= 0) buffer[length] = '\0';
     return length;
 }
 
-static int
-parse_reader_identity(const char *buffer, pid_t *out_pid,
-                      intptr_t *out_args)
-{
-    long pid_value = -1;
-    unsigned long args_value = 0;
-    const char *line = buffer;
-    while (line && *line) {
-        if (!strncmp(line, "reader_pid=", 11))
-            pid_value = strtol(line + 11, NULL, 0);
-        else if (!strncmp(line, "reader_args=", 12))
-            args_value = strtoul(line + 12, NULL, 0);
-        const char *next = strchr(line, '\n');
-        line = next ? next + 1 : NULL;
-    }
-    if (pid_value <= 0 || args_value == 0)
-        return -1;
-    *out_pid = (pid_t)pid_value;
-    *out_args = (intptr_t)args_value;
-    return 0;
-}
+#include "supervisor_identity.h"
 
 static int
-parse_bridge_identity(const char *buffer, pid_t *out_pid,
-                      intptr_t *out_args)
+live_supervisor(const char *text)
 {
-    long pid_value = -1;
-    unsigned long args_value = 0;
-    const char *line = buffer;
-    while (line && *line) {
-        if (!strncmp(line, "game_pid=", 9))
-            pid_value = strtol(line + 9, NULL, 0);
-        else if (!strncmp(line, "bridge_args=", 12))
-            args_value = strtoul(line + 12, NULL, 0);
-        const char *next = strchr(line, '\n');
-        line = next ? next + 1 : NULL;
-    }
-    if (pid_value <= 0 || args_value == 0)
-        return -1;
-    *out_pid = (pid_t)pid_value;
-    *out_args = (intptr_t)args_value;
-    return 0;
+    int owner = poords4_report_owner(text, time(NULL));
+    if (owner < 2 || (kill(owner, 0) && errno != EPERM)) return -1;
+    int fd = open(SUPERVISOR_LOCK, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+    if (fd < 0) return -1;
+    int locked = flock(fd, LOCK_SH | LOCK_NB) < 0 &&
+                 (errno == EWOULDBLOCK || errno == EAGAIN);
+    char lock[128];
+    ssize_t n = locked ? read(fd, lock, sizeof(lock)-1) : -1;
+    close(fd);
+    if (n <= 0) return -1;
+    lock[n] = 0;
+    return poords4_report_number(lock, "pid=") == owner ? owner : -1;
 }
 
 /* Export this helper's own fresh stream, rather than reopening a potentially
@@ -149,8 +133,10 @@ main(void)
 
     pid_t reader_pid = -1;
     intptr_t reader_args = 0;
-    int identity_result = supervisor_length >= 0
-        ? parse_reader_identity(supervisor, &reader_pid, &reader_args) : -1;
+    int owner = supervisor_length > 0 ? live_supervisor(supervisor) : -1;
+    int identity_result = owner > 1
+        ? poords4_report_identity(supervisor, "reader_pid=", "reader_args=",
+                                  &reader_pid, &reader_args) : -1;
     PoorDS4RemoteReaderStatus reader;
     memset(&reader, 0, sizeof(reader));
     int reader_result = identity_result == 0
@@ -159,8 +145,14 @@ main(void)
 
     pid_t bridge_pid = -1;
     intptr_t bridge_args = 0;
-    int bridge_identity_result = supervisor_length >= 0
-        ? parse_bridge_identity(supervisor, &bridge_pid, &bridge_args) : -1;
+    if (reader_result != 0 || reader.owner_pid != owner ||
+        reader.ready != 1 || reader.stop != 0) {
+        reader_result = -1;
+        memset(&reader, 0, sizeof(reader));
+    }
+    int bridge_identity_result = reader_result == 0 && strstr(supervisor, "\nstate=active\n")
+        ? poords4_report_identity(supervisor, "game_pid=", "bridge_args=",
+                                  &bridge_pid, &bridge_args) : -1;
     PoorDS4GameBridgeStatus bridge;
     memset(&bridge, 0, sizeof(bridge));
     int bridge_result = bridge_identity_result == 0
@@ -177,6 +169,7 @@ main(void)
         return 0;
     }
 
+    fprintf(f, "supervisor_live=%d\nbridge_snapshot_stable=%u\n", owner > 1, bridge.snapshot_stable);
     fprintf(f, "game_app_info_result=0x%08x\ngame_app_id=0x%08x\ngame_title_id=%.14s\n",
             (uint32_t)app_info_result, appinfo.app_id,
             app_info_result == 0 ? appinfo.title_id : "UNKNOWN");

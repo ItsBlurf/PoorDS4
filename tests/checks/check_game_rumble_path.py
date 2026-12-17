@@ -108,7 +108,7 @@ static void setup(void){
  queued=queue_head=queue_tail=force_public=0;memset(slot_motors,0,sizeof slot_motors);
  fail_send=0;change_on_status=0;status_reads=0;fail_prefix_at=0;fail_copy_at=0;copy_calls=0;
  GamePadBridgeArgs *a=&game.input;a->magic=POORDS4_GAME_BRIDGE_MAGIC;a->reserved1=POORDS4_GAME_BRIDGE_LAYOUT_V1;
- a->active=1;a->pad_handle=0x3300;a->direct_active=1;a->direct_lease=100000;
+ a->active=0;a->pad_handle=0x3300;a->direct_active=1;a->direct_lease=100000;
  for(unsigned i=0;i<4;i++){a->slots[i].pad_handle=-1;a->slots[i].pad_index=-1;}
  a->slots[0].pad_handle=0x3300;a->slots[0].pad_index=0;a->slots[0].active=1;a->slots[0].direct_lease=100000;
  game.magic=POORDS4_TRIGGER_ARGS_MAGIC;game.rumble.magic=POORDS4_GAME_OUTPUT_MAGIC;
@@ -316,6 +316,27 @@ int main(int argc,char **argv){
  setup();poords4_game_rumble_open(&r,99,(intptr_t)&reader,59,(intptr_t)&game,0,100);
  fail_prefix_at=status_reads+1;poords4_game_rumble_tick(&r,now_ns,1,1);tick(&r);
  CHECK(r.failed && !r.enabled && !r.waiting && !r.submissions);
+ /* Overlay consumes old requests and stops the motor without breaking the next request. */
+ setup();poords4_game_rumble_open(&r,99,(intptr_t)&reader,59,(intptr_t)&game,0,150);
+ CHECK(game_pad_set_vibration_stub(0x3300,&value,&game.input)==0);tick(&r);tick(&r);
+ CHECK(motors[0]==31);r.muted=1;tick(&r);tick(&r);CHECK(!motors[0] && !motors[1]);
+ CHECK(game_pad_set_vibration_stub(0x3300,&value,&game.input)==0);
+ r.muted=0;r.resume_after=now_ns;tick(&r);tick(&r);CHECK(!motors[0] && !motors[1]);
+ now_ns+=10000000;CHECK(game_pad_set_vibration_stub(0x3300,&value,&game.input)==0);
+ tick(&r);tick(&r);CHECK(motors[0]==31 && !r.failed);
+ CHECK(poords4_game_rumble_close(&r,1)==0);
+ /* In-place reader recovery retains the game queue. Old reader commands
+  * must neither vibrate the next controller nor disable its new route. */
+ reader.output.session++;
+ reader_rumble_service(&reader,0);
+ poords4_game_rumble_open(&r,99,(intptr_t)&reader,59,(intptr_t)&game,0,150);
+ CHECK(r.enabled && !r.failed);
+ tick(&r);tick(&r);
+ CHECK(r.enabled && !r.failed && !r.requests && !r.submissions && !motors[0] && !motors[1]);
+ CHECK(game_pad_set_vibration_stub(0x3300,&value,&game.input)==0);
+ tick(&r);tick(&r);
+ CHECK(r.acknowledgments==1 && motors[0]==31 && motors[1]==15);
+ CHECK(poords4_game_rumble_close(&r,1)==0);
  puts("real game callback -> route/read -> relay -> UDP submit -> reader -> Sony mock ACK; refresh/neutral cleanup; disconnect/reconnect and count change; queued old-epoch cancellation; late old-generation discard; initially disconnected admission; quarantine retained; native DS5/unmatched/modes; simulated/busy/stale refusal; uncertain send never replayed; bounded status-read and seqlock loss; initial/idle/pending/pre-send recovery; new-session/quarantine/stop refusal");return 0;
 }
 '''

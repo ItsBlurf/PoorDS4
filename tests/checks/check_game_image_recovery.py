@@ -151,6 +151,7 @@ if '\ngame_rumble_routes_open(' in main:
         program+=('static int ' if name.endswith('close') else 'static void ')+function(main,name)
 if 'GameInputFocus' in session:
     program += '\n#include "game_input_focus.h"\n'
+    program += 'static void release_stale_game_inputs(GameInputFocus *f,pid_t pid,intptr_t a){(void)f;(void)pid;(void)a;}\n'
 program += 'static unsigned '+session
 program += r'''
 static void setup(void){

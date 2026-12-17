@@ -13,7 +13,9 @@
 typedef struct {
     uint32_t buttons;
     uint8_t left, right, l2, r2, touch;
-    uint8_t needs_release, simulated, count;
+    uint8_t needs_release, simulated, count, fed;
+    uint32_t last_sequence;
+    unsigned missed, write_failures;
     uint64_t timestamp;
 } GameFocusSlot;
 
@@ -21,8 +23,43 @@ typedef struct {
     uint32_t app_id;
     int background, overlay, blocked;
     unsigned neutral_packets, menu_buttons;
+    int writer_failed;
     GameFocusSlot slots[POORDS4_MAX_SLOTS];
 } GameInputFocus;
+
+/* The same physical report must have the same geometry in every slot. */
+static inline void
+normalize_ds4_sample(ScePadData *sample)
+{
+    ScePadData pad = *sample;
+    if (pad.touchData.fingers == 0) {
+        pad.touchData.touch[0].finger |= 0x80;
+        pad.touchData.touch[1].finger |= 0x80;
+    } else {
+        for (unsigned int f = 0; f < 2; ++f) {
+            if ((pad.touchData.touch[f].finger & 0x80) == 0) {
+                uint32_t y = pad.touchData.touch[f].y;
+                if (y < 942u) {
+                    y = (y * 1080u + 471u) / 942u;
+                    if (y > 1079u)
+                        y = 1079u;
+                    pad.touchData.touch[f].y = (uint16_t)y;
+                }
+            }
+        }
+    }
+    /* DualShock 4 potentiometer resting snap: eliminate mechanical deadband drift
+     * within +/- 12 of 128 so menus and sensitive controls remain rock-solid. */
+    if (pad.leftStick.x >= 116 && pad.leftStick.x <= 140)
+        pad.leftStick.x = 128;
+    if (pad.leftStick.y >= 116 && pad.leftStick.y <= 140)
+        pad.leftStick.y = 128;
+    if (pad.rightStick.x >= 116 && pad.rightStick.x <= 140)
+        pad.rightStick.x = 128;
+    if (pad.rightStick.y >= 116 && pad.rightStick.y <= 140)
+        pad.rightStick.y = 128;
+    *sample = pad;
+}
 
 static inline int
 focus_stick_active(uint8_t x, uint8_t y)

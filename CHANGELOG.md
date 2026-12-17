@@ -1,10 +1,19 @@
 # Changelog
 
-## Unreleased — 0.2.1-rc2
+## Unreleased — 0.2.1-rc4
 
 - Keep DS4 input out of the game while Control Center is open or another
   application has focus. The game keeps its controller assignment.
 - Prevent held menu controls from carrying over when you return to the game.
+
+- Reserve controller assignments before filling empty slots. Drop stale
+  secondary input, retry failed releases and skip repeated source reports.
+- Apply stick and touch handling consistently and isolate trigger state by user.
+- Count the reset shortcut at the DS4 source and require a release to rearm.
+- Forward ordinary vibration requests on active DS4 routes. Discard old
+  requests after recovery and silence feedback in system menus.
+- Verify cleanup, distinguish uncertain shutdown from a clean stop and reject
+  stale supervisor reports. Rotate session summaries and label counter scopes.
 
 ## v0.2.0 — 21 October 2026
 

@@ -10,6 +10,8 @@ typedef struct {
     pid_t reader_pid,game_pid;
     intptr_t reader_args,game_args;
     unsigned slot,source_slot,enabled,failed,desired,pending,waiting;
+    unsigned muted;
+    uint64_t resume_after;
     uint64_t generation,session,epoch,last_request,sent,refresh_at;
     uint64_t requests,submissions,acknowledgments,errors;
     uint64_t rebindings,cancellations,stale_requests,status_waits;
@@ -29,6 +31,13 @@ poords4_game_rumble_open_slot(PoorDS4GameRumbleRelay *relay,pid_t reader_pid,int
     if(snapshot_result || !source.session || source.quarantined)return;
     relay->session=source.session;relay->epoch=source.epoch;
     if(!source.connected){relay->waiting=1;return;}
+    /* Reader replacement keeps the game mailbox alive. Establish the same
+     * consumption boundary as a reconnect before accepting new commands. */
+    PoorDS4GameOutputCommand discarded;
+    if(wireless_ds4_game_rumble_request(game_pid,game_args,slot,&discarded,&relay->last_request)) {
+        relay->waiting=1;
+        return;
+    }
     if(wireless_ds4_game_rumble_route(game_pid,game_args,slot,generation,&source,1))return;
     relay->enabled=1;
 }
@@ -131,7 +140,10 @@ poords4_game_rumble_tick(PoorDS4GameRumbleRelay *relay,uint64_t now,int game_ali
             if(poords4_output_time((intptr_t)clock_gettime,&now)) {
                 poords4_game_rumble_fail(relay,game_alive);return;
             }
-            if(command.generation<relay->generation && command.session==source.session) {
+            if(relay->muted || (relay->resume_after && command.created_at <= relay->resume_after)) {
+                /* Drain menu-era requests even when an earlier ACK arrived late. */
+                relay->stale_requests++;
+            } else if(command.generation<relay->generation && command.session==source.session) {
                 /* A callback already in flight during disable can publish late. */
                 relay->stale_requests++;
             } else if(command.generation!=relay->generation || command.session!=source.session ||
@@ -146,7 +158,8 @@ poords4_game_rumble_tick(PoorDS4GameRumbleRelay *relay,uint64_t now,int game_ali
             }
         }
     }
-    int stopping=relay->failed && source.effect_active;
+    if(relay->muted)relay->desired=0;
+    int stopping=(relay->failed || relay->muted) && source.effect_active;
     if(stopping || (relay->desired && (!relay->refresh_at || now>=relay->refresh_at))) {
         uint8_t large=stopping?0:relay->large,small=stopping?0:relay->small;
         /* Record uncertainty before send: never replay an unacknowledged seq. */

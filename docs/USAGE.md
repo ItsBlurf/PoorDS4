@@ -12,11 +12,13 @@ controller is not required.
 
 To replace or unload the bridge, send `PoorDS4-stop.elf`. Wait for normal
 shutdown before loading another controller build. The stop payload targets the
-bridge's own supervisor and reader.
+bridge's own supervisor and reader. If the reported state is
+`reader_stop_uncertain`, avoid reloading while the previous reader may
+still be running. A stop request alone does not confirm shutdown.
 
 ## Using the PS5 menus
 
-In 0.2.1-rc2, tap PS for Control Center or hold PS to go Home. PoorDS4
+In 0.2.1-rc4, tap PS for Control Center or hold PS to go Home. PoorDS4
 keeps the DS4 connected to the game and sends neutral input while you use
 the system menus. When you return, release any buttons or triggers held in
 the menu and let the sticks center before using them again. The game may
@@ -25,16 +27,18 @@ keep running while you are away.
 ## Recovery shortcut
 
 Hold **L1 + R1 + L2 + R2** on a connected, recognized controller to request
-bridge recovery. The shortcut uses consecutive input samples, so its timing
-depends on the application's polling rate. Each logical controller has its own
-counter. Unknown handles and disconnected records cannot request recovery.
+bridge recovery. Release the combination before starting the first hold
+and before repeating it. PoorDS4 counts reports from each DS4 separately.
+Repeated game reads of a single report cannot speed up the shortcut.
 
 In-game recovery can complete without a notification while keeping the existing
 controller assignments.
 
 ## Diagnostics
 
-Send `PoorDS4-status.elf` to export a bounded report. The status payload is
+Send the matching build of `PoorDS4-status.elf` to export a bounded report.
+Check `supervisor_live=1` and `bridge_snapshot_stable=1` before using
+the controller counters. A changing snapshot gives a best-effort reading. The status payload is
 read-only with respect to controller input. Runtime files are under
 `/data/poords4/`, including:
 

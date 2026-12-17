@@ -25,7 +25,10 @@ Sony API and memory/transport models. It covers:
 - Delayed metadata after a successful open, bounded probe lifetime, pending-probe
   shutdown and close-failure handling, plus bounded V1/V2 discovery status reads.
 - Trigger request/query guards and concurrent per-player cache publication.
-- Existing feedback routes and per-controller output isolation.
+- Active DS4 vibration routing, menu suppression and old requests during recovery.
+- Incomplete joins, player reassignment, secondary withdrawal and lost writes.
+- Reset rearming, stale supervisor identities and malformed development settings.
+- Partial setup failures, ownership changes and interrupted report replacement.
 
 `tests/checks/` contains the compiled controls. `tests/fixtures/client-layout.json`
 is a small, readable table derived from a reported layout: its users are sample
@@ -58,6 +61,18 @@ and motor delivery require their own field evidence.
 Changes with those software/runtime checks complete can still need broader
 gameplay testing. Report that remaining scope alongside the test result.
 
+### 0.2.1-rc4 on 11.60
+
+With one physical DS4, the same supervisor served FC 26, TEKKEN 8,
+Marvel's Spider-Man 2, Split Fiction and FC 26 again. Each title showed
+increasing game reads, connected samples and zero handle mismatches in two
+live reports. FC 26 retained its controller through a reader refresh and
+the native API acknowledged fresh vibration commands. The tests observed
+application startup and controller traffic. They did not measure motor
+movement or exercise gameplay. The physical Control Center check was on rc2.
+
+### Earlier builds
+
 The current 11.60 release line has user-confirmed Eden input and Isaac
 Repentance gameplay with one DS4 and with a DS4 plus DualSense. A saved
 two-player Isaac run was also compared with the game's parser and live player
@@ -74,7 +89,8 @@ The latest table-locator correction is covered by longer lookup loops, both
 record strides, extended registers, native-first ordering, high client indexes,
 invalid records and ambiguous-table rejection. Captured failing instructions
 select the correct table in host and PS5 controls; the previous locator selects
-a synchronization record instead. The copied reader and game callbacks are
-unchanged from the earlier gameplay-tested build. Live Isaac reads also accept
+a synchronization record instead. At the time of that correction, the copied
+reader and game callbacks were unchanged from the earlier gameplay-tested
+build. Live Isaac reads also accept
 connected DS4 input on the console. Gameplay in the affected tester setup still
 needs a retest.

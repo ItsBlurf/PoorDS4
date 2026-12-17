@@ -7,9 +7,12 @@
 #include "version.h"
 
 #define POORDS4_MAX_USER_CANDIDATES 6u
+#define POORDS4_READER_STOP_UNCERTAIN (-10)
 /* Positive PS4 title identification: leave its controller path native. */
 #define POORDS4_GAME_BRIDGE_NATIVE_PS4 (-5)
-#define POORDS4_GAME_BRIDGE_IMAGE_CHANGED (-6)
+#define POORDS4_GAME_BRIDGE_IMAGE_CHANGED (-7)
+#define POORDS4_GAME_BRIDGE_RECOVERED (-8)
+#define POORDS4_GAME_BRIDGE_UNSAFE_RETRY (-6)
 /* Current game's kernel exec/exit notification: 0 unchanged/unavailable,
  * 1 image replaced, 2 exited, -1 an established observation failed. */
 int wireless_ds4_game_bridge_image_state(pid_t game_pid);
@@ -196,6 +199,7 @@ typedef struct {
 
 typedef struct {
     uint32_t layout_marker;
+    uint32_t snapshot_stable;
     uint32_t active;
     uint32_t seq;
     int32_t pad_handle;
