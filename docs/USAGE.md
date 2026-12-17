@@ -14,6 +14,14 @@ To replace or unload the bridge, send `PoorDS4-stop.elf`. Wait for normal
 shutdown before loading another controller build. The stop payload targets the
 bridge's own supervisor and reader.
 
+## Using the PS5 menus
+
+In 0.2.1-rc2, tap PS for Control Center or hold PS to go Home. PoorDS4
+keeps the DS4 connected to the game and sends neutral input while you use
+the system menus. When you return, release any buttons or triggers held in
+the menu and let the sticks center before using them again. The game may
+keep running while you are away.
+
 ## Recovery shortcut
 
 Hold **L1 + R1 + L2 + R2** on a connected, recognized controller to request

@@ -20,6 +20,7 @@ flowchart LR
 | File | Responsibility |
 | --- | --- |
 | `payload/game_pad_bridge_main.c` | Supervisor, application handoff, source recovery and packet publication. |
+| `payload/game_input_focus.h` | Session and per-controller state for menu input and held controls. |
 | `payload/wireless_ds4.c` | Source discovery, ABI validation, import installation, copied readers and game callbacks. |
 | `payload/wireless_ds4.h` | Controller source, reader and status interfaces. |
 | `payload/pad_types.h` | Controller record layout. |
@@ -59,6 +60,23 @@ original API path.
 Source disconnection, expired leases, invalid arguments and native controllers
 have explicit regression controls. Input and controller metadata use the same
 source connection generation.
+
+## System menus and app changes
+
+The supervisor compares the game's full application ID with
+`SceShellCoreUtilAppFocus` on each input cycle. Control Center can keep the
+game focused, so the supervisor also checks the overlay bit in
+`SceShellCoreUtilPowerControl`. Both reads are nonblocking and leave the
+system flags intact. The two signals operate independently. An unavailable
+signal cannot protect its path, and a failed poll retains the last known state.
+
+While either signal blocks gameplay, every bridged DS4 publishes a connected
+neutral sample with its own timestamp and connection count. An intercepted
+source report also produces neutral input. A stalled source gets a release
+for each previously published live slot. On return, controls held in the menu
+remain suppressed until released or centered. Unrelated controls resume
+immediately. Filtering happens on a copy, leaving Sony's system input and
+the native DualSense path alone.
 
 ## Installation and lifecycle
 

@@ -12,6 +12,8 @@ Sony API and memory/transport models. It covers:
 - State and queued reads, sample bounds, native passthrough and disconnected sources.
 - Bounded first-failure capture, partial I/O errors and optional diagnostic logging.
 - Empty-read continuity without duplicate events.
+- Control Center and full app switches, including overlapping states, stale
+  input, failed polls, intercepted samples and held controls on return.
 - Connection metadata and source generations.
 - Import/NID matching, ordinary relocations and SDK symbol extents.
 - Controller attribution, high client indexes and source-user ordering.
@@ -34,6 +36,14 @@ to a separately obtained KytyPS5 `controller.cpp` for a differential comparison.
 The default suite requires no downloaded game files, private logs or console.
 
 ## Native validation
+
+With a DS4, compare the same game menu before and after each check.
+Tap PS, move through Control Center using the D-pad, then tap PS again.
+Repeat with a long PS press and return from Home. The game should stay on
+the original selection until you make a fresh input in the game. Check the
+log for `game input neutral` and `game input resumed`. A nonzero
+`menu_button_samples` counts reports with buttons converted to neutral,
+including repeated samples while a button was held.
 
 For a changed build, verify source connection and packet progress before testing
 application callbacks. Check representative state-read and queued-read consumers,

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — 0.2.1-rc2
+
+- Keep DS4 input out of the game while Control Center is open or another
+  application has focus. The game keeps its controller assignment.
+- Prevent held menu controls from carrying over when you return to the game.
+
 ## v0.2.0 — 21 October 2026
 
 - Bind newly opened game clients to their independently observed DS4 user before

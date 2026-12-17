@@ -1,0 +1,185 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Run the supervisor's focus polling and publication paths in local memory."""
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+from fixture_support import function
+
+ROOT = Path(__file__).resolve().parents[1]
+PAYLOAD = Path(os.environ.get("POORDS4_TEST_ROOT", ROOT)).resolve() / "payload"
+
+
+def fixture(payload):
+    src = (payload / "game_pad_bridge_main.c").read_text()
+    session = function(src, "run_game_session")
+    new = "GameInputFocus" in session
+    sample = session[session.index("        int read_result = wireless_ds4_remote_reader_read("):
+                     session.index("        if (read_result == 0 || sim_on_primary)")]
+    publish = session[session.index("                int publish_result = neutral_for_disconnect"):
+                      session.index("                feed_multi_controller_slots(")]
+    program = r'''
+#include <stdio.h>
+#include <stdint.h>
+#include <string.h>
+#include "wireless_ds4.h"
+#include "pad_types.h"
+#define CHECK(e) do { if (!(e)) { printf("failed line %d: %s\n", __LINE__, #e); return 1; } } while (0)
+#define POORDS4_EVENT_WAITMODE_OR 2u
+typedef struct { uint32_t app_id; } app_info_t;
+static uint32_t app = 0x4018;
+static int info_error, poll_error, reader_error, write_error;
+static unsigned polls, lookups, writes;
+static uint64_t pattern, g_app_focus_pattern;
+static intptr_t g_app_focus_flag = 5;
+static intptr_t g_overlay_flag = 6;
+static uint64_t power = UINT64_C(0x200000000000);
+static int power_error;
+static int g_app_focus_poll_result = -1, g_app_focus_pattern_known;
+static ScePadData input, packet;
+static uint32_t sequence, last_seq;
+static unsigned loop_count, output_frames, write_failures, consecutive_write_failures;
+static void poords4_log(const char *fmt, ...) { (void)fmt; }
+static int sceKernelGetAppInfo(pid_t pid, app_info_t *info) {
+    lookups++; info->app_id = app; return pid == 31 ? info_error : -1;
+}
+static int sceKernelPollEventFlag(intptr_t flag, uint64_t mask, unsigned mode, uint64_t *value) {
+    if (flag == 6 && mask == UINT64_MAX && mode == 2) {
+        *value=power;
+        return power_error;
+    }
+    polls++; *value = pattern;
+    return (flag == 5 && mask == UINT64_MAX && mode == 2) ? poll_error : -1;
+}
+int wireless_ds4_remote_reader_read(pid_t pid, intptr_t args, void *out, uint32_t n, uint32_t *seq) {
+    (void)pid; (void)args; *seq = sequence; memcpy(out, &input, n); return reader_error;
+}
+int wireless_ds4_game_bridge_update_slot(pid_t pid, intptr_t args, unsigned slot, const void *buf,
+                                          uint32_t n, int sim, int native) {
+    if (pid != 31 || args != 17 || slot != 2 || sim || native || n != sizeof(packet) || write_error)
+        return -1;
+    memcpy(&packet, buf, n); writes++; return 0;
+}
+int wireless_ds4_game_bridge_update(pid_t pid, intptr_t args, const void *buf, uint32_t n) {
+    return wireless_ds4_game_bridge_update_slot(pid, args, 2, buf, n, 0, 0);
+}
+'''
+    program += 'static void ' + function(src, 'make_neutral_connected_pad') + '\n'
+    if new:
+        program += '#include "game_input_focus.h"\nstatic GameInputFocus focus;\n'
+        for result, name in [('void', 'poll_app_focus'), ('void', 'update_game_focus'),
+                             ('int', 'publish_game_pad'), ('void', 'release_stale_game_inputs')]:
+            program += 'static ' + result + ' ' + function(src, name) + '\n'
+    program += r'''
+static void tick(uint64_t active, int fresh) {
+    int reader_pid=10, reader_args=11, game_pid=31, bridge_args=17;
+    unsigned primary_slot=2;
+    int neutral_for_disconnect=0, sim_on_primary=0;
+    ScePadData pad={0};
+    uint32_t seq=0;
+    pattern=active;
+    if (fresh) { sequence++; input.timestamp++; }
+''' + sample + '''
+    loop_count++;
+    if (!read_result && seq != last_seq) {
+''' + publish + r'''
+        last_seq=seq;
+    }
+}
+static int neutral(void) {
+    ScePadData expected;
+    make_neutral_connected_pad(&expected);
+    expected.count=input.count;
+    expected.timestamp=input.timestamp;
+    return !memcmp(&packet, &expected, sizeof(packet));
+}
+int main(void) {
+    make_neutral_connected_pad(&input);
+    input.timestamp=12345; input.count=7;
+    input.buttons=0x4000; input.leftStick.y=233; input.analogButtons.l2=255;
+    input.touchData.fingers=1; input.touchData.touch[0].finger=5;
+    input.velocity.x=0.5f; input.extension[0]=0x56;
+    tick(app,1); CHECK(!memcmp(&input,&packet,sizeof(input)));
+    tick(7,1); CHECK(neutral());
+    unsigned before=writes;
+    tick(7,0); CHECK(writes==before);
+    poll_error=-1; tick(app,1); CHECK(neutral());
+    poll_error=0; tick(0,1); CHECK(neutral());
+    tick(UINT32_MAX,1); CHECK(neutral());
+    tick(0x2018,1); CHECK(neutral()); /* same slot, different app generation */
+    input.buttons|=0x20; input.rightStick.x=200; input.analogButtons.r2=120;
+    tick(app,1);
+    CHECK(packet.buttons==0x20 && packet.leftStick.y==128 && !packet.analogButtons.l2);
+    CHECK(packet.rightStick.x==200 && packet.analogButtons.r2==120 && !packet.touchData.fingers);
+    ScePadData held=input;
+    make_neutral_connected_pad(&input); input.count=held.count; input.timestamp=held.timestamp;
+    tick(app,1); CHECK(neutral());
+    input=held; input.timestamp++; tick(app,1); CHECK(!memcmp(&input,&packet,sizeof(input)));
+    before=writes;
+    tick(7,0); CHECK(neutral() && writes==before+1);
+    tick(7,0); CHECK(writes==before+1);
+    tick(app,0); CHECK(neutral());
+    tick(app,1); CHECK(!memcmp(&input,&packet,sizeof(input)));
+    reader_error=-1; write_error=-1;
+    tick(7,0); CHECK(!memcmp(&input,&packet,sizeof(input)));
+    write_error=0; tick(7,0); CHECK(neutral());
+    reader_error=0; tick(app,1); CHECK(!memcmp(&input,&packet,sizeof(input)));
+    input.buttons|=0x80000000u; tick(app,1); CHECK(neutral());
+    input.buttons&=0x7fffffffu; tick(app,1); CHECK(!memcmp(&input,&packet,sizeof(input)));
+    CHECK(lookups==1 && polls==loop_count);
+''' + (r'''
+    focus=(GameInputFocus){0}; loop_count=0; info_error=-1;
+    tick(7,1); CHECK(!memcmp(&input,&packet,sizeof(input)));
+    info_error=0; loop_count=120; tick(7,1); CHECK(neutral());
+    focus=(GameInputFocus){0}; loop_count=0; g_app_focus_flag=-1;
+    tick(7,1); CHECK(!memcmp(&input,&packet,sizeof(input)));
+    g_app_focus_flag=5; loop_count=0; tick(7,1); CHECK(neutral());
+    tick(app,1); CHECK(packet.buttons==0 && packet.rightStick.x==128 && !packet.analogButtons.r2);
+    CHECK(focus.neutral_packets==1 && focus.menu_buttons==1);
+    /* FC 26 retained app focus on both sides of these real PS5 flag changes. */
+    focus=(GameInputFocus){0}; loop_count=0;
+    power=UINT64_C(0x200000040000); tick(app,1);
+    CHECK(!memcmp(&input,&packet,sizeof(input)));
+    power=UINT64_C(0x200004040000); tick(app,1); CHECK(neutral());
+    power=UINT64_C(0x200004000000); tick(app,1); CHECK(neutral());
+    power_error=-1; power=0; tick(app,1); CHECK(neutral());
+    power_error=0; tick(7,1); CHECK(neutral());
+    power=UINT64_C(0x200004000000); tick(7,1); CHECK(neutral());
+    tick(app,1); CHECK(neutral());
+    power=UINT64_C(0x200000000000); tick(app,1);
+    CHECK(packet.buttons==0 && packet.connected && focus.neutral_packets==6);
+    make_neutral_connected_pad(&input); tick(app,1); CHECK(neutral());
+    input=held; tick(app,1); CHECK(!memcmp(&input,&packet,sizeof(input)));
+    /* Overlay alone must still work without app identity, including on startup. */
+    focus=(GameInputFocus){0}; loop_count=0; g_app_focus_flag=-1;
+    power=UINT64_C(0x200004000000); tick(app,1); CHECK(neutral());
+    power_error=(int)0x80020010u; power=0;
+    make_neutral_connected_pad(&input); tick(app,1); CHECK(neutral());
+    input=held; tick(app,1); CHECK(!memcmp(&input,&packet,sizeof(input)));
+    /* Without the optional overlay flag, retain full app-switch protection. */
+    g_overlay_flag=-1; g_app_focus_flag=5; loop_count=0;
+    tick(7,1); CHECK(neutral());
+''' if new else '') + r'''
+    CHECK(output_frames>0 && write_failures==0 && consecutive_write_failures==0);
+    printf("focus transitions passed: polls=%u writes=%u\n",polls,writes);
+    return 0;
+}
+'''
+    return program
+
+
+class InputFocus(unittest.TestCase):
+    def test_supervisor_publication(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "focus.c"
+            exe = Path(tmp) / "focus.exe"
+            src.write_text(fixture(PAYLOAD))
+            subprocess.run([os.environ.get("POORDS4_HOST_CC", "gcc"), "-std=c11", "-O2",
+                            "-I", str(PAYLOAD), str(src), "-o", str(exe)], check=True)
+            subprocess.run([str(exe)], check=True, timeout=10)
+
+
+if __name__ == "__main__":
+    unittest.main()

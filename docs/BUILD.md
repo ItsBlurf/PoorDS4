@@ -31,7 +31,7 @@ Set `LLVM_CONFIG` explicitly when several LLVM versions are installed; the SDK
 can otherwise select an older version even when Clang 23 is on PATH.
 Outputs are written to `payload/` and ignored by Git.
 The main payload is `PoorDS4.elf`; its runtime reports identify the release
-version declared in `payload/version.h` (currently **0.2.0**).
+version declared in `payload/version.h`.
 
 ## Native Windows
 

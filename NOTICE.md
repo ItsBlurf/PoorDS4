@@ -21,6 +21,11 @@ The first-failure report and runtime diagnostic-logging options were inspired by
 the community work of [RustedByte93](https://github.com/RustedByte93/PoorDS4-Homebrew)
 and [Paliddo86](https://github.com/Paliddo86/PoorDS4), respectively.
 
+The input focus work used [ShadowMountPlus](https://github.com/drakmor/ShadowMountPlus)
+by drakmor as a reference for the ShellCore app ID and overlay event flags,
+and [SharpProspero](https://github.com/SvenGDK/SharpProspero) by SvenGDK for
+the intercepted pad flag. The supervisor filter and tests were written for PoorDS4.
+
 The current tree is deliberately limited to the wireless DualShock 4 bridge.
 Ghostcontrol's USB controller implementations, launchers, research documents,
 and compiled binaries are not redistributed here; their authorship remains in

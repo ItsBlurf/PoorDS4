@@ -149,6 +149,8 @@ program += 'static int '+function(main,'game_session_recovers_reader')
 if '\ngame_rumble_routes_open(' in main:
     for name in ('game_rumble_routes_open','game_rumble_routes_tick','game_rumble_routes_close'):
         program+=('static int ' if name.endswith('close') else 'static void ')+function(main,name)
+if 'GameInputFocus' in session:
+    program += '\n#include "game_input_focus.h"\n'
 program += 'static unsigned '+session
 program += r'''
 static void setup(void){

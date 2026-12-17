@@ -124,6 +124,13 @@ program+='int '+function(s,'wireless_ds4_game_bridge_update_slot')+'\n'
 program+='int '+function(s,'wireless_ds4_game_bridge_deactivate_slot')+'\n'
 program+='int '+function(s,'wireless_ds4_remote_reader_read_game_slot')+'\n'
 program+='int '+function(s,'wireless_ds4_game_bridge_status')+'\n'
+if 'GameInputFocus' in main:
+ program+='#define HAS_INPUT_FOCUS 1\n#include "game_input_focus.h"\nstatic GameInputFocus focus;\n'
+ program+='static void '+function(main,'make_neutral_connected_pad')+'\n'
+ program+='static int '+function(main,'publish_game_pad')+'\n'
+ program+='static void '+function(main,'release_stale_game_inputs')+'\n'
+else:
+ program+='#define focus primary\n'
 program+='static void '+function(main,'feed_multi_controller_slots')+'\n'
 program+='static void initialize(int32_t game_pad_handle,int32_t game_pad_index,const int32_t *slot_handles,const uint32_t *slot_dualsense,const uint32_t *slot_user_matches){\n'+initialization+r'''
  memset(&full_game,0,sizeof full_game);game=args;game.fp_state_internal=(intptr_t)native_state;game.read_state_ext_address=(intptr_t)native_state_ext;
@@ -183,17 +190,17 @@ static int recorded_secondary_feed(int reverse){
  unsigned chosen=selected_primary();CHECK(chosen<4);
  CHECK(wireless_ds4_game_bridge_update_slot(42,(intptr_t)&game,chosen,&primary,sizeof primary,0,0)==0);
  PoorDS4GameBridgeStatus status={0};CHECK(wireless_ds4_game_bridge_status(42,(intptr_t)&game,&status)==0);
- feed_multi_controller_slots(99,1,42,(intptr_t)&game,1,chosen,&status,&primary);
+ feed_multi_controller_slots(99,1,42,(intptr_t)&game,1,chosen,&status,&focus);
  ScePadData out;
  for(int kind=0;kind<5;kind++){
   CHECK(read(kind,0x03200700,&out)>=0 && !memcmp(&out,&native,sizeof out));
   CHECK(read(kind,other,&out)>=0 && !memcmp(&out,&secondary,sizeof out));
   /* Publish a new independently attributed packet before each queued read. */
-  feed_multi_controller_slots(99,1,42,(intptr_t)&game,2,chosen,&status,&primary);
+  feed_multi_controller_slots(99,1,42,(intptr_t)&game,2,chosen,&status,&focus);
   CHECK(read(kind,alias,&out)>=0 && !memcmp(&out,&secondary,sizeof out));
-  feed_multi_controller_slots(99,1,42,(intptr_t)&game,3,chosen,&status,&primary);
+  feed_multi_controller_slots(99,1,42,(intptr_t)&game,3,chosen,&status,&focus);
  }
- reader_available_mask=12;feed_multi_controller_slots(99,1,42,(intptr_t)&game,4,chosen,&status,&primary);
+ reader_available_mask=12;feed_multi_controller_slots(99,1,42,(intptr_t)&game,4,chosen,&status,&focus);
  CHECK(read(0,other,&out)==0 && !out.connected);
  CHECK(read(0,h,&out)==0 && !memcmp(&out,&primary,sizeof out));
  return 0;
@@ -218,7 +225,7 @@ static int modeled_capacity_and_ambiguity(void){
   CHECK(wireless_ds4_game_bridge_update_slot(42,(intptr_t)&game,chosen,&primary,sizeof primary,0,0)==0);
   PoorDS4GameBridgeStatus status={0};CHECK(wireless_ds4_game_bridge_status(42,(intptr_t)&game,&status)==0);
   for(int kind=0;kind<5;kind++){
-   feed_multi_controller_slots(99,1,42,(intptr_t)&game,1,chosen,&status,&primary);
+   feed_multi_controller_slots(99,1,42,(intptr_t)&game,1,chosen,&status,&focus);
    ScePadData out;
    if(!mode)CHECK(read(kind,clients[0].handle,&out)>=0 && !memcmp(&out,&native,sizeof out));
    CHECK(wireless_ds4_game_bridge_update_slot(42,(intptr_t)&game,chosen,&primary,sizeof primary,0,0)==0);
@@ -230,7 +237,7 @@ static int modeled_capacity_and_ambiguity(void){
    }
   }
   /* Removing reader one cannot borrow another reader's data or stop others. */
-  reader_available_mask=12;feed_multi_controller_slots(99,1,42,(intptr_t)&game,2,chosen,&status,&primary);
+  reader_available_mask=12;feed_multi_controller_slots(99,1,42,(intptr_t)&game,2,chosen,&status,&focus);
   ScePadData out;int lost=mode?2:4;int retained=mode?4:6;
   CHECK(read(0,clients[lost].handle,&out)==0 && !out.connected);
   CHECK(read(0,clients[retained].handle,&out)==0 && !memcmp(&out,&tertiary,sizeof out));
@@ -268,7 +275,7 @@ static int full_table_source_orders(void){
   for(int kind=0;kind<5;kind++){
    CHECK(wireless_ds4_game_bridge_update_slot(42,(intptr_t)&game,chosen,&primary,sizeof primary,0,0)==0);
    PoorDS4GameBridgeStatus status={0};CHECK(wireless_ds4_game_bridge_status(42,(intptr_t)&game,&status)==0);
-   feed_multi_controller_slots(99,1,42,(intptr_t)&game,kind+1,chosen,&status,&primary);
+   feed_multi_controller_slots(99,1,42,(intptr_t)&game,kind+1,chosen,&status,&focus);
    for(int slot=0;slot<4;slot++){
     const ScePadData *expected=&native;
     if(!mixed || slot){
@@ -279,6 +286,38 @@ static int full_table_source_orders(void){
     ScePadData out;CHECK(read(kind,0x05000700|slot,&out)>=0 && !memcmp(&out,expected,sizeof out));
    }
   }
+#ifdef HAS_INPUT_FOCUS
+  /* Exercise focus loss with a stalled reader, then fresh input. Run all
+   * five real callbacks for every order, including the native DS5 slot. */
+  focus=(GameInputFocus){0};
+  PoorDS4GameBridgeStatus status={0};
+  CHECK(wireless_ds4_game_bridge_status(42,(intptr_t)&game,&status)==0);
+  CHECK(publish_game_pad(&focus,42,(intptr_t)&game,chosen,&primary,0)==0);
+  feed_multi_controller_slots(99,1,42,(intptr_t)&game,6,chosen,&status,&focus);
+  focus.blocked=1;
+  release_stale_game_inputs(&focus,42,(intptr_t)&game);
+  for(int kind=-1;kind<5;kind++){
+   if(kind>=0){
+    CHECK(publish_game_pad(&focus,42,(intptr_t)&game,chosen,&primary,0)==0);
+    feed_multi_controller_slots(99,1,42,(intptr_t)&game,7+kind,chosen,&status,&focus);
+   }
+   for(int slot=0;slot<4;slot++){
+    int handle=0x05000700|slot;
+    ScePadData out;
+    CHECK(read(kind<0?0:kind,handle,&out)>=0);
+    if(mixed && slot==0){CHECK(!memcmp(&out,&native,sizeof out));continue;}
+    int reader=((mixed?slot-1:slot)+readers-first)%readers;
+    const ScePadData *pads[]={&primary,&secondary,&tertiary,&quaternary};
+    ScePadData expected;make_neutral_connected_pad(&expected);
+    expected.timestamp=pads[reader]->timestamp;expected.count=pads[reader]->count;
+    CHECK(!memcmp(&out,&expected,sizeof out));
+    if(kind==2 || kind==3){
+     CHECK(read(kind,handle,&out)==0 && !memcmp(&out,&expected,sizeof out));
+    }
+   }
+  }
+  focus=(GameInputFocus){0};
+#endif
  }
  return 0;
 }
@@ -303,7 +342,7 @@ static int live_open_information_routes(void){
   CHECK(selected_primary()==(unsigned)endpoint);
   /* Publish independently acquired feeds before Sony opens any DS4 client. */
   CHECK(wireless_ds4_game_bridge_update_slot(42,(intptr_t)&game,endpoint,&primary,sizeof primary,0,0)==0);
-  PoorDS4GameBridgeStatus status={0};feed_multi_controller_slots(99,1,42,(intptr_t)&game,1,endpoint,&status,&primary);
+  PoorDS4GameBridgeStatus status={0};feed_multi_controller_slots(99,1,42,(intptr_t)&game,1,endpoint,&status,&focus);
   for(int r=0;r<readers;r++){
    int handle=0x06000708+r;unsigned char info[28];
    live_client(8+r,stride,g_reader_users[r],handle,0);
@@ -311,7 +350,7 @@ static int live_open_information_routes(void){
    const ScePadData *expected=r==0?&primary:r==1?&secondary:r==2?&tertiary:&quaternary;
    for(int kind=0;kind<5;kind++){
     CHECK(wireless_ds4_game_bridge_update_slot(42,(intptr_t)&game,endpoint,&primary,sizeof primary,0,0)==0);
-    feed_multi_controller_slots(99,1,42,(intptr_t)&game,kind+2,endpoint,&status,&primary);
+    feed_multi_controller_slots(99,1,42,(intptr_t)&game,kind+2,endpoint,&status,&focus);
     ScePadData out;CHECK(read(kind,handle,&out)>=0 && !memcmp(&out,expected,sizeof out));
    }
    /* Closing and reopening changes generation without import removal/reset. */

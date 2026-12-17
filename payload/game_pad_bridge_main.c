@@ -21,6 +21,7 @@
 
 #include "pad_types.h"
 #include "wireless_ds4.h"
+#include "game_input_focus.h"
 #include "game_rumble_relay.h"
 
 typedef struct app_info {
@@ -65,6 +66,7 @@ static volatile sig_atomic_t g_resume_gap_detected;
 static volatile sig_atomic_t g_skip_remote_cleanup;
 static volatile sig_atomic_t g_lifecycle_reason;
 static intptr_t g_app_focus_flag = -1;
+static intptr_t g_overlay_flag = -1;
 static intptr_t g_system_state_info_flag = -1;
 static intptr_t g_system_state_status_flag = -1;
 static int g_app_focus_open_result = INT32_MIN;
@@ -161,6 +163,13 @@ open_system_state_monitor(void)
             "[PoorDS4] app-focus flag unavailable result=0x%08x\n",
             (uint32_t)g_app_focus_open_result);
     }
+
+    intptr_t overlay_flag = -1;
+    int overlay_result = sceKernelOpenEventFlag(
+        &overlay_flag, "SceShellCoreUtilPowerControl");
+    if (overlay_result == 0)
+        g_overlay_flag = overlay_flag;
+    poords4_log("[PoorDS4] overlay monitor open=0x%08x\n", (uint32_t)overlay_result);
 
     intptr_t info_flag = -1;
     g_system_state_info_open_result = sceKernelOpenEventFlag(
@@ -728,6 +737,106 @@ make_neutral_connected_pad(ScePadData *pad)
     pad->touchData.touch[1].finger = 0x80;
 }
 
+/* The running application can remain alive while ShellUI owns the pad.
+ * Compare the full app ID (including its generation) on each input tick.
+ * Never infer focus from a PID, player number, PS button or elapsed time. */
+static void
+update_game_focus(GameInputFocus *focus, pid_t game_pid, unsigned tick)
+{
+    if (g_app_focus_flag >= 0 && !focus->app_id && tick % 120u == 0) {
+        app_info_t info = {0};
+        if (sceKernelGetAppInfo(game_pid, &info) == 0 &&
+            info.app_id != 0 && info.app_id != UINT32_MAX) {
+            focus->app_id = info.app_id;
+            poords4_log("[PoorDS4] game focus pid=%d app_id=0x%08x\n",
+                        game_pid, focus->app_id);
+        }
+    }
+    /* A short PS press can leave the game focused. Track each reason
+     * independently so dismissing one cannot clear the other. Keep the last
+     * known state on a transient API failure. Neither poll clears any bits. */
+    if (focus->app_id) {
+        poll_app_focus();
+        uint32_t active = (uint32_t)g_app_focus_pattern;
+        if (g_app_focus_poll_result == 0 && active && active != UINT32_MAX)
+            focus->background = active != focus->app_id;
+    }
+    if (g_overlay_flag >= 0) {
+        uint64_t bits = 0;
+        int rc = sceKernelPollEventFlag(g_overlay_flag, UINT64_MAX,
+                                        POORDS4_EVENT_WAITMODE_OR, &bits);
+        if (rc == 0)
+            focus->overlay = (bits & POORDS4_IMPOSE_OVERLAY) != 0;
+        else if ((uint32_t)rc == UINT32_C(0x80020010)) /* no bits set */
+            focus->overlay = 0;
+    }
+    int blocked = focus->background || focus->overlay;
+    if (blocked != focus->blocked) {
+        focus->blocked = blocked;
+        if (blocked) {
+            focus->neutral_packets = focus->menu_buttons = 0;
+            poords4_log("[PoorDS4] game input neutral game=0x%08x focus=0x%08x overlay=%d\n",
+                        focus->app_id, (uint32_t)g_app_focus_pattern, focus->overlay);
+        } else {
+            poords4_log("[PoorDS4] game input resumed game=0x%08x "
+                        "neutral_packets=%u menu_button_samples=%u\n",
+                        focus->app_id, focus->neutral_packets, focus->menu_buttons);
+        }
+    }
+}
+
+static int
+publish_game_pad(GameInputFocus *focus, pid_t game_pid, intptr_t bridge_args,
+                 unsigned index, const ScePadData *source, int simulated)
+{
+    GameFocusSlot *slot = &focus->slots[index];
+    ScePadData output = *source;
+    /* Intercepted packets are system-owned even if the app ID has not
+     * changed. Their control values are not suitable for release tracking. */
+    int intercepted = (source->buttons & POORDS4_PAD_INTERCEPTED) != 0;
+    if (!intercepted)
+        filter_returning_controls(slot, &output, focus->blocked);
+    if (focus->blocked || intercepted) {
+        make_neutral_connected_pad(&output);
+        output.timestamp = source->timestamp;
+        output.count = source->count;
+    }
+    int result = wireless_ds4_game_bridge_update_slot(
+        game_pid, bridge_args, index, &output, sizeof(output), simulated, 0);
+    if (result == 0) {
+        if (focus->blocked) {
+            focus->neutral_packets++;
+            if (!intercepted && source->buttons)
+                focus->menu_buttons++;
+        }
+        slot->needs_release = !focus->blocked && !intercepted;
+        slot->timestamp = output.timestamp;
+        slot->count = output.count;
+        slot->simulated = simulated;
+    }
+    return result;
+}
+
+/* A stalled reader must not leave the previous stick/button held in-game.
+ * Release only slots we actually fed, once per loss of focus. */
+static void
+release_stale_game_inputs(GameInputFocus *focus, pid_t game_pid, intptr_t bridge_args)
+{
+    for (unsigned i = 0; i < POORDS4_MAX_SLOTS; ++i) {
+        GameFocusSlot *slot = &focus->slots[i];
+        if (!slot->needs_release)
+            continue;
+        ScePadData neutral;
+        make_neutral_connected_pad(&neutral);
+        neutral.timestamp = slot->timestamp;
+        neutral.count = slot->count;
+        if (wireless_ds4_game_bridge_update_slot(
+                game_pid, bridge_args, i, &neutral, sizeof(neutral),
+                slot->simulated, 0) == 0)
+            slot->needs_release = 0;
+    }
+}
+
 static void
 format_buttons_str(uint32_t buttons, char *out, size_t cap)
 {
@@ -1063,19 +1172,21 @@ feed_multi_controller_slots(pid_t reader_pid, intptr_t reader_args,
                             pid_t game_pid, intptr_t bridge_args,
                             uint64_t input_frames, unsigned primary_slot,
                             const PoorDS4GameBridgeStatus *bridge_status,
-                            const ScePadData *primary_pad)
+                            GameInputFocus *focus)
 {
     static int s_prev_fed_mask = 0;
     int current_fed_mask = 0;
-    (void)primary_pad; /* Secondary slots require their own attributed feed. */
     refresh_simulated_pads_config();
 
     uint64_t now_ms = monotonic_milliseconds();
     for (unsigned s = 0; s < POORDS4_MAX_SLOTS; ++s) {
         /* Reader discovery ordinals are not game-player indices. */
-        if (s == primary_slot || !bridge_status ||
-            bridge_status->slots[s].is_dualsense)
+        if (s == primary_slot || !bridge_status)
             continue;
+        if (bridge_status->slots[s].is_dualsense) {
+            focus->slots[s] = (GameFocusSlot){0};
+            continue;
+        }
         if (g_sim_mask & (1 << s)) {
             current_fed_mask |= (1 << s);
             ScePadData sim_pad;
@@ -1091,9 +1202,7 @@ feed_multi_controller_slots(pid_t reader_pid, intptr_t reader_args,
             sim_pad.timestamp = (uint64_t)now_ms * 1000u;
             sim_pad.count = (uint8_t)(input_frames & 0xff);
 
-            (void)wireless_ds4_game_bridge_update_slot(
-                game_pid, bridge_args, s, &sim_pad, sizeof(sim_pad),
-                1 /* is_simulated */, 0 /* is_dualsense */);
+            (void)publish_game_pad(focus, game_pid, bridge_args, s, &sim_pad, 1);
         } else {
             ScePadData physical_pad;
             uint32_t slot_seq = 0;
@@ -1103,10 +1212,9 @@ feed_multi_controller_slots(pid_t reader_pid, intptr_t reader_args,
                     &physical_pad, sizeof(physical_pad), &slot_seq) == 0 &&
                 physical_pad.connected != 0) {
                 current_fed_mask |= (1 << s);
-                (void)wireless_ds4_game_bridge_update_slot(
-                    game_pid, bridge_args, s, &physical_pad, sizeof(physical_pad),
-                    0 /* is_simulated */, 0 /* is_dualsense */);
+                (void)publish_game_pad(focus, game_pid, bridge_args, s, &physical_pad, 0);
             } else if (s_prev_fed_mask & (1 << s)) {
+                focus->slots[s] = (GameFocusSlot){0};
                 (void)wireless_ds4_game_bridge_deactivate_slot(game_pid, bridge_args, s);
             }
         }
@@ -1162,6 +1270,7 @@ run_game_session(pid_t reader_pid, intptr_t reader_args,
     unsigned read_failures = 0;
     unsigned write_failures = 0;
     uint32_t last_seq = 0;
+    GameInputFocus focus = {0};
     unsigned consecutive_read_failures = 0;
     unsigned consecutive_write_failures = 0;
     unsigned consecutive_bridge_health_failures = 0;
@@ -1233,6 +1342,9 @@ run_game_session(pid_t reader_pid, intptr_t reader_args,
 
         int read_result = wireless_ds4_remote_reader_read(
             reader_pid, reader_args, &pad, sizeof(pad), &seq);
+        update_game_focus(&focus, game_pid, loop_count);
+        if (focus.blocked && (read_result != 0 || seq == last_seq))
+            release_stale_game_inputs(&focus, game_pid, bridge_args);
         if (read_result == 0 || sim_on_primary) {
             consecutive_read_failures = 0;
             if (read_result != 0 && sim_on_primary) {
@@ -1332,7 +1444,8 @@ run_game_session(pid_t reader_pid, intptr_t reader_args,
                 previous_l2 = pad.analogButtons.l2;
                 previous_r2 = pad.analogButtons.r2;
                 have_previous_input = 1;
-                if (is_reset_combo_held(pad.buttons, pad.analogButtons.l2, pad.analogButtons.r2)) {
+                if (!(pad.buttons & POORDS4_PAD_INTERCEPTED) &&
+                    is_reset_combo_held(pad.buttons, pad.analogButtons.l2, pad.analogButtons.r2)) {
                     session_reset_combo_ticks++;
                     if (session_reset_combo_ticks >= 45u) {
                         poords4_log(
@@ -1430,11 +1543,11 @@ run_game_session(pid_t reader_pid, intptr_t reader_args,
                 int publish_result = neutral_for_disconnect
                     ? wireless_ds4_game_bridge_update(
                         game_pid, bridge_args, &pad, sizeof(pad))
-                    : wireless_ds4_game_bridge_update_slot(
-                        game_pid, bridge_args, primary_slot,
-                        &pad, sizeof(pad),
-                        sim_on_primary ? 1 : 0, 0);
+                    : publish_game_pad(&focus, game_pid, bridge_args,
+                                       primary_slot, &pad, sim_on_primary);
                 if (publish_result == 0) {
+                    if (neutral_for_disconnect)
+                        focus.slots[primary_slot] = (GameFocusSlot){0};
                     output_frames++;
                     consecutive_write_failures = 0;
                 } else {
@@ -1444,7 +1557,7 @@ run_game_session(pid_t reader_pid, intptr_t reader_args,
                 feed_multi_controller_slots(
                     reader_pid, reader_args,
                     game_pid, bridge_args, input_frames, primary_slot,
-                    &last_bridge_status, &pad);
+                    &last_bridge_status, &focus);
                 last_seq = seq;
             } else {
                 stale_frames++;
@@ -2054,7 +2167,7 @@ main(void)
     }
 
     poords4_log_reset();
-    poords4_log("[PoorDS4] version=" POORDS4_VERSION " build=20261021r39-diagnostics "
+    poords4_log("[PoorDS4] version=" POORDS4_VERSION " build=20261217r41-overlay "
                 "imports=plt+nonplt transport=source-reader ps4=native trigger-state=neutral-compat rumble=game-relay\n");
     (void)unlink(GAME_BRIDGE_STOP_FILE);
     (void)unlink(GAME_BRIDGE_RESET_FILE);
@@ -2664,6 +2777,10 @@ cleanup:
             "[PoorDS4] lifecycle info flag close=0x%08x\n",
             (uint32_t)close_result);
         g_system_state_info_flag = -1;
+    }
+    if (g_overlay_flag >= 0) {
+        (void)sceKernelCloseEventFlag(g_overlay_flag);
+        g_overlay_flag = -1;
     }
     if (g_app_focus_flag >= 0) {
         int close_result = sceKernelCloseEventFlag(g_app_focus_flag);
