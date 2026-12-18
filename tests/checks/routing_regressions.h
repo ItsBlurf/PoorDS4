@@ -399,3 +399,79 @@ static int port_priority_checks(void)
            checks,bad_select,bad_meta,bad_pad,bad_extra,bad_native);
     return failures!=0;
 }
+
+#ifdef POORDS4_CONNECTION_NATIVE
+/* Independent full-buffer expectations for both information APIs, including
+ * passthrough, synthetic metadata and the extended-only error suffix. */
+static unsigned char sony_info[48];
+static unsigned info_bytes;
+static int info_result;
+static int mock_info(int handle,void *out){
+ (void)handle;
+ memcpy(out,sony_info,info_bytes);
+ return info_result;
+}
+static int connection_checks(void){
+ const char *other[]={NULL,"","UNKNOWN","PPSA3588","PPSA358890","PPSA35888","ppsa35889","CUSA35889"};
+ for(unsigned i=0;i<sizeof other/sizeof *other;i++) CHECK(!game_bridge_connection_policy(other[i]));
+ CHECK(game_bridge_connection_policy("PPSA35889")==POORDS4_CONNECTION_NATIVE);
+ const unsigned geometry[][2]={{1920,1080},{8192,8192},{1920,942},{0,1080},{1920,0},{8193,1080},{1920,8193}};
+ const unsigned types[]={0,1,2,3,255};
+ setup(0);
+ full_game.connection_policy=POORDS4_CONNECTION_NATIVE;
+ game.slots[0].reserved[2]=0;
+ CHECK(game_bridge_connection_type(&game,NULL,0)==1);
+ game.slots[0].reserved[2]=POORDS4_CLIENT_BINDING_MAGIC;
+ full_game.client_binding_magic=0;
+ CHECK(game_bridge_connection_type(&game,NULL,0)==1);
+ unsigned checks=0;
+ for(int policy=0;policy<3;policy++)for(int ext=0;ext<2;ext++)
+ for(int role=0;role<4;role++){
+  setup(0);
+  full_game.connection_policy=policy==2?~POORDS4_CONNECTION_NATIVE:
+    game_bridge_connection_policy(policy?"PPSA35889":"PPSA12544");
+  game.fp_get_controller_info_trampoline=(intptr_t)mock_info;
+  game.fp_get_ext_controller_info_trampoline=(intptr_t)mock_info;
+  int h=0x05000700;
+  CHECK(!publish_game_pad(&focus,42,(intptr_t)&game,0,&primary,0));
+  if(role==1){secondary.count=7;feed(0);h++;}
+  if(role==2) live_client(0,0x5c8,11,h,1);
+  if(role==3) h+=7;
+  info_bytes=ext?48:28;
+  for(unsigned g=0;g<sizeof geometry/sizeof *geometry;g++)
+  for(unsigned t=0;t<sizeof types/sizeof *types;t++)for(int err=0;err<2;err++){
+   unsigned char data[64],expected[64];
+   info_result=err?-9:0;
+   memset(sony_info,0xaa,sizeof sony_info);
+   for(int i=0;i<2;i++){
+    sony_info[4+2*i]=geometry[g][i]&255;
+    sony_info[5+2*i]=geometry[g][i]>>8;
+   }
+   sony_info[10]=types[t];
+   memset(data,0x5c,sizeof data);
+   memcpy(expected,data,sizeof data);
+   unsigned char *p=expected+8;
+   memcpy(p,sony_info,info_bytes);
+   if(role<2){
+    int fallback=err||g>=2;
+    if(fallback){
+     const unsigned char prefix[]={0,0,128,63,128,7,56,4,13,13};
+     memcpy(p,prefix,sizeof prefix);
+     memset(p+20,0,8);
+    }
+    p[10]=policy!=1?1:fallback?0:types[t]<=2?types[t]:1;
+    p[11]=role?secondary.count:primary.count;
+    p[12]=1;memset(p+13,0,7);
+    if(err&&ext){p[28]=1;memset(p+29,0,19);}
+   }
+   int rc=ext?game_pad_get_ext_controller_info_stub(h,data+8,&game):
+              game_pad_get_controller_info_stub(h,data+8,&game);
+   CHECK(rc==(role<2?0:info_result));
+   CHECK(!memcmp(data,expected,sizeof data));
+   checks++;
+  }
+ }
+ printf("controller information checks=%u\n",checks);
+ return 0;
+}
+#endif

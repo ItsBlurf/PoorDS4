@@ -962,7 +962,7 @@ typedef struct {
     uint32_t client_binding_magic, client_stride;
     intptr_t client_table;
     int32_t client_users[POORDS4_MAX_SLOTS];
-    uint32_t client_primary_slot, client_reserved;
+    uint32_t client_primary_slot, connection_policy;
     volatile uint64_t client_bindings, client_native_rejects, client_missing;
     /* Observe the packet returned to the consumer, rather than treating an
      * advancing publication counter as proof that the game received it. */
@@ -973,6 +973,36 @@ typedef struct {
 } GamePadBridgeTriggerArgs;
 _Static_assert(offsetof(GamePadBridgeTriggerArgs,magic)==5968,
                "Trigger extension changed the original input prefix");
+
+/* Reuse the reserved client word. No change to reader or game layouts.
+ * Issue #52 and carnagexix's NBA 2K27 fork. Only the reported edition
+ * has evidence for this exception. Never infer it from a publisher or engine. */
+#define POORDS4_CONNECTION_NATIVE UINT32_C(0x314e4350)
+static uint32_t
+game_bridge_connection_policy(const char *title)
+{
+    return title && strcmp(title, "PPSA35889") == 0
+        ? POORDS4_CONNECTION_NATIVE : 0;
+}
+
+/* Both copied callbacks must agree. Byte 10 is connectionType, not
+ * deviceClass. Keep RC10's 1 outside the profile, including old layouts.
+ * Accept the three tested native values only on usable Sony responses. */
+static __attribute__((always_inline)) inline uint8_t
+game_bridge_connection_type(const GamePadBridgeArgs *args,
+                            const volatile uint8_t *info, int fallback)
+{
+    if (args->slots[0].reserved[2] != POORDS4_CLIENT_BINDING_MAGIC)
+        return 1;
+    const GamePadBridgeTriggerArgs *ext = (const GamePadBridgeTriggerArgs *)args;
+    if (ext->client_binding_magic != POORDS4_CLIENT_BINDING_MAGIC ||
+        ext->connection_policy != POORDS4_CONNECTION_NATIVE)
+        return 1;
+    if (fallback)
+        return 0;
+    uint8_t native = info[10];
+    return native <= 2 ? native : 1;
+}
 
 static pid_t g_game_bridge_direct_pid = -1;
 static PoorDS4GameProcessWatch g_game_process_watch = {.fd = -1, .pid = -1};
@@ -2161,8 +2191,9 @@ game_pad_get_controller_info_stub(int32_t handle, void *out,
          * on 8.60, whose live controller reports 1920x1080 rather than the
          * later build's geometry. Normalize DS4 942-line touch to 1080 to match
          * scaled coordinates and prevent Unreal Engine assertion panics. */
-        if (result != 0 || touch_x == 0 || touch_x > 8192u ||
-            touch_y == 0 || touch_y > 8192u || touch_y == 942u) {
+        int fallback = result != 0 || touch_x == 0 || touch_x > 8192u ||
+            touch_y == 0 || touch_y > 8192u || touch_y == 942u;
+        if (fallback) {
             info[0] = 0x00;
             info[1] = 0x00;
             info[2] = 0x80;
@@ -2173,11 +2204,10 @@ game_pad_get_controller_info_stub(int32_t handle, void *out,
             info[7] = 0x04;
             info[8] = 13;
             info[9] = 13;
-            info[10] = 1; /* Standard controller class (DualSense) */
             for (unsigned byte = 20; byte < 28; ++byte)
                 info[byte] = 0;
         }
-        info[10] = 1; /* Standard controller class (DualSense) */
+        info[10] = game_bridge_connection_type(args, info, fallback);
         /* The same physical feed supplies input and connection generation. */
         info[11] = live_pad[offsetof(ScePadData, count)];
         info[12] = 1;
@@ -2233,8 +2263,9 @@ game_pad_get_ext_controller_info_stub(int32_t handle, void *out,
             ((uint16_t)info[5] << 8u);
         uint16_t touch_y = (uint16_t)info[6] |
             ((uint16_t)info[7] << 8u);
-        if (result != 0 || touch_x == 0 || touch_x > 8192u ||
-            touch_y == 0 || touch_y > 8192u || touch_y == 942u) {
+        int fallback = result != 0 || touch_x == 0 || touch_x > 8192u ||
+            touch_y == 0 || touch_y > 8192u || touch_y == 942u;
+        if (fallback) {
             info[0] = 0x00;
             info[1] = 0x00;
             info[2] = 0x80;
@@ -2245,11 +2276,10 @@ game_pad_get_ext_controller_info_stub(int32_t handle, void *out,
             info[7] = 0x04;
             info[8] = 13;
             info[9] = 13;
-            info[10] = 1;
             for (unsigned byte = 20; byte < 28; ++byte)
                 info[byte] = 0;
         }
-        info[10] = 1; /* Standard controller class (DualSense) */
+        info[10] = game_bridge_connection_type(args, info, fallback);
         info[11] = live_pad[offsetof(ScePadData, count)];
         info[12] = 1;
         info[13] = 0;
@@ -7292,6 +7322,9 @@ wireless_ds4_game_bridge_run_passive(
         .device_class_diag_magic=POORDS4_DEVICE_CLASS_DIAG_MAGIC};
     trigger_args.client_binding_magic = POORDS4_CLIENT_BINDING_MAGIC;
     trigger_args.input.slots[0].reserved[2] = POORDS4_CLIENT_BINDING_MAGIC;
+    trigger_args.connection_policy = game_bridge_connection_policy(title);
+    report_printf(report_fd, "controller_connection_policy=%s\n",
+                  trigger_args.connection_policy ? "native-bounded" : "legacy");
     trigger_args.client_table = client_table;
     trigger_args.client_stride = client_stride;
     trigger_args.client_primary_slot = (uint32_t)primary_endpoint;

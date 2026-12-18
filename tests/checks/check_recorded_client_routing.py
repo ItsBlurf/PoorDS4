@@ -36,7 +36,8 @@ initialization=s[init_start:init_end]
 decision_start=main.index('    unsigned primary_slot = 0;')
 decision_end=main.index('    last_bridge_status = initial_status;',decision_start)
 decision=main[decision_start:decision_end]
-callbacks=('game_pad_read_state_stub','game_pad_read_state_ext_stub','game_pad_read_stub','game_pad_read_ext_stub','game_pad_get_data_internal_stub','game_pad_get_controller_info_stub')
+callbacks=('game_pad_read_state_stub','game_pad_read_state_ext_stub','game_pad_read_stub','game_pad_read_ext_stub','game_pad_get_data_internal_stub',
+           'game_pad_get_controller_info_stub','game_pad_get_ext_controller_info_stub')
 program=r'''
 #include <stdint.h>
 #include <stddef.h>
@@ -435,6 +436,9 @@ int main(void){
  failed+=swap_check();
  failed+=all_join_orders();
  failed+=port_priority_checks();
+#ifdef POORDS4_CONNECTION_NATIVE
+ failed+=connection_checks();
+#endif
 #endif
  printf("production locator/selection/init/status/publications/five input callbacks and open-information routing; native DS5 bytes preserved; four independent DS4 feeds, cold joins and handle recreation modeled; failed=%d\n",failed);
  return failed!=0;
