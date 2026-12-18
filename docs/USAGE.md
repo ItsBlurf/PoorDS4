@@ -16,13 +16,24 @@ bridge's own supervisor and reader. If the reported state is
 `reader_stop_uncertain`, avoid reloading while the previous reader may
 still be running. A stop request alone does not confirm shutdown.
 
+If the supervisor reports `stale_recovery_failed` after an update, it is
+waiting for that game process to exit. Save progress if possible, then
+close and reopen the game. Leave the supervisor running.
+
 ## Using the PS5 menus
 
-In 0.2.1-rc4, tap PS for Control Center or hold PS to go Home. PoorDS4
+In 0.2.1-rc5, tap PS for Control Center or hold PS to go Home. PoorDS4
 keeps the DS4 connected to the game and sends neutral input while you use
 the system menus. When you return, release any buttons or triggers held in
 the menu and let the sticks center before using them again. The game may
 keep running while you are away.
+
+## Changing controllers
+
+When switching from a DualSense to a DS4, choose the same profile and let
+the DualSense disconnect. A remaining DualSense device ID on an inactive
+entry can be reused once the DS4 feed is live and its owner is unambiguous.
+A connected native controller retains priority.
 
 ## Recovery shortcut
 
@@ -33,6 +44,14 @@ Repeated game reads of a single report cannot speed up the shortcut.
 
 In-game recovery can complete without a notification while keeping the existing
 controller assignments.
+
+## Vibration
+
+PoorDS4 forwards ordinary two-motor commands. A game that sends only
+adaptive-trigger settings or DualSense haptics may remain silent. In the
+log, `nonzero_ack` counts acknowledged commands with motor strength and
+`short_pulses` counts short requests recovered between polls. A native
+acknowledgment cannot confirm physical movement.
 
 ## Diagnostics
 

@@ -45,8 +45,13 @@ typedef struct {
     uint64_t generation, session, epoch, sequence, created_at;
     int32_t handle, user;
     PoorDS4Vibration vibration;
-    uint8_t reserved[6];
+    /* Previously padding. Carry the last short nonzero request through
+     * a burst of zeros without changing any shared layout or input cursor. */
+    PoorDS4Vibration pulse;
+    uint16_t pulse_age_ms, pulse_back;
 } PoorDS4GameOutputCommand;
+_Static_assert(sizeof(PoorDS4GameOutputCommand)==56, "Game output ABI changed");
+#define POORDS4_PULSE_WINDOW_NS UINT64_C(64000000)
 typedef struct {
     volatile uint32_t sequence;
     uint32_t enabled;

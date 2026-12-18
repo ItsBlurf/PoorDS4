@@ -100,6 +100,55 @@ static int trigger_rebind(void) {
  CHECK(initial==0 && requested==1 && state[0]==initial);
  return 0;
 }
+static int swap_check(void){
+ int cases=0;
+ for(int first=0;first<=1;first++)for(int ss=0;ss<2;ss++)for(int dev=0;dev<2;dev++)for(int kind=0;kind<5;kind++){
+  unsigned stride=ss?0x548:0x5c8;
+  setup(first);memset(table_memory,0,sizeof table_memory);
+  full_game.client_stride=stride;
+  int h=0x05000700,k=0x05000701;
+  live_client(first,stride,11,h,0);live_client(1-first,stride,22,k,0);
+  g_reader_users[0]=11;g_reader_users[1]=22;g_reader_users[2]=g_reader_users[3]=-1;
+  PoorDS4PadSource source={11,0,0x1100,1}; ScePadData sample={0};
+  CHECK(!publish_game_pad(&focus,42,(intptr_t)&game,first,&primary,0));feed(first);
+  CHECK(read(kind,h,&sample)>=0 && sample.buttons==primary.buttons);
+  live_client(first,stride,11,h,1);native_present=1;native.connected=1;native.buttons=0x20;
+  uint32_t device=dev?0x0df2054c:0x0ce6054c;
+  memcpy(table_memory+first*stride+0x60,&device,4);
+  CHECK(read(kind,h,&sample)>=0 && sample.buttons==native.buttons);
+  uint32_t down=0;
+  memcpy(table_memory+first*stride+0x18,&down,4);
+  native.connected=0;native.buttons=0;
+  /* The transfer must also work without a manual reader reset. */
+  primary.timestamp++;CHECK(!publish_game_pad(&focus,42,(intptr_t)&game,first,&primary,0));
+  CHECK(read(kind,h,&sample)>=0 && sample.connected && sample.buttons==primary.buttons);
+  game.slots[first].active=0;CHECK(game_bridge_find_slot(&game,h)<0);
+  game.slots[first].active=1;game.slots[first].is_simulated=1;
+  CHECK(game_bridge_find_slot(&game,h)<0);game.slots[first].is_simulated=0;
+  CHECK(!wireless_ds4_game_bridge_rebind_readers(42,(intptr_t)&game,&source));
+  primary.timestamp++;CHECK(!publish_game_pad(&focus,42,(intptr_t)&game,first,&primary,0));
+  CHECK(read(kind,h,&sample)>=0 && sample.connected && sample.buttons==primary.buttons);
+  unsigned char info[28];
+  CHECK(!game_pad_get_controller_info_stub(h,info,&game) && info[12]==1);
+  /* No stale native client can shadow another client, even at a lower index. */
+  live_client(3,stride,11,0x05000703,0);
+  CHECK(game_bridge_find_slot(&game,h)<0 && game_bridge_find_slot(&game,0x05000703)==first);
+  live_client(3,stride,11,0x05000703,1);
+  CHECK(game_bridge_find_slot(&game,h)<0);
+  live_client(3,stride,0,0,0);
+  CHECK(game_bridge_find_slot(&game,h)==first);
+  live_client(first,stride,11,h,1);
+  native.connected=1;native.buttons=0x20;
+  CHECK(read(kind,h,&sample)>=0 && sample.buttons==native.buttons);
+  CHECK(read(kind,k,&sample)>=0 && sample.connected && sample.buttons==secondary.buttons);
+  live_client(first,stride,11,h,0);
+  primary.timestamp++;CHECK(!publish_game_pad(&focus,42,(intptr_t)&game,first,&primary,0));
+  CHECK(read(kind,h,&sample)>=0 && sample.connected && sample.buttons==primary.buttons);
+  native.connected=1;native.buttons=0x20;cases++;
+ }
+ printf("swap controls=%d native preserved, same user recovers after native disconnect, secondary unaffected, cleared identity recovers\n",cases);
+ return 0;
+}
 static int delivery_errors(void) {
  ScePadData pad;
  const int h0=0x05000700,h1=0x05000701;

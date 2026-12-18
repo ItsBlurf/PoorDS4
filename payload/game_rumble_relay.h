@@ -15,7 +15,8 @@ typedef struct {
     uint64_t generation,session,epoch,last_request,sent,refresh_at;
     uint64_t requests,submissions,acknowledgments,errors;
     uint64_t rebindings,cancellations,stale_requests,status_waits;
-    uint8_t large,small;
+    uint64_t nonzero_acks, recovered_pulses;
+    uint8_t large,small,pending_nonzero;
 } PoorDS4GameRumbleRelay;
 
 static inline void
@@ -107,7 +108,10 @@ poords4_game_rumble_tick(PoorDS4GameRumbleRelay *relay,uint64_t now,int game_ali
         if(source.observed<relay->sent)return;
         relay->pending=0;
         if(source.applied==relay->sent && !source.mode_result && !source.command_result &&
-           !source.rejection)relay->acknowledgments++;
+           !source.rejection) {
+            relay->acknowledgments++;
+            if(relay->pending_nonzero)relay->nonzero_acks++;
+        }
         else if(relay->waiting && source.epoch!=relay->epoch && !source.effect_active &&
                 source.rejection==1)relay->cancellations++;
         else poords4_game_rumble_fail(relay,game_alive);
@@ -135,6 +139,7 @@ poords4_game_rumble_tick(PoorDS4GameRumbleRelay *relay,uint64_t now,int game_ali
                 relay->slot,&command,&published)) {
             poords4_game_rumble_fail(relay,game_alive);
         } else if(published>relay->last_request) {
+            uint64_t unread=published-relay->last_request;
             relay->last_request=published;
             /* Sample after reading the concurrently written game record. */
             if(poords4_output_time((intptr_t)clock_gettime,&now)) {
@@ -155,6 +160,19 @@ poords4_game_rumble_tick(PoorDS4GameRumbleRelay *relay,uint64_t now,int game_ali
                 relay->requests++;relay->large=command.vibration.large_motor;
                 relay->small=command.vibration.small_motor;relay->desired=1;
                 relay->refresh_at=0;
+                /* Preserve a previously unseen short pulse for one interval.
+                 * A zero following an already applied effect always stops it. */
+                uint64_t age=(uint64_t)command.pulse_age_ms*1000000u;
+                if(!relay->large && !relay->small && !source.effect_active &&
+                   command.pulse_back && command.pulse_back<unread &&
+                   (command.pulse.large_motor || command.pulse.small_motor) &&
+                   command.created_at>=age && now-(command.created_at-age)<=POORDS4_PULSE_WINDOW_NS &&
+                   (!relay->resume_after || command.created_at-age>relay->resume_after)) {
+                    relay->large=command.pulse.large_motor;
+                    relay->small=command.pulse.small_motor;
+                    relay->desired=2;
+                    relay->recovered_pulses++;
+                }
             }
         }
     }
@@ -163,6 +181,7 @@ poords4_game_rumble_tick(PoorDS4GameRumbleRelay *relay,uint64_t now,int game_ali
     if(stopping || (relay->desired && (!relay->refresh_at || now>=relay->refresh_at))) {
         uint8_t large=stopping?0:relay->large,small=stopping?0:relay->small;
         /* Record uncertainty before send: never replay an unacknowledged seq. */
+        relay->pending_nonzero=(large || small);
         relay->sent=source.published+1;relay->pending=1;relay->submissions++;
         uint64_t sequence=0;
         int result=wireless_ds4_reader_rumble_submit_slot(relay->reader_pid,relay->reader_args,relay->source_slot,
@@ -182,6 +201,10 @@ poords4_game_rumble_tick(PoorDS4GameRumbleRelay *relay,uint64_t now,int game_ali
         }
         relay->refresh_at=now>UINT64_MAX-UINT64_C(250000000)?UINT64_MAX:now+UINT64_C(250000000);
         if(!large && !small)relay->desired=0;
+        else if(relay->desired==2) {
+            /* Send the game's zero after the ACK unless superseded. */
+            relay->large=relay->small=0;relay->desired=1;relay->refresh_at=0;
+        }
     }
 }
 

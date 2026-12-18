@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased — 0.2.1-rc4
+## Unreleased — 0.2.1-rc5
+
+- Reclaim a disconnected DualSense entry for the same profile's live DS4
+  when its device ID lingers and the game has a single client for that user.
+  Keep active DualSense and ambiguous controller entries on their native path.
+- Preserve a short ordinary vibration pulse when the game sends zero before
+  the relay polls. Log nonzero acknowledgments separately from stop commands.
 
 - Keep DS4 input out of the game while Control Center is open or another
   application has focus. The game keeps its controller assignment.

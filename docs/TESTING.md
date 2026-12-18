@@ -61,6 +61,23 @@ and motor delivery require their own field evidence.
 Changes with those software/runtime checks complete can still need broader
 gameplay testing. Report that remaining scope alongside the test result.
 
+### 0.2.1-rc5 on 11.60
+
+The compiled callbacks ran against 40 modeled same-profile transitions.
+The DS4 recovered both before and after a reader refresh. Active DualSense
+input, other users and ambiguous clients have separate controls. The pulse
+test covers six durations at 33 offsets, with menu, resume, restart and
+expiry checks. A short PS5 qualification used the SDK fixture and an
+actual source reader. All five commands were acknowledged, including two
+nonzero commands, and the reader reported neutral at the end. This test
+does not measure motor motion.
+
+During replacement, one live Spider-Man 2 session could not accept the
+new build. The guard blocked another attempt in that process. The same
+RC5 supervisor served fresh sessions of FC 26, TEKKEN 8, Split Fiction and
+Spider-Man 2. Each showed advancing reads and zero handle mismatches in
+paired reports. No physical controller swap or multiplayer play was observed.
+
 ### 0.2.1-rc4 on 11.60
 
 With one physical DS4, the same supervisor served FC 26, TEKKEN 8,

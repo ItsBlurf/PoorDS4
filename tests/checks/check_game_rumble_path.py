@@ -181,6 +181,46 @@ static int multi(void){
  puts("actual supervisor open/tick/close -> game callbacks -> attributed/permuted source channels -> UDP -> Sony mocks: four independent ACK sequences, mixed public DS4 revisions, secondary DS5 identity refusal, isolated disconnect/reconnect, fresh-only recovery, all-channel neutral and native DS5");return 0;
 }
 ''' if multi_available else '')+r'''
+static int short_pulses(void){
+ for(int delay=1;delay<=50;delay++){
+  if(delay!=1 && delay!=8 && delay!=16 && delay!=32 && delay!=33 && delay!=50)continue;
+  int delivered=0,off=0;
+  for(int phase=0;phase<33;phase++){
+   setup();motors[0]=motors[1]=motor_calls=0;
+   PoorDS4GameRumbleRelay r;
+   poords4_game_rumble_open(&r,99,(intptr_t)&reader,59,(intptr_t)&game,0,1);
+   CHECK(r.enabled);
+   PoorDS4Vibration on={100,70},zero={0,0};int seen=0;
+   for(int ms=0;ms<165;ms++){
+    if(ms==phase)CHECK(!game_pad_set_vibration_stub(0x3300,&on,&game.input));
+    if(ms>=phase+delay && ms<phase+delay+3)CHECK(!game_pad_set_vibration_stub(0x3300,&zero,&game.input));
+    if(!(ms%33))tick(&r);
+    if(motors[0])seen=1;
+    now_ns+=1000000;
+   }
+   CHECK(r.errors==0 && !motors[0] && !motors[1]);
+   CHECK(r.nonzero_acks==1 && r.recovered_pulses<=1 && !r.pending);
+   delivered+=seen;off+=!seen;
+  }
+  CHECK(delivered==33 && off==0);
+ }
+ /* Never replay a pulse across a focus change, reader change or a long stall. */
+ for(int reason=0;reason<4;reason++){
+  setup();motors[0]=motors[1]=0;
+  PoorDS4GameRumbleRelay r;
+  poords4_game_rumble_open(&r,99,(intptr_t)&reader,59,(intptr_t)&game,0,1);
+  PoorDS4Vibration on={77,92},off={0,0};
+  CHECK(!game_pad_set_vibration_stub(0x3300,&on,&game.input));
+  if(reason==0)r.muted=1;
+  if(reason==1)r.resume_after=now_ns;
+  if(reason==2)now_ns+=100000000;
+  if(reason==3)poords4_game_rumble_open(&r,99,(intptr_t)&reader,59,(intptr_t)&game,0,2);
+  now_ns+=5000000;
+  CHECK(!game_pad_set_vibration_stub(0x3300,&off,&game.input));
+  tick(&r);CHECK(!motors[0] && !motors[1]);
+ }
+ return 0;
+}
 int main(int argc,char **argv){
 '''+(' if(argc>1 && !strcmp(argv[1],"multi"))return multi();\n' if multi_available else ' if(argc>1 && !strcmp(argv[1],"multi")){fputs("secondary output APIs absent in this source\\n",stderr);return 1;}\n')+r'''
  if(argc>1 && !strcmp(argv[1],"alias")){
@@ -192,6 +232,7 @@ int main(int argc,char **argv){
   CHECK(alias.acknowledgments==1 && motors[0]==31 && motors[1]==15 && !native_game_calls && !native_game_mode_calls);
   CHECK(poords4_game_rumble_close(&alias,1)==0);puts("actual game handle alias -> route -> native mock ACK; Sony passthrough is not used for the attributed DS4 alias");return 0;
  }
+ CHECK(!short_pulses());
  setup();PoorDS4GameRumbleRelay r;
  poords4_game_rumble_open(&r,99,(intptr_t)&reader,59,(intptr_t)&game,0,1);CHECK(r.enabled);
  PoorDS4Vibration value={31,15};

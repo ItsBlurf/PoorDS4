@@ -1639,13 +1639,15 @@ run_game_session(pid_t reader_pid, intptr_t reader_args,
                         (unsigned long long)last_bridge_status.slots[slot].read_calls);
                 }
             }
-            poords4_log("[PoorDS4] GAME RUMBLE requests=%llu sent=%llu native_ack=%llu pending=%u errors=%llu route=%u waiting=%u rebindings=%llu cancellations=%llu stale_requests=%llu status_waits=%llu\n",
+            poords4_log("[PoorDS4] GAME RUMBLE requests=%llu sent=%llu native_ack=%llu pending=%u errors=%llu route=%u waiting=%u rebindings=%llu cancellations=%llu stale_requests=%llu status_waits=%llu nonzero_ack=%llu short_pulses=%llu\n",
                 (unsigned long long)rumble->requests,(unsigned long long)rumble->submissions,
                 (unsigned long long)rumble->acknowledgments,rumble->pending,
                 (unsigned long long)rumble->errors,rumble->enabled,rumble->waiting,
                 (unsigned long long)rumble->rebindings,(unsigned long long)rumble->cancellations,
                 (unsigned long long)rumble->stale_requests,
-                (unsigned long long)rumble->status_waits);
+                (unsigned long long)rumble->status_waits,
+                (unsigned long long)rumble->nonzero_acks,
+                (unsigned long long)rumble->recovered_pulses);
             for(unsigned slot=0;slot<POORDS4_MAX_SLOTS;slot++) {
                 if(slot==primary_slot || !rumbles[slot].generation)continue;
                 PoorDS4GameRumbleRelay *secondary=&rumbles[slot];
@@ -2165,7 +2167,7 @@ main(void)
     }
 
     poords4_log_reset();
-    poords4_log("[PoorDS4] version=" POORDS4_VERSION " build=20261217r43-recovery "
+    poords4_log("[PoorDS4] version=" POORDS4_VERSION " build=20261217r44-switch "
                 "imports=plt+nonplt transport=source-reader ps4=native trigger-state=neutral-compat rumble=game-relay\n");
     (void)unlink(GAME_BRIDGE_STOP_FILE);
     (void)unlink(GAME_BRIDGE_RESET_FILE);
@@ -2191,7 +2193,14 @@ main(void)
     (void)rumble_qualification(reader_pid,reader_args);
 #endif
 #if defined(POORDS4_GAME_RUMBLE_QUALIFY)
-    (void)wireless_ds4_game_rumble_native_qualification(reader_pid,reader_args);
+    int qualification = wireless_ds4_game_rumble_native_qualification(reader_pid,reader_args);
+#if defined(POORDS4_RUMBLE_TEST_ONLY)
+    /* Complete the normal reader shutdown before any game session. */
+    if (qualification != 0) goto cleanup;
+    g_shutdown_requested = 1;
+#else
+    (void)qualification;
+#endif
 #endif
     /* Reaching a validated DS4 reader is a successful payload startup even
      * when the user stops it before launching a game. */

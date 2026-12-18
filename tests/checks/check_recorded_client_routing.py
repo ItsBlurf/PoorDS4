@@ -432,6 +432,7 @@ int main(void){
  fixture_stride=0x5c8;
  failed+=trigger_rebind();
  failed+=delivery_errors();
+ failed+=swap_check();
 #endif
  printf("production locator/selection/init/status/publications/five input callbacks and open-information routing; native DS5 bytes preserved; four independent DS4 feeds, cold joins and handle recreation modeled; failed=%d\n",failed);
  return failed!=0;

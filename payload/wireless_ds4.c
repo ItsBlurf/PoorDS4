@@ -1035,8 +1035,9 @@ game_bridge_find_slot(GamePadBridgeArgs *args, int32_t handle)
              * takes precedence over every cached handle-generation alias. */
             int known_ds4 = device == UINT32_C(0x05c4054c) || device == UINT32_C(0x09cc054c) ||
                 device == UINT32_C(0x0ba0054c) || device == UINT32_C(0x0000054c);
-            if (device == UINT32_C(0x0ce6054c) || device == UINT32_C(0x0df2054c) ||
-                connected < 0 || connected > 1 || (connected && !known_ds4)) {
+            int retained_ds5 = !connected &&
+                (device == UINT32_C(0x0ce6054c) || device == UINT32_C(0x0df2054c));
+            if (connected < 0 || connected > 1 || (connected && !known_ds4)) {
                 (void)__atomic_fetch_add(&extension->client_native_rejects, 1, __ATOMIC_RELAXED);
                 return -1;
             }
@@ -1047,14 +1048,22 @@ game_bridge_find_slot(GamePadBridgeArgs *args, int32_t handle)
                 owner = (int)slot;
             }
             if (owner < 0) return -1;
+            /* A game can retain the DualSense ID after switching back to a
+             * DS4 on the same profile. Only a live physical feed may reclaim
+             * that disconnected entry. A second client makes it ambiguous. */
+            if (retained_ds5 && (!args->slots[owner].active ||
+                !args->slots[owner].direct_lease || args->slots[owner].is_simulated ||
+                args->slots[owner].is_dualsense)) return -1;
             /* A user may have duplicate game-local clients. Only its first
              * eligible client represents the independently acquired feed. */
             for (unsigned other = 0; other < 24u; ++other) {
                 const volatile uint8_t *candidate = (const volatile uint8_t *)(uintptr_t)
                     (extension->client_table + (intptr_t)other * stride);
                 int32_t other_handle = *(const volatile int32_t *)(candidate + 0x1c);
-                if (other_handle <= 0 || (other_handle & 0xff) >= (handle & 0xff) ||
+                if (other == row || other_handle <= 0 ||
                     *(const volatile int32_t *)(candidate + 0x24) != user) continue;
+                if (retained_ds5) return -1;
+                if ((other_handle & 0xff) >= (handle & 0xff)) continue;
                 int32_t other_connected = *(const volatile int32_t *)(candidate + 0x18);
                 uint32_t other_device = *(const volatile uint32_t *)(candidate + 0x60);
                 int other_ds4 = other_device == UINT32_C(0x05c4054c) || other_device == UINT32_C(0x09cc054c) ||
@@ -1063,6 +1072,11 @@ game_bridge_find_slot(GamePadBridgeArgs *args, int32_t handle)
                     (other_connected == 0 || (other_connected == 1 && other_ds4)))
                     return -1;
             }
+            if (retained_ds5 && (*(const volatile int32_t *)(entry + 0x18) != 0 ||
+                *(const volatile int32_t *)(entry + 0x1c) != handle ||
+                *(const volatile int32_t *)(entry + 0x24) != user ||
+                *(const volatile uint32_t *)(entry + 0x60) != device ||
+                extension->client_users[owner] != user)) return -1;
             if (__atomic_load_n(&args->slots[owner].pad_handle, __ATOMIC_RELAXED) != handle) {
                 __atomic_store_n(&args->slots[owner].pad_index, handle & 0xff, __ATOMIC_RELAXED);
                 __atomic_store_n(&args->slots[owner].pad_handle, handle, __ATOMIC_RELEASE);
@@ -2411,6 +2425,21 @@ game_bridge_publish_rumble(GamePadBridgeArgs *args,int32_t handle,const void *in
                     .session=channel->route.session,.epoch=channel->route.epoch,
                     .sequence=published+1,.created_at=now,.handle=channel->route.handle,
                     .user=channel->route.user,.vibration={motors[0],motors[1]}};
+                if(published && !command.vibration.large_motor && !command.vibration.small_motor) {
+                    const PoorDS4GameOutputCommand *prior=&channel->commands[published&1u];
+                    if(prior->sequence==published && prior->generation==command.generation &&
+                       prior->session==command.session && prior->epoch==command.epoch &&
+                       prior->user==command.user && prior->handle==command.handle &&
+                       now>=prior->created_at && now-prior->created_at<=POORDS4_PULSE_WINDOW_NS &&
+                       prior->pulse_back<UINT16_MAX) {
+                        uint64_t age=(now-prior->created_at+999999u)/1000000u+prior->pulse_age_ms;
+                        if(age<=POORDS4_PULSE_WINDOW_NS/1000000u) {
+                            command.pulse=prior->pulse_back?prior->pulse:prior->vibration;
+                            command.pulse_age_ms=(uint16_t)age;
+                            command.pulse_back=(uint16_t)(prior->pulse_back+1u);
+                        }
+                    }
+                }
                 if(route_seq==__atomic_load_n(&channel->route.sequence,__ATOMIC_ACQUIRE)) {
                     volatile uint8_t *destination=(volatile uint8_t*)&channel->commands[command.sequence&1u];
                     const uint8_t *source=(const uint8_t*)&command;
@@ -2955,6 +2984,22 @@ wireless_ds4_game_rumble_native_qualification(pid_t reader_pid,intptr_t reader_a
             (unsigned long long)relay.submissions,(unsigned long long)relay.acknowledgments);
         if(step==1)usleep(180000);
     }
+    /* Exercise an entire pulse between polls. Require a nonzero native
+     * acknowledgment and the following stop before accepting the result. */
+    PoorDS4Vibration short_on={32,32},off={0,0};
+    if(relay.nonzero_acks!=1 || game_pad_set_vibration_stub(source.handle,&short_on,input) ||
+       game_pad_set_vibration_stub(source.handle,&off,input))goto done;
+    for(unsigned attempt=0;attempt<16 && relay.acknowledgments<5;attempt++) {
+        uint64_t now=0;
+        if(poords4_output_time((intptr_t)clock_gettime,&now))goto done;
+        poords4_game_rumble_tick(&relay,now,1,0);
+        if(relay.failed)goto done;
+        usleep(33000);
+    }
+    if(relay.acknowledgments!=5 || relay.nonzero_acks!=2 || relay.recovered_pulses!=1 ||
+       wireless_ds4_reader_rumble_status(reader_pid,reader_args,&source) ||
+       source.effect_active || source.quarantined)goto done;
+    klog_printf("[PoorDS4] GAME RUMBLE QUALIFY nonzero_ack=2 short_pulses=1 neutral=1\n");
     result=0;
 done:
     if(poords4_game_rumble_close(&relay,1))result=-1;
