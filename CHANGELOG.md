@@ -1,6 +1,16 @@
 # Changelog
 
-## v0.2.1-rc10 (prerelease)
+## v0.3.0-beta.1
+
+- Adapt carnagexix's NBA 2K27 workaround for `PPSA35889` in both controller
+  information calls. Retain RC10 behavior elsewhere and for unknown native
+  connection types on otherwise valid responses.
+- Record the selected connection policy once in the installation report.
+  Add regression checks for both players, native input and error responses.
+- Expand the bug form with menu timing, return behavior and runtime details.
+  See [attribution](NOTICE.md) and [release notes](RELEASE_NOTES.md).
+
+## v0.2.1-rc10 (local candidate)
 
 Changes since [v0.2.0](https://github.com/ItsBlurf/PoorDS4/releases/tag/v0.2.0).
 See the [release notes](RELEASE_NOTES.md) for upgrade instructions and limits.

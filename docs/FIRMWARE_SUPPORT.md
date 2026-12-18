@@ -21,6 +21,15 @@ match. Structural discovery can recognize other compatible layouts, but a
 firmware number alone does not establish support. Unknown or inconsistent
 layouts are reported rather than assumed compatible.
 
+## v0.3.0-beta.1
+
+The NBA 2K27 workaround is limited to `PPSA35889`, the edition identified
+in [issue #52](https://github.com/ItsBlurf/PoorDS4/issues/52). The
+[original fork](https://github.com/carnagexix/nba2k27-fix/blob/c124508a3b6e1e61058a3c0186583da56dd467e6/README.md)
+reports working digital controls on 11.60. This beta has isolated PS5 test
+coverage. Neither NBA 2K27 nor Stellar Blade gameplay has been verified
+with this build. The live game results below belong to RC10.
+
 ## RC10 on firmware 11.60
 
 One physical DS4 delivered input to all ten games below. The same RC10

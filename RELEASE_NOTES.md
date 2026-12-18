@@ -1,13 +1,23 @@
-# PoorDS4 v0.2.1-rc10 (prerelease)
+# PoorDS4 v0.3.0-beta.1
 
-This update is for players whose DS4 controls the game while browsing PS5
-menus, stops responding after a controller swap, or takes over another
-player's controls.
-
-**Download `PoorDS4-v0.2.1-rc10.zip`** for the bridge, status and stop
+**Download `PoorDS4-v0.3.0-beta.1.zip`** for the bridge, status and stop
 helpers, instructions and checksums. The source archive is for developers.
-If you already use the tested RC10 build R49, the controller payload is
-unchanged.
+
+## New since RC10
+
+NBA 2K27 players reported working sticks and unresponsive buttons.
+PoorDS4 now changes how it reports a DS4 connection to the edition with
+title ID `PPSA35889`. The change is automatic. It leaves other title IDs,
+button mappings, player assignments and vibration behavior alone.
+
+[carnagexix](https://github.com/carnagexix/nba2k27-fix/commit/9494acd873000352de2761ddf657e966c7fa2b4a)
+reported success on firmware 11.60 with the original workaround. This beta
+limits where it applies and filters unexpected values. Gameplay with this
+build remains unverified, including L3/R3, co-op and the 13.42 setup in
+[issue #52](https://github.com/ItsBlurf/PoorDS4/issues/52). NBA 2K26 and
+other editions remain on the previous behavior.
+
+See [credits](NOTICE.md) and [test coverage](docs/TESTING.md).
 
 ## Upgrade
 
@@ -21,7 +31,7 @@ unchanged.
    **PoorDS4: DS4 reader reset complete**. Release before the next hold.
 
 To return to [v0.2.0](https://github.com/ItsBlurf/PoorDS4/releases/tag/v0.2.0),
-use the same shutdown procedure with RC10's helper first. Never run both
+use the same shutdown procedure with the beta's helper first. Never run both
 versions at once. If cleanup is incomplete, follow the recovery steps in
 the included usage guide before reloading.
 
@@ -34,9 +44,9 @@ the included usage guide before reloading.
   connects first. Switching from DualSense to DS4 on the same profile
   can recover without closing the game.
 - **Controller detection.** A game may open a separate accessory port
-  before its standard controller. RC10 prefers the gamepad and avoids
+  before its standard controller. PoorDS4 prefers the gamepad and avoids
   copying one player's inputs to both ports.
-- **Launchers and homebrew.** RC10 recognizes additional executable and
+- **Launchers and homebrew.** PoorDS4 recognizes additional executable and
   import layouts. Thanks to [leolobato](https://github.com/ItsBlurf/PoorDS4/pull/60)
   and [jazscale](https://github.com/ItsBlurf/PoorDS4/pull/50) for the
   original changes and tests.
@@ -45,7 +55,12 @@ the included usage guide before reloading.
 
 ## What was tested
 
-On firmware 11.60, one DS4 delivered input to FC 26, TEKKEN 8, Split
+The beta passed isolated controller tests on PS5 with simulated game
+calls, including both controller information APIs, mixed controllers,
+reconnects and 13 recorded layouts. Stellar Blade retains its previous
+metadata behavior. Its remapping screen still needs a live check.
+
+**Earlier RC10 hardware results.** On firmware 11.60, one DS4 delivered input to FC 26, TEKKEN 8, Split
 Fiction, Risk of Rain 2, Hollow Knight: Silksong, Elden Ring, PRAGMATA,
 Resident Evil Requiem, Marvel's Spider-Man 2 and GTA VI. These checks
 covered startup and controller reads across nine game switches. A player

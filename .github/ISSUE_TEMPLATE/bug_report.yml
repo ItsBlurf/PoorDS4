@@ -6,7 +6,7 @@ body:
     attributes:
       label: PoorDS4 version or build
       description: Include the exact build from the log and the last working version if you know it.
-      placeholder: "Example: 0.2.1-rc10, previously working on v0.2.0"
+      placeholder: "Example: 0.3.0-beta.1, previously working on v0.2.0"
     validations:
       required: true
   - type: input
@@ -20,7 +20,7 @@ body:
     id: application
     attributes:
       label: Game or homebrew and version
-      description: Include the title ID if available. For a launcher or collection, identify the game or mode where input fails.
+      description: Include the title ID if available. For a launcher or collection, identify the game or mode where input fails. For PC5 or Playden, include the runtime kit and whether the controller was connected before launch.
     validations:
       required: true
   - type: textarea
@@ -41,6 +41,7 @@ body:
     id: focus
     attributes:
       label: What was on screen when the issue started?
+      description: Give the approximate time in the log, how you opened or left the menu, and whether input returned on its own.
       placeholder: "Game, Control Center, Home, keyboard, or another app"
   - type: textarea
     id: diagnostics

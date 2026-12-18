@@ -67,6 +67,23 @@ Source disconnection, expired leases, invalid arguments and native controllers
 have explicit regression controls. Input and controller metadata use the same
 source connection generation.
 
+### Connection type
+
+The title ID is checked again at installation. Only an exact `PPSA35889`
+selects the NBA 2K27 policy. A reserved client word carries the selection
+for this game only. Both information callbacks still require a matched
+live DS4. Unknown titles and missing extension markers retain the default.
+
+| Bridged DS4 response | Normal | NBA 2K27 profile |
+| --- | --- | --- |
+| Successful, usable dimensions | 1 | Keep 0, 1 or 2. Use 1 for other values. |
+| Failed or synthesized, including 942-line touch normalization | 1 | 0 |
+
+These are tested compatibility values. They do not establish a complete
+firmware enumeration. Only the connection type at byte 10 varies. Device
+class starts at byte 16. The connected flag, source generation, normalized
+geometry, extended error data and standard port selection use RC10 rules.
+
 ## System menus and app changes
 
 The supervisor compares the game's full application ID with

@@ -4,9 +4,9 @@ Use a wireless DualShock 4 (DS4) with native PS5 games and homebrew.
 PoorDS4 runs on the console and follows you between games. A DualSense
 can keep using its own input alongside the DS4.
 
-**v0.2.1-rc10 is a prerelease.** It improves controller selection, keeps
-menu navigation out of games and helps players reconnect without closing
-the game. DS4 vibration remains unresolved.
+**v0.3.0-beta.1** adds a targeted workaround for NBA 2K27 players whose
+sticks work but buttons do nothing. It applies automatically to `PPSA35889`.
+Other games keep RC10's controller information. DS4 vibration remains unresolved.
 
 [Downloads](https://github.com/ItsBlurf/PoorDS4/releases) |
 [Release notes](RELEASE_NOTES.md) |
@@ -20,7 +20,7 @@ You need a PS5 set up for homebrew with a working ELF loader and the
 [required runtime support](docs/FIRMWARE_SUPPORT.md). Back up important
 saves before testing a prerelease.
 
-1. Download `PoorDS4-v0.2.1-rc10.zip` and extract it. If PoorDS4 is already
+1. Download `PoorDS4-v0.3.0-beta.1.zip` and extract it. If PoorDS4 is already
    running, stop the previous build and verify it has exited first.
 2. Connect the DS4 to the PS5 and choose the profile that will play.
    For local multiplayer, assign a separate profile to each player.
@@ -55,6 +55,10 @@ which files to share if something goes wrong.
 
 ## Compatibility and limits
 
+The beta passed automated checks with modeled controllers on PC and PS5.
+NBA 2K27 gameplay and the Stellar Blade remapping screen still need
+independent checks with this build.
+
 RC10 was checked with one DS4 on firmware 11.60. Ten games received input
 during startup and application switches. A player also reported that
 Silksong worked with a DS4. See the [game list](docs/FIRMWARE_SUPPORT.md)
@@ -78,7 +82,8 @@ for the scope of testing.
 PoorDS4 builds on [Ghostcontrol](https://github.com/StonedModder/Ghostcontrol-PS5-USB-Controller-Patcher),
 the [PS5 Payload SDK](https://github.com/ps5-payload-dev/sdk) and
 [kstuff-lite](https://github.com/EchoStretch/kstuff-lite). Special thanks
-to [ElCauaRey](https://github.com/reyzinhoplayoliver-design) for extensive
+to [carnagexix](https://github.com/carnagexix/nba2k27-fix) for the NBA
+workaround and [ElCauaRey](https://github.com/reyzinhoplayoliver-design) for extensive
 game testing and bug reports. See [NOTICE](NOTICE.md) for contributor
 credits. Licensed under [GPL-3.0-or-later](LICENSE).
 

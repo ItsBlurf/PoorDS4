@@ -14,6 +14,36 @@ to PoorDS4 by [leolobato](https://github.com/ItsBlurf/PoorDS4/pull/60)
 [jazscale](https://github.com/ItsBlurf/PoorDS4/pull/50)
 (nested game discovery, 7278956b).
 
+## Community contributions and reports
+
+- [carnagexix](https://github.com/carnagexix/nba2k27-fix/commit/9494acd873000352de2761ddf657e966c7fa2b4a)
+  identified and tested the NBA 2K27 connection-type workaround.
+  PoorDS4 adapts it for one title ID with a bounded native value check.
+  [bornaradusin](https://github.com/bornaradusin/PoorDS4/tree/199126a98b158093b8aad8eaf0951ea850df41a7)
+  credited that source and demonstrated testing both information calls.
+  Our tests use PoorDS4's existing multi-player fixture.
+- [bobrass, PR #51](https://github.com/ItsBlurf/PoorDS4/pull/51)
+  suggested collecting app focus, timestamps and return behavior in
+  bug reports. [leolobato's Playden notes](https://github.com/leolobato/PoorDS4/releases/tag/v0.2.0-link-base.1)
+  informed the runtime and launch-order questions.
+- [congresstart, #52](https://github.com/ItsBlurf/PoorDS4/issues/52)
+  supplied the title ID and NBA controller reports.
+  [ElCauaRey, #14](https://github.com/ItsBlurf/PoorDS4/issues/14)
+  documented Stellar Blade remapping and tested earlier builds.
+- [K2-16, #8](https://github.com/ItsBlurf/PoorDS4/issues/8) and
+  [#26](https://github.com/ItsBlurf/PoorDS4/issues/26) contributed
+  multiplayer reports and the layout used by the routing fixture.
+  [yayo1702, #12](https://github.com/ItsBlurf/PoorDS4/issues/12)
+  opened the firmware thread used for port-order comparisons.
+- Related approaches reviewed include imports by
+  [freekvlier, #37](https://github.com/ItsBlurf/PoorDS4/pull/37)
+  and controller isolation and player ownership by
+  [rpromas, #41](https://github.com/ItsBlurf/PoorDS4/pull/41)
+  and [#42](https://github.com/ItsBlurf/PoorDS4/pull/42).
+  PoorDS4 retains its own routing and import implementations.
+
+## Dependencies and research
+
 PoorDS4 also depends on and gratefully acknowledges:
 
 - [ps5-payload-sdk](https://github.com/ps5-payload-dev/sdk), maintained by John

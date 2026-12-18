@@ -61,6 +61,39 @@ and motor delivery require their own field evidence.
 Changes with those software/runtime checks complete can still need broader
 gameplay testing. Report that remaining scope alongside the test result.
 
+## v0.3.0-beta.1 coverage
+
+The routing test checks 1,680 complete responses, including guard bytes,
+across both information APIs, seven touch geometries, five type bytes,
+success and failure, three policy values and four controller roles.
+It distinguishes the two DS4 players by connection count and checks
+native DualSense and unknown handles against the original result.
+
+The isolated PS5 run passed those cases, 5,280 join orders, 35,840 port
+checks and 190 checks replaying 13 captured layouts. It used local
+buffers and modeled platform calls. No game received those test inputs.
+
+A separate 240-case comparison matched RC10 exactly with the default
+policy. For the NBA profile, 72 responses differed only at byte 10.
+Of these, 64 involved fallback and eight involved preserving a usable
+native value. The two branches have not been isolated in gameplay.
+
+### Why the exception is narrow
+
+[RC47](https://github.com/ItsBlurf/PoorDS4/commit/c2919702086b4c36ef927762f07c33183fb8fb0f)
+introduced the forced value alongside extended controller information
+and other changes. The [Stellar Blade report](https://github.com/ItsBlurf/PoorDS4/issues/14)
+does not isolate which change prevented the remapping crash. The beta
+keeps that game's metadata intact. Before broadening the policy, verify
+the following with physical controllers.
+
+- NBA 2K27 on the reported edition, both in menus and during play. Include
+  Options, L3/R3, two players, a reconnect and a return from Control Center.
+- Stellar Blade on its previous policy. Open and leave button remapping,
+  then check both stick clicks in play. Check again after switching titles.
+- Isaac co-op with separate profiles, a late join and a mixed DualSense
+  and DS4 session. Avoid replacing a saved run during a test.
+
 ## RC10 results
 
 The Windows and Linux suites cover 31 tests. The PS5 build used SDK 0.43

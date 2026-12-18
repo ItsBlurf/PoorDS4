@@ -124,6 +124,15 @@ Games can read more than one handle per player. An increase in
 special port. Compare the handles, port types and the active DS4 slot
 before assuming that the gamepad disconnected.
 
+### NBA 2K27 sticks work but buttons fail
+
+Check `game_title_id` and `controller_connection_policy` in
+`game-pad-bridge-last.txt` after starting the game. Expect `native-bounded`
+for `PPSA35889` and `legacy` for every other edition. If reporting a failure,
+list the controls that respond in the menus and on court, including D-pad,
+face buttons, Options and stick clicks. Include the game update version.
+No configuration file or extra payload is required.
+
 ### Continuing an Isaac co-op run
 
 Isaac Repentance remembers the players in a saved co-op run. Continuing that
