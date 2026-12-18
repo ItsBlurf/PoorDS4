@@ -1,97 +1,86 @@
 # PoorDS4
 
-Wireless DualShock 4 compatibility for native PS5 games and homebrew.
+Use a wireless DualShock 4 (DS4) with native PS5 games and homebrew.
+PoorDS4 runs on the console and follows you between games. A DualSense
+can keep using its own input alongside the DS4.
 
-PoorDS4 forwards a DS4 connected to the console through the controller APIs used
-by the running application. It runs in the background and follows application
-changes. Native DualSense controllers keep their own input path.
+**v0.2.1-rc10 is a prerelease.** It improves controller selection, keeps
+menu navigation out of games and helps players reconnect without closing
+the game. DS4 vibration remains unresolved.
 
-[Download](https://github.com/ItsBlurf/PoorDS4/releases) ·
-[Usage](docs/USAGE.md) · [Build](docs/BUILD.md) ·
-[Compatibility](docs/FIRMWARE_SUPPORT.md) ·
-[Report a bug](https://github.com/ItsBlurf/PoorDS4/issues)
+[Downloads](https://github.com/ItsBlurf/PoorDS4/releases) |
+[Release notes](RELEASE_NOTES.md) |
+[Compatibility](docs/FIRMWARE_SUPPORT.md) |
+[Troubleshooting](docs/USAGE.md) |
+[Report a bug](https://github.com/ItsBlurf/PoorDS4/issues/new?template=bug_report.yml)
 
-## Getting started
+## Quick start
 
-1. Connect the DS4 to the PS5 and select the profile used by the game.
-2. Load `PoorDS4.elf` through the console's ELF loader.
-3. Start a native PS5 game or homebrew application. The payload attaches automatically.
+You need a PS5 set up for homebrew with a working ELF loader and the
+[required runtime support](docs/FIRMWARE_SUPPORT.md). Back up important
+saves before testing a prerelease.
 
-Use the filename supplied with a published release when installing that release.
-**v0.2.0** brings together the controller compatibility and recovery fixes
-made since RC51.
-See [what changed](CHANGELOG.md) and the [firmware requirements](docs/FIRMWARE_SUPPORT.md).
+1. Download `PoorDS4-v0.2.1-rc10.zip` and extract it. If PoorDS4 is already
+   running, stop the previous build and verify it has exited first.
+2. Connect the DS4 to the PS5 and choose the profile that will play.
+   For local multiplayer, assign a separate profile to each player.
+3. Send `PoorDS4.elf` to your loader once. Start the game or homebrew app.
+   Leave PoorDS4 running when switching games.
 
-## Features
+**Adding a controller or missing input?** Release all four shoulder buttons,
+then hold **L1 + R1 + L2 + R2** together on a recognized DS4. A successful
+in-game refresh shows **PoorDS4: DS4 reader reset complete**. The game can
+keep the controller connected throughout. Release all four before repeating.
 
-- DS4 buttons, sticks, analog triggers and controller data forwarded from Sony's console input source.
-- Shared handling for state reads, queued reads and controller information.
-- Per-controller source attribution and handle-generation recovery.
-- Automatic application handoff and source rediscovery.
-- Separate status and stop payloads for diagnostics and normal shutdown.
-- Preserved first-failure reports and optional detailed controller logs.
+## During play
 
-Tests for controller routing, queued reads and recovery pass on Windows and
-Linux. Earlier builds in this release line confirmed Eden input and Isaac
-Repentance gameplay with a single DS4 or a DS4 + DualSense on firmware 11.60.
-Multiplayer with several DS4s, other firmware versions and additional connection
-orders need more testing.
-The earlier controller-table correction passed captured-code checks on a PS5,
-and live Isaac reads received connected DS4 input. Gameplay in the affected
-tester setup still needs a retest.
-Eden input delivery, optional logging and normal recovery were also checked
-on 11.60 with an earlier build.
-
-**Local 0.2.1-rc10** prefers the standard controller when the same player
-also has a disconnected accessory port. This addresses reversed port order
-in recorded reports. Need for Speed Unbound remains unverified.
-
-RC9 includes RC8 support for nested game executables and imports
-outside a module's ordinary address span. Host tests cover both layouts.
-Individual Wine ports and launcher transitions still need console tests.
-
-**Local 0.2.1-rc7** keeps game input neutral in system menus. On firmware
-11.60, FC 26, TEKKEN 8, Marvel's Spider-Man 2 and Split Fiction each read
-a connected DS4 across application switches. See [testing](docs/TESTING.md)
-for the limits of these checks.
-
-RC7 preserves player assignments when a secondary controller opens first.
-It handles an inactive DualSense entry after a same-profile switch back
-to DS4. It retains short ordinary vibration commands and checks the
-physical device ID when the first identity check is inconclusive.
-**DS4 rumble remains unresolved.** On firmware 11.60, accepted commands
-produced no repeatable increase in motion during the final sensor test.
-DualSense-only haptics and adaptive triggers require hardware absent
-from the DS4.
-
-## Payloads
-
-| File | Purpose |
+| Action | What to expect |
 | --- | --- |
-| `PoorDS4.elf` | Start the background controller bridge. |
-| `PoorDS4-status.elf` | Export current reader, bridge and controller diagnostics. |
-| `PoorDS4-stop.elf` | Request normal shutdown of the running bridge. |
+| Tap PS or go Home | The game receives neutral input while the system menu is active. Release held controls and center the sticks when returning. |
+| Change from DualSense to DS4 | Choose the same profile and let the DualSense disconnect. Use the shortcut if needed. |
+| Open a game that also checks accessories | PoorDS4 prefers the ordinary gamepad over a disconnected accessory on the same profile. |
+| Wake from standby | Check status and reload PoorDS4 if it stopped. |
 
-Load one controller bridge at a time. Use the stop payload before replacing a
-running build. [Usage and troubleshooting](docs/USAGE.md) explains the runtime
-states and diagnostic files.
+## Files in the download
+
+| File | When to send it |
+| --- | --- |
+| `PoorDS4.elf` | Start the controller bridge. This is the only file needed for normal play. |
+| `PoorDS4-status.elf` | Save a diagnostic report while the issue is happening. |
+| `PoorDS4-stop.elf` | Request shutdown before changing builds. Wait for shutdown to finish. |
+
+Run one bridge at a time. Use the matching helpers from the same build.
+[Usage and recovery](docs/USAGE.md) explains how to check shutdown and
+which files to share if something goes wrong.
+
+## Compatibility and limits
+
+RC10 was checked with one DS4 on firmware 11.60. Ten games received input
+during startup and application switches. A player also reported that
+Silksong worked with a DS4. See the [game list](docs/FIRMWARE_SUPPORT.md)
+for the scope of testing.
+
+- Multi-controller tests cover up to four modeled players. Physical co-op
+  with several DS4s, guest profiles and other firmware needs more testing.
+- Need for Speed Unbound, individual Wine ports and games that change
+  executables after a launcher still need direct gameplay checks.
+- Expect no DS4 rumble. The DS4 lacks DualSense haptics and adaptive triggers.
 
 ## Development
 
-The project uses [ps5-payload-sdk v0.43](https://github.com/ps5-payload-dev/sdk/releases/tag/v0.43).
-Build instructions and host regression checks are documented separately:
-
-- [Build from source](docs/BUILD.md)
-- [Testing and validation scope](docs/TESTING.md)
-- [Architecture and source guide](docs/ARCHITECTURE.md)
-- [Contributing](CONTRIBUTING.md)
+- [Build with ps5-payload-sdk v0.43](docs/BUILD.md)
+- [Run tests and review coverage](docs/TESTING.md)
+- [Architecture and source map](docs/ARCHITECTURE.md)
+- [Version history](CHANGELOG.md) and [contribution guide](CONTRIBUTING.md)
 
 ## Credits and license
 
 PoorDS4 builds on [Ghostcontrol](https://github.com/StonedModder/Ghostcontrol-PS5-USB-Controller-Patcher),
-with the [PS5 Payload SDK](https://github.com/ps5-payload-dev/sdk) and
-[kstuff-lite](https://github.com/EchoStretch/kstuff-lite).
-See [NOTICE](NOTICE.md) for attribution. Licensed under [GPL-3.0-or-later](LICENSE).
+the [PS5 Payload SDK](https://github.com/ps5-payload-dev/sdk) and
+[kstuff-lite](https://github.com/EchoStretch/kstuff-lite). Special thanks
+to [ElCauaRey](https://github.com/reyzinhoplayoliver-design) for extensive
+game testing and bug reports. See [NOTICE](NOTICE.md) for contributor
+credits. Licensed under [GPL-3.0-or-later](LICENSE).
 
 ## Donations & Support
 
@@ -113,6 +102,6 @@ PoorDS4 does not supply games, Sony firmware or cryptographic keys and does not
 endorse piracy or unauthorized access to copyrighted content. Use it responsibly
 and in accordance with applicable law.
 
-Provided **as is**, without warranty, to the extent permitted by law; see
-[LICENSE](LICENSE), sections 15–17. Crashes or data loss are possible—back up
+Provided **as is**, without warranty, to the extent permitted by law. See
+[LICENSE](LICENSE), sections 15–17. Crashes or data loss are possible. Back up
 important saves. This notice does not alter the GPL license.

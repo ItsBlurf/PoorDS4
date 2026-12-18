@@ -21,30 +21,45 @@ match. Structural discovery can recognize other compatible layouts, but a
 firmware number alone does not establish support. Unknown or inconsistent
 layouts are reported rather than assumed compatible.
 
-## Validation scope
+## RC10 on firmware 11.60
 
-Current console evidence includes the DS4 source reader, native application
-attachment, state and queued input, application changes between Eden, FC26 and
-LEGO Party, and LEGO Party's connection lifecycle on 11.60. Eden input and
-Isaac Repentance gameplay with a DS4 alone or a DS4 and DualSense have been
-confirmed on earlier builds on that firmware. The regression suite checks shared
-read, metadata, ownership, discovery and trigger contracts with modeled Sony
-calls, including
-four independent source feeds. These controls are not physical four-DS4 tests.
+One physical DS4 delivered input to all ten games below. The same RC10
+process followed nine game switches. The checks compared two reports per
+game to confirm the game ID, controller assignment and increasing reads.
+They covered startup and input delivery. Gameplay coverage varies.
 
-A later Isaac report exposed a longer handle-lookup loop that the table locator
-missed. The correction selects the proper table using the captured library code
-in host and PS5 controls. Live Isaac reads also receive connected DS4 packets on
-the console; gameplay in that affected tester setup still needs a retest. Lookup
-recognition depends on the loaded library's instructions, rather than the
-firmware number alone.
+| Games | Observation |
+| --- | --- |
+| FC 26, TEKKEN 8, Split Fiction | The DS4 remained assigned and read counts increased. |
+| Risk of Rain 2 | The gamepad received DS4 data. The accessory stayed neutral. Reader recovery kept the same handle. |
+| Hollow Knight: Silksong | The standard port received DS4 data. A player also reported working DS4 gameplay. |
+| Elden Ring | A controller opened after attachment and acquired its DS4 input. |
+| PRAGMATA, Resident Evil Requiem | The active controller received input with no mismatched calls in the paired checks. |
+| Marvel's Spider-Man 2, GTA VI | The active controller received input across the final game switches. |
 
-Multiplayer with several DS4s, guest profiles, additional connection orders and
-other firmware/game combinations need more testing. DS4 vibration was
-unavailable in v0.2.0. In 0.2.1-rc4, the native API acknowledged ordinary
-vibration commands on 11.60. Motor response remains unverified. The DS4
-lacks DualSense haptic actuators and adaptive-trigger hardware.
+### Still needs testing
 
-For a useful compatibility report, include the exact firmware/build, title
-version, controller setup and fresh diagnostics. See [usage](USAGE.md) and
+- Physical co-op with multiple DS4s or guest profiles, different orders
+  of connection and live DualSense-to-DS4 swaps on RC10. Automated checks
+  use up to four modeled controllers.
+- Need for Speed Unbound. Two earlier captures showed the accessory
+  opening before the standard pad. RC10 passed both replays, but the
+  original records did not identify the game.
+- PC5, Playden, individual Wine titles and games that replace their
+  launcher with a different executable. The layout tests cover specific
+  cases. Check actual input after the transition.
+- Other firmware and controller combinations. DS4 rumble remains unresolved.
+  DualSense haptics and adaptive trigger effects require different hardware.
+
+## Earlier builds
+
+On 11.60, players confirmed Eden input and Isaac Repentance gameplay with
+a DS4 alone or alongside a DualSense. A later Isaac report exposed a
+longer handle lookup loop. The corrected lookup passed captured-code
+tests and delivered connected input in a live session. The affected
+tester's exact setup still needs a gameplay retest. A saved co-op run
+can also require the original players to reconnect.
+
+For a useful report, include the firmware, build, game ID and version,
+controller order and fresh diagnostics. See [usage](USAGE.md) and
 [testing](TESTING.md).

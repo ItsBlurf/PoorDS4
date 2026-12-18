@@ -50,6 +50,12 @@ Sony handle against the live client table and its user identity. Native
 DualSense identity takes precedence over a cached index. Duplicate clients of
 one user do not receive additional copies of that user's physical feed.
 
+The installer and live callbacks prefer a standard pad to a disconnected
+special port for the same user. An inactive special port can coexist with
+a retained DualSense ID on the standard port. Multiple ordinary clients
+still prevent ambiguous recovery. The port type and controller index are
+separate fields.
+
 Queued reads report one new bridged sample per publication and zero when the
 publication repeats. An empty queued read retains the latest real packet in
 sample zero: consumers that examine connection state on an empty update must

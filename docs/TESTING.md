@@ -6,8 +6,8 @@
 python3 -m unittest discover -s tests -p 'test_*.py' -v
 ```
 
-The suite extracts named production functions and compiles them with explicit
-Sony API and memory/transport models. It covers:
+The suite compiles production functions with modeled Sony APIs and memory
+transfers. It covers the following behavior.
 
 - State and queued reads, sample bounds, native passthrough and disconnected sources.
 - Bounded first-failure capture, partial I/O errors and optional diagnostic logging.
@@ -61,7 +61,30 @@ and motor delivery require their own field evidence.
 Changes with those software/runtime checks complete can still need broader
 gameplay testing. Report that remaining scope alongside the test result.
 
-### 0.2.1-rc10 standard pad preference
+## RC10 results
+
+The Windows and Linux suites cover 31 tests. The PS5 build used SDK 0.43
+and LLVM 23.1.3. Check both the reader and game code with the commands in
+[Build](BUILD.md). See [firmware support](FIRMWARE_SUPPORT.md) for the
+live game checks.
+
+### Single missed read
+
+The Silksong session logged one cumulative read miss by 1,800 accepted
+and forwarded frames. RC9 had also recorded intermittent misses. Health
+lines are periodic, so they cannot pin a single failed read to the moment
+of a focus change. A controller snapshot can be rejected when it changes
+during a copy, is unavailable or reports an error. No cause was isolated
+for this sample.
+
+The host test varies the position of one failure across 1,801 polling
+cycles for both a focus change and Control Center. It checks that a failed
+read does not advance the published sequence, focus loss still sends
+neutral input, and fresh controls work after release. Reader tests also
+verify recovery on all four slots after a rejected snapshot. A short
+press that occurs entirely between valid snapshots can still go unseen.
+
+### Standard pad preference
 
 The Risk of Rain 2 and Silksong captures
 opened a standard port followed by a special port for one user. Two
@@ -74,14 +97,19 @@ Two ordinary clients still make a retained DualSense identity ambiguous.
 
 The host routing controls exercise two table strides, both port orders,
 late opens, high indexes, four independent sources, native DualSense input,
-the controller information query and all five read APIs. Count each read
-check once. Metadata checks and late binds are part of those cases.
+the controller information query and all five read APIs. Metadata checks
+and late bindings are included in the read cases.
 
 The port interpretation follows the saved 11.60 library lookup and the
 public OpenOrbis [API declarations](https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/blob/master/include/orbis/Pad.h)
 and [port values](https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/blob/master/include/orbis/_types/pad.h).
 Validate against the loaded library on each firmware before claiming support.
-The local build has no direct NFS Unbound gameplay result.
+RC10 passed 35,840 modeled standard and accessory reads, 5,280 multiplayer
+layouts, 4,608 secondary reorders and 40 profile-switch cases. Separate
+recorded-layout tests passed 190 checks over 13 layouts. Hardware tests
+used one physical DS4. There is no direct NFS Unbound gameplay result.
+
+## Earlier validation
 
 ### 0.2.1-rc8 and rc9 application compatibility
 
@@ -157,7 +185,7 @@ movement or exercise gameplay. The physical Control Center check was on rc2.
 
 ### Earlier builds
 
-The current 11.60 release line has user-confirmed Eden input and Isaac
+Earlier builds on 11.60 have user-confirmed Eden input and Isaac
 Repentance gameplay with one DS4 and with a DS4 plus DualSense. A saved
 two-player Isaac run was also compared with the game's parser and live player
 assignments; its reconnect screen cleared after starting a new one-player run.

@@ -5,7 +5,8 @@ body:
     id: build
     attributes:
       label: PoorDS4 version or build
-      placeholder: Release tag or build stamp from the log
+      description: Include the exact build from the log and the last working version if you know it.
+      placeholder: "Example: 0.2.1-rc10, previously working on v0.2.0"
     validations:
       required: true
   - type: input
@@ -19,13 +20,14 @@ body:
     id: application
     attributes:
       label: Game or homebrew and version
+      description: Include the title ID if available. For a launcher or collection, identify the game or mode where input fails.
     validations:
       required: true
   - type: textarea
     id: controllers
     attributes:
       label: Controller setup
-      description: Models, profiles, connection order and any hot-plug steps.
+      description: List controller models, connection order, any accessories and which players share a profile. Omit account names and IDs.
     validations:
       required: true
   - type: textarea
@@ -35,8 +37,13 @@ body:
       description: Include steps, expected behavior, and whether it starts at launch or after an application/controller change.
     validations:
       required: true
+  - type: input
+    id: focus
+    attributes:
+      label: What was on screen when the issue started?
+      placeholder: "Game, Control Center, Home, keyboard, or another app"
   - type: textarea
     id: diagnostics
     attributes:
       label: Diagnostics
-      description: Attach fresh status/runtime logs. Remove console addresses, account identifiers and other private information.
+      description: Run the matching PoorDS4-status.elf while the issue is visible. Share the relevant parts of game-pad-bridge-status.txt, game-pad-bridge-last.txt and game-pad-bridge.log. Remove console addresses, account identifiers and other private information first.

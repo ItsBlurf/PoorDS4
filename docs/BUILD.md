@@ -33,6 +33,30 @@ Outputs are written to `payload/` and ignored by Git.
 The main payload is `PoorDS4.elf`; its runtime reports identify the release
 version declared in `payload/version.h`.
 
+### Verify a release build
+
+Run the following checks from the repository root with the selected LLVM
+tools on your path. Each command must succeed. Keep the two code reports
+outside the source tree or under the ignored `build/` directory.
+
+```sh
+set -e
+mkdir -p build
+for elf in payload/PoorDS4.elf payload/PoorDS4-status.elf payload/PoorDS4-stop.elf
+do
+    python3 tools/check_elf.py "$elf"
+done
+for kind in game reader
+do
+    python3 tools/check_copied_code.py payload/PoorDS4.elf --kind "$kind" --output "build/$kind.json"
+done
+```
+
+To verify the downloaded bundle on Linux, extract it, enter its directory
+and run `sha256sum -c SHA256SUMS.txt`. On Windows, use
+`Get-FileHash -Algorithm SHA256 .\PoorDS4.elf` in PowerShell and compare
+the result with the matching line of the checksum file.
+
 ## Native Windows
 
 Native Windows requires a working PS5 SDK adapter providing `ps5-clang.cmd`

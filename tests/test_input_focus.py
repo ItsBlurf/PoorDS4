@@ -56,7 +56,9 @@ static int sceKernelPollEventFlag(intptr_t flag, uint64_t mask, unsigned mode, u
     return (flag == 5 && mask == UINT64_MAX && mode == 2) ? poll_error : -1;
 }
 int wireless_ds4_remote_reader_read(pid_t pid, intptr_t args, void *out, uint32_t n, uint32_t *seq) {
-    (void)pid; (void)args; *seq = sequence; memcpy(out, &input, n); return reader_error;
+    (void)pid; (void)args;
+    if (reader_error) return reader_error;
+    *seq = sequence; memcpy(out, &input, n); return 0;
 }
 int wireless_ds4_game_bridge_update_slot(pid_t pid, intptr_t args, unsigned slot, const void *buf,
                                           uint32_t n, int sim, int native) {
@@ -205,15 +207,64 @@ int main(void) {
     return program
 
 
+def missed_read_fixture(payload):
+    # The health line counts misses over an interval. Sweep the position
+    # of one rejected sample around a switch instead of assuming its timing.
+    return fixture(payload).split("int main(void)")[0] + r'''
+int main(void) {
+    for (unsigned overlay=0; overlay<2; ++overlay) {
+        for (unsigned miss=0; miss<1801; ++miss) {
+            focus=(GameInputFocus){0};
+            loop_count=sequence=last_seq=writes=output_frames=0;
+            power=0;
+            make_neutral_connected_pad(&input);
+            input.count=3;
+            input.buttons=0x4000;
+            for (unsigned i=0; i<1801; ++i) {
+                int blocked=i>=1500 && i<1600;
+                power=overlay && blocked ? POORDS4_IMPOSE_OVERLAY : 0;
+                reader_error=i==miss ? -1 : 0;
+                unsigned previous=writes;
+                uint32_t accepted=last_seq;
+                tick(blocked && !overlay ? 7 : app, 1);
+                if (reader_error) {
+                    CHECK(last_seq==accepted && focus.slots[2].missed==1);
+                    CHECK(writes==previous+(i==1500));
+                } else {
+                    CHECK(last_seq==sequence && !focus.slots[2].missed);
+                }
+                if (i!=0 || !reader_error) CHECK(packet.connected && packet.count==3);
+                if (i>=1500) CHECK(!packet.buttons);
+                CHECK(!focus.writer_failed);
+            }
+            CHECK(output_frames==1800);
+            reader_error=0;
+            input.buttons=0; tick(app,1); CHECK(neutral());
+            input.buttons=0x4000; tick(app,1); CHECK(packet.buttons==input.buttons);
+            CHECK(!focus.slots[2].missed);
+        }
+    }
+    puts("single missed read: 3602 switch and overlay cases passed");
+    return 0;
+}
+'''
+
+
 class InputFocus(unittest.TestCase):
-    def test_supervisor_publication(self):
+    def run_fixture(self, program):
         with tempfile.TemporaryDirectory() as tmp:
             src = Path(tmp) / "focus.c"
             exe = Path(tmp) / "focus.exe"
-            src.write_text(fixture(PAYLOAD))
+            src.write_text(program)
             subprocess.run([os.environ.get("POORDS4_HOST_CC", "gcc"), "-std=c11", "-O2",
                             "-I", str(PAYLOAD), str(src), "-o", str(exe)], check=True)
             subprocess.run([str(exe)], check=True, timeout=10)
+
+    def test_supervisor_publication(self):
+        self.run_fixture(fixture(PAYLOAD))
+
+    def test_single_missed_read(self):
+        self.run_fixture(missed_read_fixture(PAYLOAD))
 
 
 if __name__ == "__main__":

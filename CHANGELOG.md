@@ -1,58 +1,43 @@
 # Changelog
 
-## Unreleased — 0.2.1-rc10
+## v0.2.1-rc10 (prerelease)
 
-- Prefer the standard gamepad when a game opens a disconnected accessory
-  first for the same player. Keep one input stream per player.
-- Allow a same-profile DS4 to recover an inactive standard DualSense
-  entry when the other client is a disconnected accessory.
-- Include the port type in install reports for troubleshooting.
+Changes since [v0.2.0](https://github.com/ItsBlurf/PoorDS4/releases/tag/v0.2.0).
+See the [release notes](RELEASE_NOTES.md) for upgrade instructions and limits.
 
-- Handle a nested executable when the process name is truncated at a
-  directory separator. Continue checking its full image path.
-- Preserve valid controller imports alongside an unreadable symbol name
-  when its target is in a verified high segment of the same module.
-- Keep the title ID from installation in diagnostics, including session
-  summaries written after a game exits or changes executable.
+### Controller selection and recovery
 
-- Recognize controller imports in games linked above zero when the loaded
-  module lists a segment containing the entire import slot.
-- Recognize a single nested game executable after its launcher exits.
-  Recheck the selected process before installing.
-- Distinguish unavailable module data from an unreadable module list.
-- Credit leolobato (#60) and jazscale (#50) for the original changes and tests.
+- Prefer a standard gamepad over a disconnected special port opened first
+  by the same profile. Keep one recipient per physical input stream.
+- Preserve assignments when players join out of order. Withhold input
+  while the primary assignment is uncertain. Clear stale secondary input.
+- Recover a same-profile DS4 when a disconnected DualSense leaves its ID
+  behind. An inactive accessory no longer blocks this case. Preserve
+  native controllers and the guard against ambiguous controller ownership.
+- Count fresh DS4 reports for the reset shortcut, require release before
+  repeating, and show a confirmation after a successful in-game refresh.
 
-- Keep the primary controller tied to its assigned player when another
-  player opens first. Stop publication when the assignment is unavailable.
-- Confirm successful in-game DS4 reader resets on screen. Preserve held
-  menu controls during reader recovery and suppress a held reset combination
-  on return until released.
-- Match the menu return threshold to the stick dead zone.
-- Warn when a live game could not be detached completely at shutdown.
+### Menus and game compatibility
 
-- Resolve the current device ID before querying DS4 identity for feedback.
-  Test handle and ID changes independently for all four players.
-- Add a motion comparison to the optional motor test. The normal release
-  never starts a vibration test automatically.
+- Check app focus and Control Center separately. Send neutral input while
+  blocked and suppress controls held across menu exit or reader recovery.
+- Use consistent stick, touch and trigger handling across players.
+- Recognize eligible nested games after a launcher exits and check the
+  selected process again before attaching. Accept controller imports in
+  verified segments of applications linked above zero.
+- Credit [leolobato](https://github.com/ItsBlurf/PoorDS4/pull/60) and
+  [jazscale](https://github.com/ItsBlurf/PoorDS4/pull/50) for the original
+  application compatibility work and tests.
 
-- Reclaim a disconnected DualSense entry for the same profile's live DS4
-  when its device ID lingers and the game has a single client for that user.
-  Keep active DualSense and ambiguous controller entries on their native path.
-- Preserve a short ordinary vibration pulse when the game sends zero before
-  the relay polls. Log nonzero acknowledgments separately from stop commands.
+### Diagnostics and feedback
 
-- Keep DS4 input out of the game while Control Center is open or another
-  application has focus. The game keeps its controller assignment.
-- Prevent held menu controls from carrying over when you return to the game.
-
-- Reserve controller assignments before filling empty slots. Drop stale
-  secondary input, retry failed releases and skip repeated source reports.
-- Apply stick and touch handling consistently and isolate trigger state by user.
-- Count the reset shortcut at the DS4 source and require a release to rearm.
-- Forward ordinary vibration requests on active DS4 routes. Discard old
-  requests after recovery and silence feedback in system menus.
-- Verify cleanup, distinguish uncertain shutdown from a clean stop and reject
-  stale supervisor reports. Rotate session summaries and label counter scopes.
+- Preserve the original title ID in installation and session reports.
+  Include controller port type and distinguish module discovery failures.
+- Reject stale status data and warn about incomplete shutdown. Rotate
+  session summaries and distinguish reader counters from game counters.
+- Earlier candidates added forwarding and diagnostics for ordinary
+  vibration commands. Physical DS4 rumble remains unresolved. RC10
+  leaves the RC9 vibration implementation unchanged.
 
 ## v0.2.0 — 21 October 2026
 
@@ -95,14 +80,12 @@
 The regression suite passes on Windows and Linux. Earlier builds in this
 release line confirmed Eden input and Isaac Repentance gameplay with a DS4
 alone or a DS4 and DualSense on 11.60. Continuing a saved co-op run still
-requires controllers for its
-existing players. Multiplayer with several DS4s, other firmware versions and
+requires controllers for its existing players. Multiplayer with several DS4s, other firmware versions and
 additional connection orders need more testing. The latest controller-table
 correction passes captured-code controls on a PS5, and live Isaac reads receive
 connected DS4 input. Gameplay in the affected tester setup still needs a retest.
 DS4 vibration does not work in this build. The DS4 also lacks the DualSense's
-haptic actuators and
-adaptive-trigger hardware, so those effects are not supported. Vibration
+haptic actuators and adaptive-trigger hardware, so those effects are not supported. Vibration
 support is a low priority for now, but ideas, technical findings and pull
 requests are welcome.
 See [testing](docs/TESTING.md) and

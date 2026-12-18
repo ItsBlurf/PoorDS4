@@ -10,9 +10,11 @@ The bridge remains in the background across application changes. Its source
 reader uses the console's Sony input service. A PC Remote Play stream or virtual
 controller is not required.
 
-To replace or unload the bridge, send `PoorDS4-stop.elf`. Wait for normal
-shutdown before loading another controller build. The stop payload targets the
-bridge's own supervisor and reader. If the reported state is
+To replace or unload the bridge, save your game, close it and send
+`PoorDS4-stop.elf` from the running version. Check the supervisor report
+under `/data/poords4/` for `state=stopped` and verify the old process has
+exited before sending the new build. The stop helper submits a request.
+If the reported state is
 `reader_stop_uncertain`, avoid reloading while the previous reader may
 still be running. A stop request alone does not confirm shutdown.
 
@@ -27,9 +29,16 @@ close and reopen the game. Leave the supervisor running.
 PoorDS4 shuts down for standby to avoid reusing a stale game session.
 After waking the console, check its status and relaunch it if stopped.
 
+## Adding players
+
+Give each local player their own signed-in profile. If the game misses a
+new controller, try the recovery shortcut below. Some games open both a
+gamepad and a special accessory for one profile. A disconnected accessory
+can be normal even when the DS4 works. Check the gamepad separately.
+
 ## Using the PS5 menus
 
-In 0.2.1-rc7, tap PS for Control Center or hold PS to go Home. PoorDS4
+Tap PS for Control Center or hold PS to go Home. PoorDS4
 keeps the DS4 connected to the game and sends neutral input while you use
 the system menus. When you return, release any buttons or triggers held in
 the menu and let the sticks center before using them again. The game may
@@ -44,7 +53,7 @@ A connected native controller retains priority.
 
 ## Recovery shortcut
 
-Hold **L1 + R1 + L2 + R2** on a connected, recognized controller to request
+Hold **L1 + R1 + L2 + R2** on a connected, recognized DS4 to request
 bridge recovery. Release the combination before starting the first hold
 and before repeating it. PoorDS4 counts reports from each DS4 separately.
 Repeated game reads of a single report cannot speed up the shortcut.
@@ -71,9 +80,12 @@ the controller counters. A changing snapshot gives a best-effort reading. The st
 read-only with respect to controller input. Runtime files are under
 `/data/poords4/`, including:
 
-- `game-pad-bridge-supervisor.txt`: supervisor state and current process bindings.
-- `game-pad-bridge-status.txt`: reader, controller slots and game callbacks.
-- `game-pad-bridge-first-failure.txt`: the first failed installation report,
+- `game-pad-bridge-supervisor.txt` shows the current version, state and processes.
+- `game-pad-bridge-status.txt` shows the reader, controller slots and game calls.
+- `game-pad-bridge.log` records focus changes, health counters and recovery.
+- `game-pad-bridge-last.txt` records the latest attachment attempt, including
+  the game ID when available and the observed controller ports.
+- `game-pad-bridge-first-failure.txt` holds the first failed installation report,
   preserved across later attempts. Waiting for an application or controller is
   not recorded as a failure. The report is limited to 64 KiB plus a completion
   marker; the marker also indicates whether the original report was truncated.
@@ -97,6 +109,20 @@ startup/status output to establish that it executed and attached.
 | Source connected, no game calls | Application imports and the bridge installation result in the report. |
 | Input stops after switching apps | Current game/source bindings and recovery state. |
 | Repeated disconnect notice | Connection state, queued-read results and metadata reacquisition counts. |
+
+### Interpreting a missed read
+
+`read_fail` is a running count within the current input session. It records
+times the reader could not supply a usable sample. One increment alone
+does not identify a controller disconnect. Check whether `in` and `out`
+continue increasing, whether the DS4 stays connected and whether you
+noticed lost input. A repeated stall, a disconnect prompt or a missed
+action is worth reporting with the surrounding log lines.
+
+Games can read more than one handle per player. An increase in
+`bridge_handle_mismatch_calls` may be a native read from a disconnected
+special port. Compare the handles, port types and the active DS4 slot
+before assuming that the gamepad disconnected.
 
 ### Continuing an Isaac co-op run
 

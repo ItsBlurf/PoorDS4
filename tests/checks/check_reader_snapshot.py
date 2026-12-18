@@ -88,8 +88,18 @@ static int controls(void){
    if(bad==4){fixture.slot_results[slot]=-1;fixture.last_result=-1;}
    if(bad==5)mode=3;
    if(bad==6)mode=4;
+   ScePadData untouched;memcpy(&untouched,&out,sizeof untouched);
+   seq=42;
    CHECK(wireless_ds4_remote_reader_read_slot(99,(intptr_t)&fixture,slot,&out,sizeof out,&seq)==-1);
-   CHECK(out.count==0xa5 && bulk_copies<=3); /* No failed packet is published. */
+   CHECK(seq==42 && !memcmp(&out,&untouched,sizeof out) && bulk_copies<=3);
+   /* Resume on the next coherent publication without recreating the reader. */
+   mode=0;fixture.ready=1;fixture.last_result=0;fixture.seq=6;
+   fixture.slot_handles[slot]=44+(int32_t)slot;fixture.slot_results[slot]=0;
+   fixture.slot_seqs[slot]=6;
+   memcpy(fixture.pad_data,&new_pad,sizeof new_pad);
+   memcpy(fixture.slot_data[slot],&new_pad,sizeof new_pad);
+   CHECK(!wireless_ds4_remote_reader_read_slot(99,(intptr_t)&fixture,slot,&out,sizeof out,&seq));
+   CHECK(seq==6 && !memcmp(&out,&new_pad,sizeof out));
   }
   setup(slot,5);CHECK(wireless_ds4_remote_reader_read_slot(99,(intptr_t)&fixture,slot,&out,sizeof out,&seq)==-1 && bulk_copies==3);
  }
