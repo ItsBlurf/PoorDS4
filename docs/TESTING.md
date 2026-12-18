@@ -63,14 +63,67 @@ gameplay testing. Report that remaining scope alongside the test result.
 
 ## v0.3.0-beta.1 coverage
 
+### Live PS5 checks
+
+One wireless DS4 on firmware 11.60 served [ten games](FIRMWARE_SUPPORT.md)
+in a single R50 session. The previous build exited cleanly before the
+beta started. Paired status reports confirmed a stable bridge, advancing
+reader timestamps, published packets and matching calls for every game.
+The input APIs used by each game matched its RC10 observations.
+
+- **Control Center.** Risk of Rain 2 received 4,744 neutral packets during
+  the overlay, including two samples with physical button input. The log
+  recorded input resuming on return.
+- **Recovery.** A diagnostic connection timed out. The next log continued
+  from the same game, reader and bridge, with 45,600 delivered frames
+  compared with 1,800 before the gap. The earlier request had used an
+  expired session identifier and no reset was logged. A fresh request
+  for the current session triggered one successful reader recovery.
+  The game stayed open and the controller handle stayed the same.
+  The shoulder shortcut was exercised in the model only.
+- **Game switches.** All nine departures sent neutral input and completed
+  bridge cleanup. None of the ten saved intervals, including the reset,
+  reported stale frames. The 138 periodic health reports showed no write
+  failures, bridge health failures or input lease expirations. A feedback
+  cleanup code of `-3` after exit means the old game mapping was gone.
+- **Early samples.** Disconnected counts in FC 26 (16), TEKKEN 8 (3) and
+  Spider-Man 2 (6) stayed flat between reports. Both RC10 and the beta
+  reproduced this pattern when queried before the first DS4 packet.
+  The live counters cannot pinpoint when those early samples occurred.
+- **Missed read.** Spider-Man 2 recorded one cumulative miss at 3,000
+  accepted frames and still only one at 4,200. All 4,200 reached the game
+  bridge. The exact reason for the miss is unknown. The single-miss
+  regression covered 3,602 cases. See [earlier observations](TESTING.md#single-missed-read).
+
+### Reproducibility and automated checks
+
+All 31 tests passed on Windows and Linux. Ten compiled checks passed under
+AddressSanitizer and UndefinedBehaviorSanitizer. Two clean builds with
+PS5 Payload SDK 0.43 and LLVM 23.1.3 produced identical release ELFs.
+ELF layout checks and both copied-code audits passed. The reader and
+ten of the twelve game callbacks matched RC10 byte for byte. Only the
+two controller information callbacks changed among those functions.
+
+The packaged RC10 and beta callbacks ran on Linux with modeled system
+calls. Both passed 160 routing checks and returned the same metadata
+digest over 3,840 responses from the ten RC10 layouts and the beta Risk
+of Rain 2 layout. Elden Ring used the later handle observed after startup.
+A separate comparison covered 4,960 steady samples after varying the
+number of early reads from zero to 30 across five input APIs. The reader
+passed 280 ownership and lifecycle checks. The reset shortcut rearmed on
+all four modeled slots.
+
+### Modeled controller behavior
+
 The routing test checks 1,680 complete responses, including guard bytes,
 across both information APIs, seven touch geometries, five type bytes,
 success and failure, three policy values and four controller roles.
 It distinguishes the two DS4 players by connection count and checks
 native DualSense and unknown handles against the original result.
 
-The isolated PS5 run passed those cases, 5,280 join orders, 35,840 port
-checks and 190 checks replaying 13 captured layouts. It used local
+The isolated PS5 run passed those cases, 5,280 join orders, 4,608 secondary
+player reorders, 40 same-profile swaps, 35,840 port checks and 190 checks
+replaying 13 captured layouts. It used local
 buffers and modeled platform calls. No game received those test inputs.
 
 A separate 240-case comparison matched RC10 exactly with the default

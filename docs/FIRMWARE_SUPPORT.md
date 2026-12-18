@@ -26,33 +26,51 @@ layouts are reported rather than assumed compatible.
 The NBA 2K27 workaround is limited to `PPSA35889`, the edition identified
 in [issue #52](https://github.com/ItsBlurf/PoorDS4/issues/52). The
 [original fork](https://github.com/carnagexix/nba2k27-fix/blob/c124508a3b6e1e61058a3c0186583da56dd467e6/README.md)
-reports working digital controls on 11.60. This beta has isolated PS5 test
-coverage. Neither NBA 2K27 nor Stellar Blade gameplay has been verified
-with this build. The live game results below belong to RC10.
+reports working digital controls on 11.60. Neither NBA 2K27 nor Stellar
+Blade was available for the live beta run.
 
-## RC10 on firmware 11.60
+### Live beta results on firmware 11.60
 
-One physical DS4 delivered input to all ten games below. The same RC10
-process followed nine game switches. The checks compared two reports per
-game to confirm the game ID, controller assignment and increasing reads.
-They covered startup and input delivery. Gameplay coverage varies.
+The same beta process delivered input to ten games across nine switches.
+One physical DS4 was connected. Both reports for each game showed the same
+title, controller handle and an active reader. All ten titles used the
+default connection policy. The first two counts include all sampled
+controller responses. The final column counts additional calls matching
+the DS4 handle, including controller queries.
 
-| Games | Observation |
-| --- | --- |
-| FC 26, TEKKEN 8, Split Fiction | The DS4 remained assigned and read counts increased. |
-| Risk of Rain 2 | The gamepad received DS4 data. The accessory stayed neutral. Reader recovery kept the same handle. |
-| Hollow Knight: Silksong | The standard port received DS4 data. A player also reported working DS4 gameplay. |
-| Elden Ring | A controller opened after attachment and acquired its DS4 input. |
-| PRAGMATA, Resident Evil Requiem | The active controller received input with no mismatched calls in the paired checks. |
-| Marvel's Spider-Man 2, GTA VI | The active controller received input across the final game switches. |
+| Game | Title ID | First count | Second count | Added matching calls |
+| --- | --- | ---: | ---: | ---: |
+| Risk of Rain 2 | `PPSA06516` | 60,419 | 60,860 | 222 |
+| Hollow Knight: Silksong | `PPSA12544` | 2,997 | 3,880 | 475 |
+| EA SPORTS FC 26 | `PPSA27360` | 2,671 | 6,018 | 8,695 |
+| TEKKEN 8 | `PPSA10595` | 778 | 1,014 | 236 |
+| Split Fiction | `PPSA08560` | 548 | 920 | 372 |
+| Elden Ring | `PPSA04609` | 472 | 709 | 237 |
+| PRAGMATA | `PPSA02530` | 3,349 | 4,361 | 1,012 |
+| Resident Evil Requiem | `PPSA31246` | 2,455 | 3,164 | 709 |
+| Marvel's Spider-Man 2 | `PPSA08338` | 5,424 | 5,931 | 845 |
+| Grand Theft Auto VI | `PPSA38500` | 263 | 381 | 236 |
+
+The time between snapshots varied by game. Compare each row with itself.
+Risk of Rain 2 was sampled after an in-game reader reset.
+Risk of Rain 2 and Silksong also queried disconnected accessory ports.
+Their accessory responses stayed neutral while the ordinary controller
+received DS4 data. The other eight games had no mismatched calls in the
+paired checks.
+
+RC10 had previously passed startup checks on the same ten titles. A player
+also confirmed Silksong gameplay on RC10. See [testing](TESTING.md) for
+the beta's menu, recovery and controller checks.
 
 ### Still needs testing
 
+- NBA 2K27 gameplay, including stick clicks, and the Stellar Blade button
+  remapping screen. The NBA workaround is limited to the ID shown above.
 - Physical co-op with multiple DS4s or guest profiles, different orders
-  of connection and live DualSense-to-DS4 swaps on RC10. Automated checks
+  of connection and live DualSense-to-DS4 swaps on this beta. Automated checks
   use up to four modeled controllers.
 - Need for Speed Unbound. Two earlier captures showed the accessory
-  opening before the standard pad. RC10 passed both replays, but the
+  opening before the standard pad. The beta passed both replays, but the
   original records did not identify the game.
 - PC5, Playden, individual Wine titles and games that replace their
   launcher with a different executable. The layout tests cover specific

@@ -1,8 +1,9 @@
 # Attribution
 
-PoorDS4 would not have been possible without
+PoorDS4 is maintained by [ItsBlurf](https://github.com/ItsBlurf/PoorDS4).
+It began as a fork of
 [Ghostcontrol](https://github.com/StonedModder/Ghostcontrol-PS5-USB-Controller-Patcher)
-and its author, StonedModder. Ghostcontrol supplied the original project base,
+by StonedModder. Ghostcontrol supplied the original project base,
 controller research, PS5 process-injection groundwork, and the early pad bridge
 work from which PoorDS4 was developed. The public repository intentionally
 remains a GitHub fork so that this relationship is visible alongside this
@@ -21,7 +22,7 @@ to PoorDS4 by [leolobato](https://github.com/ItsBlurf/PoorDS4/pull/60)
   PoorDS4 adapts it for one title ID with a bounded native value check.
   [bornaradusin](https://github.com/bornaradusin/PoorDS4/tree/199126a98b158093b8aad8eaf0951ea850df41a7)
   credited that source and demonstrated testing both information calls.
-  Our tests use PoorDS4's existing multi-player fixture.
+  Our tests use PoorDS4's existing multiplayer fixture.
 - [bobrass, PR #51](https://github.com/ItsBlurf/PoorDS4/pull/51)
   suggested collecting app focus, timestamps and return behavior in
   bug reports. [leolobato's Playden notes](https://github.com/leolobato/PoorDS4/releases/tag/v0.2.0-link-base.1)
@@ -41,6 +42,26 @@ to PoorDS4 by [leolobato](https://github.com/ItsBlurf/PoorDS4/pull/60)
   [rpromas, #41](https://github.com/ItsBlurf/PoorDS4/pull/41)
   and [#42](https://github.com/ItsBlurf/PoorDS4/pull/42).
   PoorDS4 retains its own routing and import implementations.
+
+### Compatibility reports
+
+These reports informed the test cases and open compatibility questions.
+A report here does not imply the reporter tested this beta.
+
+- [sammy00007, #62](https://github.com/ItsBlurf/PoorDS4/issues/62)
+  and [yayo1702, #12](https://github.com/ItsBlurf/PoorDS4/issues/12#issuecomment-5775029011)
+  for Need for Speed Unbound reports and controller diagnostics.
+- [nicolasmardonest-ops, #59](https://github.com/ItsBlurf/PoorDS4/issues/59)
+  for PC5 and [K2-16, #54](https://github.com/ItsBlurf/PoorDS4/issues/54)
+  for emulator compatibility.
+- [JeoGit, #47](https://github.com/ItsBlurf/PoorDS4/issues/47),
+  [ck95mh5bky-svg, #58](https://github.com/ItsBlurf/PoorDS4/issues/58)
+  and [ThePhantom410, #24](https://github.com/ItsBlurf/PoorDS4/issues/24)
+  for launcher and game-mode transitions.
+- [HaidarShariefa, #39](https://github.com/ItsBlurf/PoorDS4/issues/39),
+  [AkremKaroui, #28](https://github.com/ItsBlurf/PoorDS4/issues/28)
+  and [FCGre, #10](https://github.com/ItsBlurf/PoorDS4/issues/10)
+  for trigger and multiplayer reports.
 
 ## Dependencies and research
 
@@ -62,6 +83,12 @@ by drakmor as a reference for the ShellCore app ID and overlay event flags,
 and [SharpProspero](https://github.com/SvenGDK/SharpProspero) by SvenGDK for
 the intercepted pad flag. The supervisor filter and tests were written for PoorDS4.
 
+The [OpenOrbis contributors](https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain)
+provided the public pad declarations used to check standard and accessory
+port meanings. See [the comparison](docs/TESTING.md#standard-pad-preference).
+
+Ghostcontrol's history also credits ItsDeidara, da-chemizt, Fsociety,
+Adailton Silva and sonik-br for earlier controller work.
 The current tree is deliberately limited to the wireless DualShock 4 bridge.
 Ghostcontrol's USB controller implementations, launchers, research documents,
 and compiled binaries are not redistributed here; their authorship remains in

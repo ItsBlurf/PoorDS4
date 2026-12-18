@@ -2,6 +2,12 @@
 
 ## v0.3.0-beta.1
 
+This prerelease includes the controller, menu, recovery and launcher
+changes described under RC10 below.
+
+- Verified startup and controller reads in [ten games](docs/FIRMWARE_SUPPORT.md)
+  on firmware 11.60 with one DS4, nine game switches and an in-game reset.
+  See [test coverage](docs/TESTING.md) for observed limits and modeled tests.
 - Adapt carnagexix's NBA 2K27 workaround for `PPSA35889` in both controller
   information calls. Retain RC10 behavior elsewhere and for unknown native
   connection types on otherwise valid responses.

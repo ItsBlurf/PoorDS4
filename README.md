@@ -4,9 +4,12 @@ Use a wireless DualShock 4 (DS4) with native PS5 games and homebrew.
 PoorDS4 runs on the console and follows you between games. A DualSense
 can keep using its own input alongside the DS4.
 
-**v0.3.0-beta.1** adds a targeted workaround for NBA 2K27 players whose
-sticks work but buttons do nothing. It applies automatically to `PPSA35889`.
-Other games keep RC10's controller information. DS4 vibration remains unresolved.
+**v0.3.0-beta.1** keeps PS5 menu navigation out of games and improves
+controller switching, player assignments and launcher support. It also
+includes an experimental NBA 2K27 workaround for `PPSA35889`.
+
+**Tested on PS5 firmware 11.60** with one wireless DS4 across ten games.
+DS4 vibration remains unresolved.
 
 [Downloads](https://github.com/ItsBlurf/PoorDS4/releases) |
 [Release notes](RELEASE_NOTES.md) |
@@ -21,7 +24,8 @@ You need a PS5 set up for homebrew with a working ELF loader and the
 saves before testing a prerelease.
 
 1. Download `PoorDS4-v0.3.0-beta.1.zip` and extract it. If PoorDS4 is already
-   running, stop the previous build and verify it has exited first.
+   running, save your progress, close the game and use the previous
+   build's stop helper. Verify shutdown before continuing.
 2. Connect the DS4 to the PS5 and choose the profile that will play.
    For local multiplayer, assign a separate profile to each player.
 3. Send `PoorDS4.elf` to your loader once. Start the game or homebrew app.
@@ -53,22 +57,35 @@ Run one bridge at a time. Use the matching helpers from the same build.
 [Usage and recovery](docs/USAGE.md) explains how to check shutdown and
 which files to share if something goes wrong.
 
-## Compatibility and limits
+## What we tested
 
-The beta passed automated checks with modeled controllers on PC and PS5.
-NBA 2K27 gameplay and the Stellar Blade remapping screen still need
-independent checks with this build.
+One DS4 delivered input to **all ten games** below. The same beta stayed
+running through nine game switches. Each check covered startup and
+controller reads. Full playthroughs and every game mode remain untested.
 
-RC10 was checked with one DS4 on firmware 11.60. Ten games received input
-during startup and application switches. A player also reported that
-Silksong worked with a DS4. See the [game list](docs/FIRMWARE_SUPPORT.md)
-for the scope of testing.
+| Games on firmware 11.60 | Observed with the beta |
+| --- | --- |
+| Risk of Rain 2 | Input resumed after Control Center. An in-game reset kept the controller assigned. |
+| Hollow Knight: Silksong | The standard gamepad received input and the accessory port stayed neutral. |
+| EA SPORTS FC 26, TEKKEN 8, Split Fiction | The DS4 stayed assigned and the games kept reading input. |
+| Elden Ring, PRAGMATA, Resident Evil Requiem | The bridge followed each game switch and delivered input. |
+| Marvel's Spider-Man 2, Grand Theft Auto VI | Reads continued in both games. Spider-Man 2 recovered from one missed controller snapshot. |
 
-- Multi-controller tests cover up to four modeled players. Physical co-op
-  with several DS4s, guest profiles and other firmware needs more testing.
-- Need for Speed Unbound, individual Wine ports and games that change
-  executables after a launcher still need direct gameplay checks.
+The reset used PoorDS4's diagnostic request. The shoulder shortcut and
+up to four players were tested with simulated controllers. Physical
+multiplayer, guest profiles and live DualSense swaps still need testing.
+
+### Compatibility limits
+
+- **NBA 2K27** uses the workaround automatically on `PPSA35889` only.
+  Other titles keep the previous behavior. NBA gameplay, Stellar Blade's
+  remapping menu and Need for Speed Unbound still need live beta checks.
+- PC5, Playden, individual Wine games and collections that change
+  executables can behave differently after the launcher closes.
 - Expect no DS4 rumble. The DS4 lacks DualSense haptics and adaptive triggers.
+
+See [game IDs and firmware support](docs/FIRMWARE_SUPPORT.md) and
+[the test results](docs/TESTING.md) for details.
 
 ## Development
 
@@ -79,13 +96,20 @@ for the scope of testing.
 
 ## Credits and license
 
-PoorDS4 builds on [Ghostcontrol](https://github.com/StonedModder/Ghostcontrol-PS5-USB-Controller-Patcher),
+PoorDS4 builds on [StonedModder's Ghostcontrol](https://github.com/StonedModder/Ghostcontrol-PS5-USB-Controller-Patcher),
 the [PS5 Payload SDK](https://github.com/ps5-payload-dev/sdk) and
-[kstuff-lite](https://github.com/EchoStretch/kstuff-lite). Special thanks
-to [carnagexix](https://github.com/carnagexix/nba2k27-fix) for the NBA
-workaround and [ElCauaRey](https://github.com/reyzinhoplayoliver-design) for extensive
-game testing and bug reports. See [NOTICE](NOTICE.md) for contributor
-credits. Licensed under [GPL-3.0-or-later](LICENSE).
+[kstuff-lite](https://github.com/EchoStretch/kstuff-lite).
+
+Thanks to [jazscale](https://github.com/ItsBlurf/PoorDS4/pull/50) and
+[leolobato](https://github.com/ItsBlurf/PoorDS4/pull/60) for launcher and
+application compatibility, [carnagexix](https://github.com/carnagexix/nba2k27-fix)
+for the NBA workaround, [bornaradusin](https://github.com/bornaradusin/PoorDS4)
+for the test approach and [bobrass](https://github.com/ItsBlurf/PoorDS4/pull/51)
+for improving issue reports. Special thanks to
+[ElCauaRey](https://github.com/reyzinhoplayoliver-design) and everyone who
+tested games and shared logs.
+
+[Full credits and sources](NOTICE.md) · [GPL-3.0-or-later](LICENSE)
 
 ## Donations & Support
 
