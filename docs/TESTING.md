@@ -61,6 +61,28 @@ and motor delivery require their own field evidence.
 Changes with those software/runtime checks complete can still need broader
 gameplay testing. Report that remaining scope alongside the test result.
 
+### Standard pad preference review
+
+This branch is a local candidate based on RC9. The two game captures
+opened a standard port followed by a special port for one user. Two
+older [issue 12](https://github.com/ItsBlurf/PoorDS4/issues/12#issuecomment-5775029011)
+captures show them in reverse order. They do not identify individual games.
+The candidate prefers the ordinary pad over a disconnected special port
+for that user, preserving the single-recipient rule. A disconnected
+special port by itself does not block a same-profile switch back to DS4.
+Two ordinary clients still make a retained DualSense identity ambiguous.
+
+The host routing controls exercise two table strides, both port orders,
+late opens, high indexes, four independent sources, native DualSense input,
+the controller information query and all five read APIs. Count each read
+check once. Metadata checks and late binds are part of those cases.
+
+The port interpretation follows the saved 11.60 library lookup and the
+public OpenOrbis [API declarations](https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/blob/master/include/orbis/Pad.h)
+and [port values](https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/blob/master/include/orbis/_types/pad.h).
+Validate against the loaded library on each firmware before claiming support.
+The local build has no direct NFS Unbound gameplay result.
+
 ### 0.2.1-rc8 and rc9 application compatibility
 
 Host tests cover launcher exit, ordinary game precedence, multiple eligible

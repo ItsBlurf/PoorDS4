@@ -130,6 +130,28 @@ static int swap_check(void){
   CHECK(read(kind,h,&sample)>=0 && sample.connected && sample.buttons==primary.buttons);
   unsigned char info[28];
   CHECK(!game_pad_get_controller_info_stub(h,info,&game) && info[12]==1);
+  /* A game may keep a separate disconnected accessory during a
+   * same-profile handoff. Check both higher and lower accessory indexes. */
+  for (int ix=0;ix<2;ix++){
+    int special=0x05000700+(ix?3:0);
+    int standard=0x05000700+(ix?0:3);
+    int32_t port=2;
+    live_client(first,stride,11,standard,1);
+    memcpy(table_memory+first*stride+0x60,&device,4);
+    memcpy(table_memory+first*stride+0x18,&down,4);
+    live_client(3,stride,11,special,0);
+    memcpy(table_memory+3*stride+0x28,&port,4);
+    CHECK(game_bridge_find_slot(&game,standard)==first);
+    CHECK(game_bridge_find_slot(&game,special)<0);
+    CHECK(game_bridge_find_slot(&game,k)==1-first);
+    /* A second ordinary client must still block stale native recovery. */
+    memcpy(table_memory+3*stride+0x28,&down,4);
+    CHECK(game_bridge_find_slot(&game,standard)<0);
+    live_client(3,stride,0,0,0);
+  }
+  live_client(first,stride,11,h,1);
+  memcpy(table_memory+first*stride+0x60,&device,4);
+  memcpy(table_memory+first*stride+0x18,&down,4);
   /* No stale native client can shadow another client, even at a lower index. */
   live_client(3,stride,11,0x05000703,0);
   CHECK(game_bridge_find_slot(&game,h)<0 && game_bridge_find_slot(&game,0x05000703)==first);
@@ -290,4 +312,90 @@ static int all_join_orders(void) {
     printf("join orders=%u secondary reorders=%u\n",cases,reorders);
     CHECK(cases==5280 && reorders==4608);
     return 0;
+}
+
+/* A single profile may open both a standard pad and a special accessory.
+ * Exercise reversed order, late clients, high rows and native passthrough.
+ * Each row has mock ownership and never contacts an external controller. */
+static int port_priority_checks(void)
+{
+    unsigned checks=0, failures=0, bad_select=0, bad_meta=0, bad_pad=0, bad_extra=0, bad_native=0;
+    const unsigned buttons[]={0x4000,0x80,0x2000,0x1000,0x20};
+    for (unsigned mixed=0;mixed<2;mixed++)
+    for (unsigned layout=0;layout<2;layout++)
+    for (unsigned ss=0;ss<2;ss++)
+    for (unsigned order=0;order<16;order++)
+    for (unsigned late=0;late<4;late++)
+    for (unsigned rev=0;rev<2;rev++) {
+        setup(0);
+        const unsigned count=4-mixed;
+        fixture_stride=ss?0x548:0x5c8;
+        memset(table_memory,0,sizeof table_memory);
+        native_no=layout?23:3;native_present=mixed;
+        native=primary;native.buttons=buttons[4];
+        tertiary=secondary;tertiary.buttons=buttons[2];
+        quaternary=secondary;quaternary.buttons=buttons[3];
+        reader_available_mask=((1u<<count)-1)&14u;
+        int ids[4][2]={0};
+        for (unsigned u=0;u<4;u++) {
+            g_reader_users[u]=u<count?11*(int)(u+1):-1;
+            g_game_reader_slots[u]=-1;
+        }
+        if (mixed)live_client(native_no,fixture_stride,55,0x05000700+native_no,1);
+        for(unsigned phase=0;phase<2;phase++) {
+            for (unsigned u=0;u<count;u++)for(unsigned special=0;special<2;special++) {
+                unsigned higher=special^((order>>u)&1);
+                unsigned row=(layout?2*u+8:u)+higher*(layout?1:4);
+                unsigned port=special?2:0,valid=special&&u%2,filter=valid?0xc200046d:0;
+                ids[u][special]=0x05000700+row;
+                if(!phase && (late&(1u<<special)))continue;
+                live_client(row,fixture_stride,11*(u+1),ids[u][special],0);
+                uint8_t *p=table_memory+row*fixture_stride;
+                memcpy(p+0x28,&port,4);memcpy(p+0x38,&valid,4);memcpy(p+0x3c,&filter,4);
+            }
+            if(phase)break;
+            int32_t h=-1,index=-1,handles[4]={-1,-1,-1,-1},users[4];
+            uint32_t sony[4]={0},matches[4]={0};
+            (void)game_bridge_select_pad_handle(42,table_address-0x20018,1,11,0,-1,
+                                                &h,&index,handles,sony,matches);
+            if(!late && h!=ids[0][0])bad_select++;
+            int endpoint=game_bridge_prepare_client_bindings(11,&h,&index,handles,sony,matches,users);
+            CHECK(endpoint>=0 && endpoint<4);
+            initialize(h,index,handles,sony,matches);
+            full_game.client_binding_magic=POORDS4_CLIENT_BINDING_MAGIC;
+            full_game.client_table=(intptr_t)table_memory;
+            full_game.client_stride=fixture_stride;
+            full_game.client_primary_slot=endpoint;
+            game.slots[0].reserved[2]=POORDS4_CLIENT_BINDING_MAGIC;
+            game.remote_block_size=sizeof full_game;
+            memcpy(full_game.client_users,users,sizeof users);
+            g_pad_source.pad_index=0;
+        }
+        unsigned endpoint=selected_primary();CHECK(endpoint<4);
+        for (int kind=0;kind<5;kind++) {
+            primary.timestamp++;
+            CHECK(!publish_game_pad(&focus,42,(intptr_t)&game,endpoint,&primary,0));
+            feed(endpoint);
+            for (unsigned u=0;u<count;u++)for(unsigned i=0;i<2;i++) {
+                unsigned special=i^rev;
+                int h=ids[u][special];
+                unsigned char info[28]={0};
+                game_pad_get_controller_info_stub(h,info,&game);
+                if (!!info[12]==special)bad_meta++;
+                ScePadData out;read(kind,h,&out);
+                if (special)bad_extra+=out.connected||out.buttons;
+                else bad_pad+=!out.connected||out.buttons!=buttons[u];
+                checks++;
+            }
+            if (mixed) {
+                ScePadData out;read(kind,0x05000700+native_no,&out);
+                bad_native+=memcmp(&out,&native,sizeof out)!=0;
+            }
+        }
+        CHECK(selected_primary()==endpoint);
+    }
+    failures=bad_select+bad_meta+bad_pad+bad_extra+bad_native;
+    printf("port checks=%u select=%u metadata=%u pad=%u special=%u native=%u\n",
+           checks,bad_select,bad_meta,bad_pad,bad_extra,bad_native);
+    return failures!=0;
 }

@@ -1054,17 +1054,25 @@ game_bridge_find_slot(GamePadBridgeArgs *args, int32_t handle)
             if (retained_ds5 && (!args->slots[owner].active ||
                 !args->slots[owner].direct_lease || args->slots[owner].is_simulated ||
                 args->slots[owner].is_dualsense)) return -1;
-            /* A user may have duplicate game-local clients. Only its first
-             * eligible client represents the independently acquired feed. */
+            /* A disconnected special port ranks after the ordinary gamepad
+             * for this owner. Preserve one recipient and the existing
+             * index order for equal priorities, including all-pad games. */
+            int32_t port_type = *(const volatile int32_t *)(entry + 0x28);
+            int special = !connected && port_type == 2;
             for (unsigned other = 0; other < 24u; ++other) {
                 const volatile uint8_t *candidate = (const volatile uint8_t *)(uintptr_t)
                     (extension->client_table + (intptr_t)other * stride);
                 int32_t other_handle = *(const volatile int32_t *)(candidate + 0x1c);
                 if (other == row || other_handle <= 0 ||
                     *(const volatile int32_t *)(candidate + 0x24) != user) continue;
-                if (retained_ds5) return -1;
-                if ((other_handle & 0xff) >= (handle & 0xff)) continue;
                 int32_t other_connected = *(const volatile int32_t *)(candidate + 0x18);
+                int32_t other_port = *(const volatile int32_t *)(candidate + 0x28);
+                /* A disconnected special port cannot own this profile's
+                 * ordinary pad, even if that pad retains a DualSense ID.
+                 * Preserve ambiguity refusal for all other second clients. */
+                if (!port_type && !other_connected && other_port == 2) continue;
+                if (retained_ds5 || (special && !other_port)) return -1;
+                if ((other_handle & 0xff) >= (handle & 0xff)) continue;
                 uint32_t other_device = *(const volatile uint32_t *)(candidate + 0x60);
                 int other_ds4 = other_device == UINT32_C(0x05c4054c) || other_device == UINT32_C(0x09cc054c) ||
                     other_device == UINT32_C(0x0ba0054c) || other_device == UINT32_C(0x0000054c);
@@ -1072,6 +1080,7 @@ game_bridge_find_slot(GamePadBridgeArgs *args, int32_t handle)
                     (other_connected == 0 || (other_connected == 1 && other_ds4)))
                     return -1;
             }
+            if (*(const volatile int32_t *)(entry + 0x28) != port_type) return -1;
             if (retained_ds5 && (*(const volatile int32_t *)(entry + 0x18) != 0 ||
                 *(const volatile int32_t *)(entry + 0x1c) != handle ||
                 *(const volatile int32_t *)(entry + 0x24) != user ||
@@ -5786,7 +5795,7 @@ wireless_ds4_remote_reader_read_game_slot(pid_t pid, intptr_t args_address,
 
 typedef struct {
     int32_t handle, index, user;
-    uint32_t eligible;
+    uint32_t eligible, special;
 } GameBridgeReaderClient;
 
 /* Four bridge slots represent attributed feeds, not Sony table ordinals. */
@@ -5814,7 +5823,9 @@ game_bridge_collect_reader_clients(const GameBridgeReaderClient *clients,
             if (!clients[c].eligible || clients[c].user != user)
                 continue;
             if (selected[reader] < 0 ||
-                clients[c].index < clients[selected[reader]].index)
+                clients[c].special < clients[selected[reader]].special ||
+                (clients[c].special == clients[selected[reader]].special &&
+                 clients[c].index < clients[selected[reader]].index))
                 selected[reader] = (int)c;
         }
     }
@@ -6022,7 +6033,9 @@ game_bridge_select_pad_handle(
         intptr_t entry = table + (intptr_t)slot * table_stride;
         int32_t connected = 0;
         int32_t handle = 0;
-        int32_t user_id = -1;
+        /* scePadGetHandle compares user, port type, then port index. Read
+         * the first two together without an extra per-client operation. */
+        int32_t user_and_port[2] = {-1, -1};
         int32_t valid = 0;
         uint16_t vendor = 0;
         uint16_t product = 0;
@@ -6034,7 +6047,7 @@ game_bridge_select_pad_handle(
                 &handle, sizeof(handle)) != 0 ||
             game_bridge_process_read(
                 target, entry + POORDS4_PAD_CLIENT_USER_ID_1160,
-                &user_id, sizeof(user_id)) != 0 ||
+                user_and_port, sizeof(user_and_port)) != 0 ||
             game_bridge_process_read(
                 target, entry + 0x38, &valid, sizeof(valid)) != 0 ||
             game_bridge_process_read(
@@ -6054,6 +6067,8 @@ game_bridge_select_pad_handle(
          * without requiring a special payload or a second reproduction. */
         uint8_t entry_prefix[128];
         uint8_t pad_cache_prefix[64];
+        int32_t user_id = user_and_port[0];
+        int32_t port_type = user_and_port[1];
         if (game_bridge_process_read(
                 target, entry, entry_prefix,
                 sizeof(entry_prefix)) == 0 &&
@@ -6089,15 +6104,16 @@ game_bridge_select_pad_handle(
         int matches_user = (user_id == source_user_id);
         int matches_index = (inferred_index == source_pad_index);
         clients[client_count++] = (GameBridgeReaderClient){
-            handle, inferred_index, user_id, is_inactive ? 1u : 0u};
+            handle, inferred_index, user_id, is_inactive ? 1u : 0u,
+            !connected && port_type == 2};
         report_printf(
             report_fd,
             "pad_client slot=%u entry=0x%lx handle=0x%08x "
             "user_id=0x%08x inferred_index=%d connected=%d valid=%d "
-            "vid=0x%04x pid=0x%04x ds4=%d\n",
+            "vid=0x%04x pid=0x%04x ds4=%d port_type=%d\n",
             slot, (unsigned long)entry, (uint32_t)handle,
             (uint32_t)user_id,
-            inferred_index, connected, valid, vendor, product, is_ds4);
+            inferred_index, connected, valid, vendor, product, is_ds4, port_type);
 
         if (out_slot_handles && inferred_index >= 0 && inferred_index < (int32_t)POORDS4_MAX_SLOTS) {
             if (out_slot_handles[inferred_index] <= 0 || is_active_dualsense) {
@@ -6214,6 +6230,27 @@ game_bridge_select_pad_handle(
         *out_handle = sole_handle;
         *out_index = sole_index;
         method = "sole-entry";
+    }
+    /* A disconnected special port can be opened before the ordinary
+     * gamepad. Never move a feed to a different user or a native pad. */
+    for (unsigned c = 0; c < client_count; ++c) {
+        if (clients[c].handle != *out_handle || clients[c].user != source_user_id ||
+            !clients[c].special)
+            continue;
+        int best = -1;
+        for (unsigned i = 0; i < client_count; ++i) {
+            if (clients[i].user != source_user_id || !clients[i].eligible ||
+                clients[i].special)
+                continue;
+            if (best < 0 || clients[i].index < clients[best].index)
+                best = (int)i;
+        }
+        if (best >= 0) {
+            *out_handle = clients[best].handle;
+            *out_index = clients[best].index;
+            method = "source-user-pad-before-special";
+        }
+        break;
     }
     report_printf(
         report_fd,

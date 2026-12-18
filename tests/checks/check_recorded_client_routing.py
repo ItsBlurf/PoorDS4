@@ -434,6 +434,7 @@ int main(void){
  failed+=delivery_errors();
  failed+=swap_check();
  failed+=all_join_orders();
+ failed+=port_priority_checks();
 #endif
  printf("production locator/selection/init/status/publications/five input callbacks and open-information routing; native DS5 bytes preserved; four independent DS4 feeds, cold joins and handle recreation modeled; failed=%d\n",failed);
  return failed!=0;
