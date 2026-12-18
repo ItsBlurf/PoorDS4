@@ -68,7 +68,7 @@ reader_rumble_service(RemotePadReaderTransport *transport,int stop)
     for(unsigned slot=0;slot<4;slot++) {
         if(transport->output.channels[slot].state.handle<0 ||
            transport->output.channels[slot].state.user<0)continue;
-        poords4_reader_output_service(&transport->output,slot,
+        poords4_reader_output_service(&transport->output,transport->discovery.fp_getdeviceid,slot,
             slot?transport->input.slot_handles[slot]:transport->input.pad_handle,
             (const ScePadData*)(const void*)(slot?transport->input.slot_data[slot]:transport->input.pad_data),
             slot?transport->input.slot_results[slot]:transport->input.last_result,stop);

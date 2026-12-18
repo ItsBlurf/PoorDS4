@@ -106,7 +106,7 @@ poords4_output_time(intptr_t pointer, uint64_t *now)
  * The narrow API can return zero or a positive handle-derived value. Public
  * fallback must match the source bootstrap identity; it never admits DS5/Xbox. */
 static __attribute__((always_inline)) inline int
-poords4_output_identity(PoorDS4ReaderOutput *output,PoorDS4OutputState *state)
+poords4_output_identity(PoorDS4ReaderOutput *output,PoorDS4OutputState *state,intptr_t fp_device_id)
 {
     int32_t (*is_ds4)(int32_t)=(void*)output->fp_is_ds4;
     state->identity_result=is_ds4(state->handle);
@@ -122,11 +122,18 @@ poords4_output_identity(PoorDS4ReaderOutput *output,PoorDS4OutputState *state)
     if(vendor!=UINT16_C(0x054c) ||
        (product!=UINT16_C(0x05c4) && product!=UINT16_C(0x09cc) &&
         product!=UINT16_C(0x0ba0) && product!=0) ||
-       !poords4_output_pointer(output->fp_device_info))return 0;
+       !poords4_output_pointer(output->fp_device_info) ||
+       !poords4_output_pointer(fp_device_id))return 0;
+    /* A pad handle identifies a client. Device info expects the associated
+     * hardware ID, which can change on reconnect or a same-profile swap. */
+    int32_t (*get_id)(int32_t,int32_t*)=(void*)fp_device_id;
+    int32_t device=-1;
+    state->device_info_result=get_id(state->handle,&device);
+    if(state->device_info_result || device<0)return 0;
     uint8_t info[256];
     for(unsigned byte=0;byte<sizeof info;byte++)((volatile uint8_t*)info)[byte]=0xa5;
     int32_t (*device_info)(int32_t,void*)=(void*)output->fp_device_info;
-    state->device_info_result=device_info(state->handle,info);
+    state->device_info_result=device_info(device,info);
     if(state->device_info_result)return 0;
     state->device_vendor=(uint16_t)(info[16]|((uint16_t)info[17]<<8));
     state->device_product=(uint16_t)(info[18]|((uint16_t)info[19]<<8));
@@ -138,10 +145,10 @@ poords4_output_identity(PoorDS4ReaderOutput *output,PoorDS4OutputState *state)
 /* A failed native stop is retained as uncertain output, not repeated blindly.
  * Quarantine forbids further nonzero output until a new reader installation. */
 static __attribute__((always_inline)) inline void
-poords4_output_stop(PoorDS4ReaderOutput *output, PoorDS4OutputState *state)
+poords4_output_stop(PoorDS4ReaderOutput *output, PoorDS4OutputState *state,intptr_t fp_device_id)
 {
     if(!state->effect_active || state->quarantined)return;
-    if(!poords4_output_identity(output,state)) {
+    if(!poords4_output_identity(output,state,fp_device_id)) {
         state->rejection=2;state->quarantined=1;return;
     }
     PoorDS4Vibration zero={0,0};
@@ -155,7 +162,7 @@ poords4_output_stop(PoorDS4ReaderOutput *output, PoorDS4OutputState *state)
 /* Called after the reader's stable input publication and once on exit. All
  * helpers inline into the copied reader; only resolved target calls escape. */
 static __attribute__((always_inline)) inline void
-poords4_reader_output_service(PoorDS4ReaderOutput *output, unsigned slot,
+poords4_reader_output_service(PoorDS4ReaderOutput *output, intptr_t fp_device_id, unsigned slot,
                              int32_t handle, const ScePadData *pad, int result, int stop)
 {
     if(slot>=4 || !poords4_reader_output_valid(output))return;
@@ -163,7 +170,7 @@ poords4_reader_output_service(PoorDS4ReaderOutput *output, unsigned slot,
     PoorDS4OutputState *state=&channel->state;
     uint64_t status_seq=__atomic_load_n(&state->sequence,__ATOMIC_RELAXED);
     if(status_seq>=UINT64_MAX-2) {
-        poords4_output_stop(output,state);state->quarantined=1;return;
+        poords4_output_stop(output,state,fp_device_id);state->quarantined=1;return;
     }
     __atomic_store_n(&state->sequence,status_seq+1,__ATOMIC_RELEASE);
     int configured=state->handle>=0 && state->user>=0 && state->handle==handle;
@@ -176,7 +183,7 @@ poords4_reader_output_service(PoorDS4ReaderOutput *output, unsigned slot,
     int clock_bad=poords4_output_time(output->fp_clock,&now);
     state->now=now;
     if(stop || !connected || changed || clock_bad ||
-       (state->effect_active && now>=state->deadline))poords4_output_stop(output,state);
+       (state->effect_active && now>=state->deadline))poords4_output_stop(output,state,fp_device_id);
     if(changed) {
         if(state->epoch==UINT64_MAX)state->quarantined=1;
         else state->epoch++;
@@ -198,7 +205,7 @@ poords4_reader_output_service(PoorDS4ReaderOutput *output, unsigned slot,
                command.handle!=state->handle || command.user!=state->user ||
                command.deadline<=now || command.deadline-now>POORDS4_OUTPUT_TIMEOUT_NS)state->rejection=1;
             else {
-                if(!poords4_output_identity(output,state)) {state->rejection=2;poords4_output_stop(output,state);}
+                if(!poords4_output_identity(output,state,fp_device_id)) {state->rejection=2;poords4_output_stop(output,state,fp_device_id);}
                 else {
                     int32_t (*mode)(int32_t,int32_t)=(void*)output->fp_mode;
                     int32_t (*vibrate)(int32_t,const void*)=(void*)output->fp_vibration;
@@ -215,7 +222,7 @@ poords4_reader_output_service(PoorDS4ReaderOutput *output, unsigned slot,
                         state->native_result=vibrate(handle,&command.vibration);
                         state->command_result=state->native_result;
                         state->deadline=command.deadline;
-                        if(state->native_result)poords4_output_stop(output,state);
+                        if(state->native_result)poords4_output_stop(output,state,fp_device_id);
                         else {
                             state->applied_sequence=published;
                             state->effect_active=command.vibration.large_motor || command.vibration.small_motor;

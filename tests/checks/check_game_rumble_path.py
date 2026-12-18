@@ -61,7 +61,8 @@ static uint8_t motors[2],datagrams[16][48],slot_motors[4][2];static int queued,q
 static uint16_t device_products[4]={0x05c4,0x09cc,0x05c4,0x09cc};
 static int fixture_clock(int id,void *out){if(id!=4)return -1;int64_t *t=out;t[0]=now_ns/1000000000;t[1]=now_ns%1000000000;return 0;}
 static int source_identity(int h){return !force_public && h>=44 && h<48?0x3300441:0;}
-static int source_device_info(int h,void *out){if(h<44 || h>=48)return -1;uint8_t *b=out;memset(b,0,256);b[16]=0x4c;b[17]=5;b[18]=device_products[h-44];b[19]=device_products[h-44]>>8;return 0;}
+static int source_device_id(int h,int32_t *id){if(h<44 || h>=48)return -1;*id=500+(h-44)*3;return 0;}
+static int source_device_info(int id,void *out){if(id<500 || id>509 || (id-500)%3)return -1;int h=44+(id-500)/3;uint8_t *b=out;memset(b,0,256);b[16]=0x4c;b[17]=5;b[18]=device_products[h-44];b[19]=device_products[h-44]>>8;return 0;}
 static int source_mode(int h,int mode){if(h<44 || h>=48 || mode!=2)return -1;mode_calls++;return 0;}
 static int source_motors(int h,const void *value){if(h<44 || h>=48)return -1;memcpy(motors,value,2);memcpy(slot_motors[h-44],value,2);motor_calls++;return 0;}
 static intptr_t receive(int fd,void *out,size_t n,int flags,void *a,void *b){
@@ -140,7 +141,7 @@ static int multi(void){
   reader.output.channels[i].state.handle=44+i;reader.output.channels[i].state.user=9+i;
   reader.output.channels[i].state.reserved=0x054c|((uint32_t)device_products[i]<<16);
  }
- reader.output.fp_device_info=(intptr_t)source_device_info;reader_rumble_service(&reader,0);
+ reader.discovery.fp_getdeviceid=(intptr_t)source_device_id;reader.output.fp_device_info=(intptr_t)source_device_info;reader_rumble_service(&reader,0);
  PoorDS4GameRumbleRelay routes[4];game_rumble_routes_open(routes,99,(intptr_t)&reader,59,(intptr_t)&game,2,150);
  for(unsigned i=0;i<4;i++){
   CHECK(routes[i].enabled && routes[i].source_slot==mapping[i]);

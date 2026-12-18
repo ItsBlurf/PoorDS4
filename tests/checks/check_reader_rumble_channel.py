@@ -25,8 +25,13 @@ static uint8_t motors[2],packet[49];static intptr_t packet_length=-1;
 static uint8_t slot_motors[4][2];static unsigned slot_calls[4];
 static int native_clock(int id,void *out){if(id!=4)return -1;int64_t *t=out;t[0]=clock_ns/1000000000;t[1]=clock_ns%1000000000;return 0;}
 static int identity(int h){return h>=44 && h<48?narrow_identity:0;}
+static int lookup_error,live_id=901;
+static int device_id(int h,int32_t *id){
+    if(h!=44 || lookup_error)return -1;
+    *id=live_id;return 0;
+}
 static int device_info(int h,void *out){
-    if(h!=44)return -1;
+    if(h!=901 && h!=907)return -1;
     if(device_result)return device_result;
     if(device_fill){uint8_t *b=out;memset(b,0,256);b[16]=device_vendor;b[17]=device_vendor>>8;b[18]=device_product;b[19]=device_product>>8;}
     return 0;
@@ -99,7 +104,7 @@ int main(int argc,char **argv){
     clock_ns=1600000000;reader_rumble_service(&t,0);CHECK(vibrate_calls==4 && !t.output.channels[0].state.effect_active);
     c.sequence=5;c.deadline=2000000000;enqueue(c,48);reader_rumble_service(&t,0);CHECK(vibrate_calls==5);
     reader_rumble_service(&t,1);CHECK(vibrate_calls==6 && !motors[0] && !motors[1] && close_calls==1 && t.socket_fd==-1);
-    t.socket_fd=17;t.output.fp_device_info=(intptr_t)device_info;
+    t.socket_fd=17;t.output.fp_device_info=(intptr_t)device_info;t.discovery.fp_getdeviceid=(intptr_t)device_id;
     t.output.accepted_vendor=0x054c;t.output.accepted_product=0x05c4;
     memset(&t.output.channels[0],0,sizeof t.output.channels[0]);
     t.output.channels[0].state.handle=44;t.output.channels[0].state.user=9;
@@ -114,6 +119,14 @@ int main(int argc,char **argv){
     c.sequence++;device_result=0;device_fill=0;enqueue(c,48);reader_rumble_service(&t,0);CHECK(vibrate_calls==7);
     c.sequence++;device_fill=1;narrow_identity=0x030d0301;enqueue(c,48);reader_rumble_service(&t,0);
     CHECK(vibrate_calls==8 && t.output.channels[0].state.identity_path==1);
+    narrow_identity=0;lookup_error=1;c.sequence++;
+    enqueue(c,48);reader_rumble_service(&t,0);CHECK(vibrate_calls==8);
+    lookup_error=0;live_id=-1;c.sequence++;
+    enqueue(c,48);reader_rumble_service(&t,0);CHECK(vibrate_calls==8);
+    live_id=907;c.sequence++;
+    enqueue(c,48);reader_rumble_service(&t,0);CHECK(vibrate_calls==9);
+    t.discovery.fp_getdeviceid=0;c.sequence++;
+    enqueue(c,48);reader_rumble_service(&t,0);CHECK(vibrate_calls==9);
     puts("valid delivery/native ack; command refusal; zero/expiry/exit stop; public DS4 identity with narrow zero, DS5/vendor/missing/error refusal, positive handle identity");return 0;
 }
 '''

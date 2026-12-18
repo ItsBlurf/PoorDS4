@@ -2937,6 +2937,38 @@ static int qualification_native_vibration(int32_t handle,const void *value)
 static int qualification_native_mode(int32_t handle,int32_t mode)
 {(void)handle;(void)mode;return -1;}
 
+
+static int measure_motor_motion(pid_t pid,intptr_t args,unsigned step,unsigned large,unsigned small) {
+    double mean[6]={0},m2[6]={0};
+    uint32_t previous=0, n=0, changes=0;
+    ScePadData prior={0};
+    usleep((large||small)?55000:190000);
+    for(unsigned i=0;i<56;i++) {
+        ScePadData sample;
+        uint32_t seq=0;
+        if(!wireless_ds4_remote_reader_read(pid,args,&sample,sizeof sample,&seq) &&
+           sample.connected && previous!=seq){
+            float v[6];
+            memcpy(v,(const uint8_t*)&sample+28,sizeof(v));
+            if(n && (sample.buttons!=prior.buttons || sample.analogButtons.l2!=prior.analogButtons.l2 ||
+                sample.analogButtons.r2!=prior.analogButtons.r2))changes++;
+            prior=sample;previous=seq;n++;
+            for(int axis=0;axis<6;axis++){
+                double delta=v[axis]-mean[axis];
+                mean[axis]+=delta/n;
+                m2[axis]+=delta*(v[axis]-mean[axis]);
+            }
+        }
+        usleep(4000);
+    }
+    if(n<12)return -1;
+    double a=(m2[0]+m2[1]+m2[2])/n,b=(m2[3]+m2[4]+m2[5])/n;
+    if(!(a>=0 && b>=0 && a<1000000 && b<1000000))return -1;
+    klog_printf("[PoorDS4] MOTOR window=%u large=%u small=%u samples=%u changes=%u varA=%llu varB=%llu\n",
+        step,large,small,n,changes,(unsigned long long)(a*1e10),(unsigned long long)(b*1e10));
+    return changes? -1:0;
+}
+
 /* Ordinary SDK consumer of production callbacks against owned local memory,
  * then the real source channel. No game input, foreign callback/thread call,
  * paging probe or native-app staging. Compiled only for qualification. */
@@ -2967,8 +2999,10 @@ wireless_ds4_game_rumble_native_qualification(pid_t reader_pid,intptr_t reader_a
     poords4_game_rumble_open(&relay,reader_pid,reader_args,getpid(),(intptr_t)fixture,0,1);
     int result=-1;
     if(!relay.enabled || game_pad_set_vibration_mode_stub(source.handle,2,input))goto done;
-    for(unsigned step=0;step<3;step++) {
-        PoorDS4Vibration motors={step==1?32:0,step==1?32:0};
+    const PoorDS4Vibration series[]={{0,0},{32,32},{0,0},{160,0},{0,0},{0,160},
+        {0,0},{0,225},{0,0},{225,0},{0,0},{160,160},{0,0}};
+    for(unsigned step=0;step<sizeof series/sizeof series[0];step++) {
+        PoorDS4Vibration motors=series[step];
         if(game_pad_set_vibration_stub(source.handle,&motors,input))goto done;
         uint64_t expected=relay.acknowledgments+1;
         for(unsigned attempt=0;attempt<50 && relay.acknowledgments<expected;attempt++) {
@@ -2982,24 +3016,24 @@ wireless_ds4_game_rumble_native_qualification(pid_t reader_pid,intptr_t reader_a
         klog_printf("[PoorDS4] GAME RUMBLE QUALIFY step=%u published=%llu sent=%llu native_ack=%llu\n",
             step,(unsigned long long)fixture->rumble.publications,
             (unsigned long long)relay.submissions,(unsigned long long)relay.acknowledgments);
-        if(step==1)usleep(180000);
+        if(measure_motor_motion(reader_pid,reader_args,step,motors.large_motor,motors.small_motor))goto done;
     }
     /* Exercise an entire pulse between polls. Require a nonzero native
      * acknowledgment and the following stop before accepting the result. */
     PoorDS4Vibration short_on={32,32},off={0,0};
-    if(relay.nonzero_acks!=1 || game_pad_set_vibration_stub(source.handle,&short_on,input) ||
+    if(relay.nonzero_acks!=6 || game_pad_set_vibration_stub(source.handle,&short_on,input) ||
        game_pad_set_vibration_stub(source.handle,&off,input))goto done;
-    for(unsigned attempt=0;attempt<16 && relay.acknowledgments<5;attempt++) {
+    for(unsigned attempt=0;attempt<16 && relay.acknowledgments<15;attempt++) {
         uint64_t now=0;
         if(poords4_output_time((intptr_t)clock_gettime,&now))goto done;
         poords4_game_rumble_tick(&relay,now,1,0);
         if(relay.failed)goto done;
         usleep(33000);
     }
-    if(relay.acknowledgments!=5 || relay.nonzero_acks!=2 || relay.recovered_pulses!=1 ||
+    if(relay.acknowledgments!=15 || relay.nonzero_acks!=7 || relay.recovered_pulses!=1 ||
        wireless_ds4_reader_rumble_status(reader_pid,reader_args,&source) ||
        source.effect_active || source.quarantined)goto done;
-    klog_printf("[PoorDS4] GAME RUMBLE QUALIFY nonzero_ack=2 short_pulses=1 neutral=1\n");
+    klog_printf("[PoorDS4] GAME RUMBLE QUALIFY nonzero_ack=7 short_pulses=1 neutral=1\n");
     result=0;
 done:
     if(poords4_game_rumble_close(&relay,1))result=-1;

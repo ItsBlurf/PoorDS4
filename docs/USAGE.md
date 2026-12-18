@@ -22,7 +22,7 @@ close and reopen the game. Leave the supervisor running.
 
 ## Using the PS5 menus
 
-In 0.2.1-rc5, tap PS for Control Center or hold PS to go Home. PoorDS4
+In 0.2.1-rc6, tap PS for Control Center or hold PS to go Home. PoorDS4
 keeps the DS4 connected to the game and sends neutral input while you use
 the system menus. When you return, release any buttons or triggers held in
 the menu and let the sticks center before using them again. The game may
@@ -47,7 +47,8 @@ controller assignments.
 
 ## Vibration
 
-PoorDS4 forwards ordinary two-motor commands. A game that sends only
+The bridge attempts to forward ordinary two-motor commands. Physical
+rumble remains unresolved on 11.60. A game that sends only
 adaptive-trigger settings or DualSense haptics may remain silent. In the
 log, `nonzero_ack` counts acknowledged commands with motor strength and
 `short_pulses` counts short requests recovered between polls. A native

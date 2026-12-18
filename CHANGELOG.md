@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased — 0.2.1-rc5
+## Unreleased — 0.2.1-rc6
+
+- Resolve the current device ID before querying DS4 identity for feedback.
+  Test handle and ID changes independently for all four players.
+- Add a motion comparison to the optional motor test. The normal release
+  never starts a vibration test automatically.
 
 - Reclaim a disconnected DualSense entry for the same profile's live DS4
   when its device ID lingers and the game has a single client for that user.

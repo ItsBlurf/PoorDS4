@@ -61,6 +61,21 @@ and motor delivery require their own field evidence.
 Changes with those software/runtime checks complete can still need broader
 gameplay testing. Report that remaining scope alongside the test result.
 
+### 0.2.1-rc6 on 11.60
+
+Earlier output mocks treated a client handle as a hardware ID. The updated
+tests use distinct IDs for every physical feed, reject a failed lookup and
+exercise a changed ID on the same handle. Both the single-reader and
+four-player tests failed against the previous implementation.
+
+The optional motor test measured variation within 13 windows, with 32 fresh
+reports in each. It exercised both motors together and separately. The
+median variation in the first motion vector was slightly lower in the six
+nonzero windows than in the seven quiet windows. The API acknowledged all
+15 requests, including the short pulse and stop after the measured series.
+These measurements do not show physical rumble. The controller was not
+instrumented with an external sensor. The normal build has no test pulses.
+
 ### 0.2.1-rc5 on 11.60
 
 The compiled callbacks ran against 40 modeled same-profile transitions.
