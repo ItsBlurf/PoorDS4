@@ -79,6 +79,11 @@ PoorDS4 build. Run `PoorDS4-status.elf` while the problem is visible. Remove
 account IDs, console addresses and other private details before sharing
 the report and relevant log excerpt.
 
+## Special thanks
+
+A huge shoutout to [reyzinhoplayoliver-design](https://github.com/reyzinhoplayoliver-design)
+/ `ElCauaRey` on Discord for helping with a lot of testing and finding bugs!
+
 The included `NOTICE.md` lists contributors, community reports and sources.
 
 [Support development](https://github.com/ItsBlurf/PoorDS4#donations--support)

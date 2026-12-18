@@ -91,6 +91,11 @@ See [game IDs and firmware support](docs/FIRMWARE_SUPPORT.md) and
 - [Architecture and source map](docs/ARCHITECTURE.md)
 - [Version history](CHANGELOG.md) and [contribution guide](CONTRIBUTING.md)
 
+## Special thanks
+
+A huge shoutout to [reyzinhoplayoliver-design](https://github.com/reyzinhoplayoliver-design)
+/ `ElCauaRey` on Discord for helping with a lot of testing and finding bugs!
+
 ## Project and license
 
 PoorDS4 is developed by [ItsBlurf](https://github.com/ItsBlurf/PoorDS4).
