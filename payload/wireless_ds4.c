@@ -4881,6 +4881,26 @@ game_bridge_read_import_name(pid_t target,intptr_t address,uint64_t remaining,ch
     return 0;
 }
 
+/* Reuse the same validated segment snapshot for import slots and for
+ * unrelated targets in this module when a symbol name is unavailable. */
+static int
+game_bridge_segment_contains(const GameBridgeSharedLibSection *segments,
+                             int count, uint64_t address, uint64_t length)
+{
+    if (!segments || count < 1 || count > 32 || !length)
+        return 0;
+    const uint64_t limit = UINT64_C(0x0000800000000000);
+    for (int i = 0; i < count; ++i) {
+        uint64_t base = segments[i].address;
+        uint64_t size = segments[i].length;
+        if (base >= UINT64_C(0x10000) && base < limit &&
+            size <= limit - base && size >= length && address >= base &&
+            address - base <= size - length)
+            return 1;
+    }
+    return 0;
+}
+
 /* The loaded address of an import slot. rtld places every segment at
  * mapbase + p_vaddr, so a slot is at mapbase + r_offset. A module linked at
  * zero lies in [mapbase, mapbase + mapsize). A module linked higher (the
@@ -4913,15 +4933,8 @@ game_bridge_import_slot_address(const GameBridgeDynlibObjectPrefix *object,
                 count * sizeof(*segments)) == 0)
             *segment_count = (int)count;
     }
-    for (int i = 0; !inside && i < *segment_count; ++i) {
-        uint64_t base = segments[i].address, size = segments[i].length;
-        inside = base >= UINT64_C(0x10000) &&
-            base < UINT64_C(0x0000800000000000) &&
-            size <= UINT64_C(0x0000800000000000) - base &&
-            size >= sizeof(uint64_t) && slot >= base &&
-            slot - base <= size - sizeof(uint64_t);
-    }
-    if (!inside)
+    if (!inside && !game_bridge_segment_contains(
+            segments, *segment_count, slot, sizeof(uint64_t)))
         return -1;
     *out_slot = (intptr_t)slot;
     return 0;
@@ -5311,7 +5324,9 @@ game_bridge_collect_import_hooks(
                         (unsigned long long)symbol_index,
                         (unsigned long)fallback_slot, kind,
                         (unsigned long long)fallback_current);
-                } else if (game_bridge_pointer_in_loaded_object(
+                } else if (game_bridge_segment_contains(
+                               segments, segment_count, fallback_current, 1) ||
+                           game_bridge_pointer_in_loaded_object(
                                target, fallback_current) == 1) {
                     report_printf(
                         report_fd,
@@ -6238,12 +6253,33 @@ typedef struct {
 extern int sceKernelGetAppInfo(pid_t pid, GameBridgeAppInfo *info);
 
 static int
-game_bridge_is_native_ps4(pid_t pid)
+game_bridge_is_native_ps4(pid_t pid, char title[15])
 {
     GameBridgeAppInfo info;
     memset(&info, 0, sizeof(info));
-    if (sceKernelGetAppInfo(pid, &info) != 0 ||
-        memcmp(info.title_id, "CUSA", 4) != 0 || info.title_id[9] != '\0')
+    int result = sceKernelGetAppInfo(pid, &info);
+    /* Save the install-time identity for reports. By session end the
+     * original process can be gone or running a different image. */
+    if (title) {
+        size_t n = 0;
+        if (result == 0) {
+            while (n < sizeof(info.title_id) && info.title_id[n]) {
+                unsigned char c = (unsigned char)info.title_id[n];
+                if (c <= 0x20 || c > 0x7e) {
+                    n = 0;
+                    break;
+                }
+                ++n;
+            }
+        }
+        if (n) {
+            memcpy(title, info.title_id, n);
+            title[n] = 0;
+        } else {
+            memcpy(title, "UNKNOWN", 8);
+        }
+    }
+    if (result != 0 || memcmp(info.title_id, "CUSA", 4) != 0 || info.title_id[9] != '\0')
         return 0;
     for (unsigned byte = 4; byte < 9; ++byte)
         if (info.title_id[byte] < '0' || info.title_id[byte] > '9')
@@ -6371,7 +6407,10 @@ static int
 game_bridge_nested_name_ok(const char *name, size_t length)
 {
     int slash = 0;
-    if (!name || length < 3 || name[0] == '/' || name[length - 1u] == '/')
+    /* A full-width process name can end at the folder separator.
+     * The complete image still has to match and end in a real .elf file. */
+    if (!name || length < 3 || name[0] == '/' ||
+        (name[length - 1u] == '/' && length != GAME_BRIDGE_PROC_NAME_MAX))
         return 0;
     for (size_t i = 0; i < length; ++i) {
         unsigned char c = (unsigned char)name[i];
@@ -6582,7 +6621,7 @@ game_bridge_select_target(pid_t *out_pid)
         }
         /* A verified PS4 app only needs to reach the caller's passthrough
          * check. Never wait on its PS5 runtime modules. */
-        if (!game_bridge_is_native_ps4(pid) && !game_bridge_target_modules_ready(pid)) {
+        if (!game_bridge_is_native_ps4(pid, NULL) && !game_bridge_target_modules_ready(pid)) {
             if (count == 1)
                 game_bridge_nested_log(pid, GAME_BRIDGE_NESTED_WAIT_MODULES, name, path);
             loading = pid;
@@ -6613,11 +6652,12 @@ game_bridge_select_target(pid_t *out_pid)
 
 static int
 wireless_ds4_game_bridge_run_passive(
-    const PoorDS4PadSource *source, pid_t expected_pid, pid_t *out_game_pid,
+    const PoorDS4PadSource *source, pid_t expected_pid, char title[15],
+    pid_t *out_game_pid,
     intptr_t *out_args_kaddr)
 {
 #if !defined(__PROSPERO__)
-    (void)source; (void)expected_pid; (void)out_game_pid; (void)out_args_kaddr;
+    (void)source; (void)title; (void)expected_pid; (void)out_game_pid; (void)out_args_kaddr;
     return -1;
 #else
     int report_fd = -1;
@@ -6649,7 +6689,7 @@ wireless_ds4_game_bridge_run_passive(
 
     /* Recheck at installation, including a title change after discovery.
      * PS4 already accepts DS4: do not inspect its pad layout or patch imports. */
-    if (game_bridge_is_native_ps4(target))
+    if (game_bridge_is_native_ps4(target, title))
         return POORDS4_GAME_BRIDGE_NATIVE_PS4;
 
     int process_watch_result = poords4_game_process_watch_open(&g_game_process_watch, target);
@@ -6683,6 +6723,7 @@ wireless_ds4_game_bridge_run_passive(
         source->pad_index, (uint32_t)source->pad_handle,
         (uint32_t)source->ds4_connected, POORDS4_VERSION);
 
+    report_printf(report_fd, "game_title_id=%.14s\n", title ? title : "UNKNOWN");
     uint32_t libpad_handle = 0;
     if (get_lib(target, "libScePad", &libpad_handle) != 0) {
         report_printf(report_fd, "error=libpad\n");
@@ -7332,11 +7373,12 @@ done:
 
 int
 wireless_ds4_game_bridge_install(
-    const PoorDS4PadSource *source, pid_t expected_pid, pid_t *out_game_pid,
+    const PoorDS4PadSource *source, pid_t expected_pid, char title[15],
+    pid_t *out_game_pid,
     intptr_t *out_args_kaddr)
 {
     return wireless_ds4_game_bridge_run_passive(
-        source, expected_pid, out_game_pid, out_args_kaddr);
+        source, expected_pid, title, out_game_pid, out_args_kaddr);
 }
 
 int
@@ -7357,7 +7399,7 @@ wireless_ds4_game_bridge_find_target(pid_t *out_game_pid)
     }
     if (out_game_pid)
         *out_game_pid = target;
-    if (game_bridge_is_native_ps4(target))
+    if (game_bridge_is_native_ps4(target, NULL))
         return POORDS4_GAME_BRIDGE_NATIVE_PS4;
     uint32_t libpad = 0;
     uint32_t libc = 0;

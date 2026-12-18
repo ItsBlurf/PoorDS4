@@ -61,12 +61,15 @@ and motor delivery require their own field evidence.
 Changes with those software/runtime checks complete can still need broader
 gameplay testing. Report that remaining scope alongside the test result.
 
-### 0.2.1-rc8 application compatibility
+### 0.2.1-rc8 and rc9 application compatibility
 
 Host tests cover launcher exit, ordinary game precedence, multiple eligible
 games, incomplete and truncated paths, malformed records and PS4 passthrough.
 Import tests use an explicit high link address. They check full slot ownership,
 invalid lengths, wraparound, missing metadata and a later clean scan.
+RC9 runs the production module lookup in the host model. It checks mixed
+imports with an unreadable final name, segment boundaries, unmapped targets
+and process names truncated exactly at the directory separator.
 
 For games that change executables, compare the launcher and gameplay
 reports. Verify the title and input again after entering the second mode.

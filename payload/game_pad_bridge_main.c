@@ -897,7 +897,7 @@ static unsigned g_summary_number;
 
 static void
 write_game_session_summary(
-    pid_t game_pid, const PoorDS4GameBridgeStatus *status,
+    pid_t game_pid, const char *title_id, const PoorDS4GameBridgeStatus *status,
     const PoorDS4PadSource *source,
     unsigned input_frames, unsigned output_frames,
     unsigned stale_frames, unsigned activity_frames,
@@ -909,13 +909,6 @@ write_game_session_summary(
 
     mkdir(POORDS4_DATA_DIR, 0755);
     mkdir(POORDS4_DATA_DIR "/reports", 0755);
-
-    char title_id[32] = "UNKNOWN";
-    app_info_t appinfo;
-    memset(&appinfo, 0, sizeof(appinfo));
-    if (sceKernelGetAppInfo(game_pid, &appinfo) == 0 && appinfo.title_id[0] != '\0') {
-        snprintf(title_id, sizeof(title_id), "%s", appinfo.title_id);
-    }
 
     uint32_t fw = 0;
 #if defined(__PROSPERO__)
@@ -1272,7 +1265,8 @@ run_game_session(pid_t reader_pid, intptr_t reader_args,
                  pid_t game_pid, intptr_t bridge_args,
                  unsigned session,
                  unsigned long long previous_output_frames,
-                 GameSessionEndReason *out_end_reason, GameInputFocus *carry)
+                 GameSessionEndReason *out_end_reason, GameInputFocus *carry,
+                 const char *title_id)
 {
     unsigned input_frames = 0;
     unsigned output_frames = 0;
@@ -1887,7 +1881,7 @@ run_game_session(pid_t reader_pid, intptr_t reader_args,
         game_pid, end_reason, game_session_end_reason_name(end_reason),
         input_frames, output_frames);
     write_game_session_summary(
-        game_pid, &last_bridge_status, &g_pad_source,
+        game_pid, title_id, &last_bridge_status, &g_pad_source,
         input_frames, output_frames, stale_frames, activity_frames,
         end_reason, session_start_ms, monotonic_milliseconds());
     g_bridge_args = 0;
@@ -2199,7 +2193,7 @@ main(void)
     }
 
     poords4_log_reset();
-    poords4_log("[PoorDS4] version=" POORDS4_VERSION " build=r47-compat "
+    poords4_log("[PoorDS4] version=" POORDS4_VERSION " build=r48-compat "
                 "imports=plt+nonplt transport=source-reader ps4=native trigger-state=neutral-compat rumble=game-relay\n");
     (void)unlink(GAME_BRIDGE_STOP_FILE);
     (void)unlink(GAME_BRIDGE_RESET_FILE);
@@ -2419,8 +2413,9 @@ main(void)
 
         pid_t game_pid = -1;
         intptr_t bridge_args = 0;
+        char installed_title[15] = "UNKNOWN";
         int install_result = wireless_ds4_game_bridge_install(
-            &g_pad_source, observed_game_pid, &game_pid, &bridge_args);
+            &g_pad_source, observed_game_pid, installed_title, &game_pid, &bridge_args);
         if (install_result == POORDS4_GAME_BRIDGE_IMAGE_CHANGED && POORDS4_AUTO_WATCH) {
             launch_candidate_pid = game_pid;
             launch_candidate_since_ms = 1;
@@ -2598,7 +2593,7 @@ main(void)
         for (;;) {
             unsigned session_output_frames = run_game_session(
                 reader_pid, reader_args, game_pid, bridge_args,
-                sessions, total_output_frames, &end_reason, &carry);
+                sessions, total_output_frames, &end_reason, &carry, installed_title);
             total_output_frames += session_output_frames;
             if (total_output_frames > 0)
                 exit_code = 0;

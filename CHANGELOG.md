@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased — 0.2.1-rc8
+## Unreleased — 0.2.1-rc9
+
+- Handle a nested executable when the process name is truncated at a
+  directory separator. Continue checking its full image path.
+- Preserve valid controller imports alongside an unreadable symbol name
+  when its target is in a verified high segment of the same module.
+- Keep the title ID from installation in diagnostics, including session
+  summaries written after a game exits or changes executable.
 
 - Recognize controller imports in games linked above zero when the loaded
   module lists a segment containing the entire import slot.

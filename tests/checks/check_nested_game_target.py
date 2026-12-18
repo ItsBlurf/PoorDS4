@@ -28,6 +28,8 @@ names=['game_bridge_nested_name_ok','game_bridge_main_image_path','game_bridge_n
        'game_bridge_select_target']
 code='static size_t\n'+function(s,'find_pids')+'\nstatic int\n'+function(s,'game_bridge_is_native_ps4')
 if selector:code+='\n#define HAVE_SELECTOR 1'+''.join('\n'+('static void\n' if n=='game_bridge_nested_log' else 'static int\n')+function(s,n) for n in names)
+if 'game_bridge_is_native_ps4(pid_t pid, char title[15])' in s:
+    code+='\n#define HAVE_INSTALL_TITLE 1\n'
 code+='\nint\n'+function(s,'wireless_ds4_game_bridge_find_target')
 # Installer selection is checked in source: a lost selection must not reach
 # the supervisor as an error without a game pid.
@@ -103,6 +105,15 @@ int main(void){pid_t pid;int r;
  fresh();add(154,"eboot.bin");EXPECT(wireless_ds4_game_bridge_find_target(&pid)==-4&&pid==154);
  fresh();game(154,"eboot.bin");game(155,"eboot.bin");EXPECT(game_bridge_select_target(&pid)==-3&&pid==-1);
  fresh();EXPECT(wireless_ds4_game_bridge_find_target(&pid)==-2&&pid==-1&&!kernel_reads);
+#ifdef HAVE_INSTALL_TITLE
+ fresh();char title[15];game(200,"eboot.bin");
+ EXPECT(!game_bridge_is_native_ps4(200,title)&&!strcmp(title,"PPSA01234"));
+ strcpy(find(200)->title,"CUSA01234");
+ EXPECT(game_bridge_is_native_ps4(200,title)&&!strcmp(title,"CUSA01234"));
+ EXPECT(!game_bridge_is_native_ps4(333,title)&&!strcmp(title,"UNKNOWN"));
+ strcpy(find(200)->title,"bad\ntitle");
+ EXPECT(!game_bridge_is_native_ps4(200,title)&&!strcmp(title,"UNKNOWN"));
+#endif
  /* Modules or image not ready: report the pid, never select it. */
  fresh();game(169,"mgspw/mgspw.elf")->pad=0;EXPECT(wireless_ds4_game_bridge_find_target(&pid)==-4&&pid==169);
  fresh();game(169,"mgspw/mgspw.elf")->readable=0;EXPECT(game_bridge_select_target(&pid)==-4&&pid==169&&strstr(logbuf,"state=waiting_image"));
@@ -126,6 +137,16 @@ int main(void){pid_t pid;int r;
  fresh();for(int i=0;i<17;i++)game(200+i,"other/game.elf");
  EXPECT(game_bridge_select_target(&pid)==-3&&pid==-1&&!kernel_reads);
  game(300,"eboot.bin");EXPECT(game_bridge_select_target(&pid)==1&&pid==300&&!kernel_reads);
+ /* Truncation can land exactly on the separator after 18 bytes. */
+ fresh();game(200,"abcdefghijklmnopqr/game.elf");
+ EXPECT(wireless_ds4_game_bridge_find_target(&pid)==1&&pid==200);
+ strcpy(find(200)->image,"/app0/abcdefghijklmnopqr/../game.elf");
+ EXPECT(game_bridge_select_target(&pid)==-2);
+ strcpy(find(200)->image,"/app0/abcdefghijklmnopqr/game.bin");
+ EXPECT(game_bridge_select_target(&pid)==-2);
+ strcpy(find(200)->image,"/app0/abcdefghijklmnopqr/game.elf");
+ game(201,"xyz/game.elf");
+ EXPECT(game_bridge_select_target(&pid)==-3&&pid==-1);
  /* Two verified candidates fail closed and log once. */
  fresh();game(169,"mgspw/mgspw.elf");game(170,"mgs4/mgs4.elf");EXPECT(wireless_ds4_game_bridge_find_target(&pid)==-3&&pid==-1);
  logbuf[0]=0;EXPECT(game_bridge_select_target(&pid)==-3&&!logbuf[0]);

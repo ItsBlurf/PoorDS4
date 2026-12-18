@@ -70,6 +70,28 @@ int main(void){unsigned failures=0,checks=0;GameBridgeImportHook h[32];uint32_t 
   segments[1].length=0;
   checks++;if(game_bridge_import_slot_address(&object,high+8,&addr,cache,&count)||addr!=model_slot_base+8){fprintf(stderr,"snapshot reuse\n");failures++;}
  }
+ /* A clean pad import followed by a non-pad target whose string cannot
+  * be read. Recognize actual mapped code, never assume an unknown target. */
+ checks++;CHECK(!case_scan(high,1,high,sizeof slots,&n,h));
+ Elf64_Sym syms[2]={symbol,symbol};
+ syms[1].st_name=(uint32_t)section.strtab_size;
+ table[section.strtab_size++]='?'; /* deliberately unterminated final name */
+ section.symtab=(uintptr_t)syms;section.symtab_size=sizeof syms;
+ ordinary[1]=(Elf64_Rela){.r_offset=high+8,.r_info=ELF64_R_INFO(1,R_X86_64_GLOB_DAT)};
+ section.rela_size=2*sizeof ordinary[0];
+ slots[1]=segments[0].address+32;
+ checks++;if(scan(0,&n,h)||n!=1||h[0].slot!=model_slot_base||outside_reads||
+             !strstr(reports,"reason=known-module-target")){
+  fprintf(stderr,"high target discarded a valid pad import\n");failures++;
+ }
+ slots[1]=segments[0].address+segments[0].length;
+ checks++;CHECK(scan(0,&n,h)!=0&&strstr(reports,"import_scan_error=name_unproven"));
+ slots[1]=segments[0].address-1;
+ checks++;CHECK(scan(0,&n,h)!=0);
+ slots[1]=object.mapbase+8;
+ checks++;CHECK(!scan(0,&n,h)&&n==1&&!outside_reads);
+ slots[1]=originals[0];
+ checks++;CHECK(!scan(0,&n,h)&&n==2&&!outside_reads);
  printf("link base import checks=%u failures=%u\n",checks,failures);return failures?1:0;
 }
 '''

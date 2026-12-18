@@ -121,7 +121,9 @@ static int lifecycle_should_stop(void){return 0;}
 static int sleep_interruptible(unsigned usec){(void)usec;sleep_calls++;return 0;}
 static uint64_t monotonic_milliseconds(void){return 1000;}
 static void write_supervisor_state(const char *name,...){(void)name;}
-static void write_game_session_summary(pid_t pid,...){(void)pid;}
+static int title_saved;
+static void write_game_session_summary(pid_t pid,const char *title,...){
+ title_saved=pid==94 && title && !strcmp(title,"PPSA01234");}
 static void make_neutral_connected_pad(ScePadData *pad){memset(pad,0,sizeof *pad);pad->connected=1;}
 static void poords4_game_rumble_open(PoorDS4GameRumbleRelay *r,pid_t rp,intptr_t ra,pid_t gp,intptr_t ga,unsigned slot,uint64_t session){
  (void)rp;(void)ra;(void)gp;(void)ga;(void)slot;(void)session;memset(r,0,sizeof *r);r->enabled=1;}
@@ -225,7 +227,8 @@ static int status_logical_publication(void){
 static int exec_session(void){
  setup();CHECK(poords4_game_process_watch_open(&g_game_process_watch,94)==0);pending_event=NOTE_EXEC;
  GameSessionEndReason reason=SESSION_END_STOP_REQUESTED;
- CHECK(run_game_session(63,0x1000,94,0x2000,1,0,&reason,NULL)==0);
+ CHECK(run_game_session(63,0x1000,94,0x2000,1,0,&reason,NULL,"PPSA01234")==0);
+ CHECK(title_saved);
  CHECK(!strcmp(game_session_end_reason_name(reason),"game_image_changed"));
  CHECK(!rumble_close_calls && !update_calls && !remove_calls && !quiesce_calls && close_calls==1);
  return 0;
@@ -235,15 +238,15 @@ static int refresh_cleanup(void){
      SESSION_END_SOURCE_USERS_ADDED,SESSION_END_SOURCE_DEVICE_ADDED};
  for(unsigned i=0;i<sizeof reasons/sizeof reasons[0];i++){
   setup();requested_reason=reasons[i];GameSessionEndReason result;
-  CHECK(run_game_session(63,0x1000,94,0x2000,1,0,&result,NULL)==0 && result==reasons[i]);
+  CHECK(run_game_session(63,0x1000,94,0x2000,1,0,&result,NULL,"PPSA01234")==0 && result==reasons[i]);
   CHECK(update_calls==1 && !remove_calls && !quiesce_calls);
   CHECK(ack_calls==(reasons[i]==SESSION_END_RESET_REQUESTED));
  }
  setup();requested_reason=SESSION_END_RESET_REQUESTED;ack_fail=1;GameSessionEndReason result;
- CHECK(run_game_session(63,0x1000,94,0x2000,1,0,&result,NULL)==0 && result==SESSION_END_CLEANUP_FAILED);
+ CHECK(run_game_session(63,0x1000,94,0x2000,1,0,&result,NULL,"PPSA01234")==0 && result==SESSION_END_CLEANUP_FAILED);
  CHECK(remove_calls==1 && ack_calls==1);
  setup();requested_reason=SESSION_END_RESET_REQUESTED;update_fail=1;
- CHECK(run_game_session(63,0x1000,94,0x2000,1,0,&result,NULL)==0 && result==SESSION_END_WRITER_FAILED);
+ CHECK(run_game_session(63,0x1000,94,0x2000,1,0,&result,NULL,"PPSA01234")==0 && result==SESSION_END_WRITER_FAILED);
  CHECK(remove_calls==1 && !ack_calls);
  return 0;
 }

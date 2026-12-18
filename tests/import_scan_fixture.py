@@ -15,6 +15,8 @@ def scanner_program(source, body):
         helper+='static int\n'+function(source,'game_bridge_metadata_span_valid')+'\n'
     if '\ngame_bridge_read_import_name(' in source:
         helper+='static int\n'+function(source,'game_bridge_read_import_name')+'\n'
+    if '\ngame_bridge_segment_contains(' in source:
+        helper+='static int\n'+function(source,'game_bridge_segment_contains')+'\n'
     if '\ngame_bridge_import_slot_address(' in source:
         helper+='static int\n'+function(source,'game_bridge_import_slot_address')
     program = r'''
@@ -118,7 +120,7 @@ static int remote_reader_copyout(pid_t pid,intptr_t address,void *out,size_t siz
     if((address!=(intptr_t)slots && address!=(intptr_t)&slots[1]) || size!=8){outside_reads++;return -1;}
     memcpy(out,(const void*)(uintptr_t)address,size);return 0;
 }
-static int game_bridge_pointer_in_loaded_object(pid_t pid,uint64_t address){(void)pid;(void)address;return 1;}
+'''+'static int\n'+function(source,'game_bridge_pointer_in_loaded_object')+r'''
 static int kernel_get_vmem_protection(pid_t pid,intptr_t address,size_t length){(void)pid;(void)address;(void)length;return 3;}
 static char reports[16384];
 static void report_printf(int fd,const char *format,...){
