@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased — 0.2.1-rc7
+## Unreleased — 0.2.1-rc8
+
+- Recognize controller imports in games linked above zero when the loaded
+  module lists a segment containing the entire import slot.
+- Recognize a single nested game executable after its launcher exits.
+  Recheck the selected process before installing.
+- Distinguish unavailable module data from an unreadable module list.
+- Credit leolobato (#60) and jazscale (#50) for the original changes and tests.
 
 - Keep the primary controller tied to its assigned player when another
   player opens first. Stop publication when the assignment is unavailable.

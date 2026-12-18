@@ -8,6 +8,12 @@ work from which PoorDS4 was developed. The public repository intentionally
 remains a GitHub fork so that this relationship is visible alongside this
 notice.
 
+The local RC8 compatibility changes and host tests adapt work submitted
+to PoorDS4 by [leolobato](https://github.com/ItsBlurf/PoorDS4/pull/60)
+(high-linked application imports, 58716978) and
+[jazscale](https://github.com/ItsBlurf/PoorDS4/pull/50)
+(nested game discovery, 7278956b).
+
 PoorDS4 also depends on and gratefully acknowledges:
 
 - [ps5-payload-sdk](https://github.com/ps5-payload-dev/sdk), maintained by John

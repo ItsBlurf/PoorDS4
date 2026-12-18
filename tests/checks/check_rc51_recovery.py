@@ -120,6 +120,10 @@ if 'game_bridge_is_native_ps4(' in source:
     start = source.rfind('typedef struct {', 0, end)
     app_info_type = source[start:end] + '\n'
     app_guard = 'static int\n' + function(source, 'game_bridge_is_native_ps4') + '\n'
+if 'game_bridge_select_target(' in source:
+    # Model an ordinary game for the library variants and PS4 checks.
+    # check_nested_game_target executes the actual selector.
+    app_guard += 'static int game_bridge_select_target(pid_t *pid){*pid=154;return 1;}\n'
 readiness = r'''
 #include <stdint.h>
 #include <stddef.h>

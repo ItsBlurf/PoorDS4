@@ -124,7 +124,7 @@ int wireless_ds4_remote_reader_status(
 #define POORDS4_MAX_SLOTS 4u
 
 int wireless_ds4_game_bridge_install(
-    const PoorDS4PadSource *source, pid_t *out_game_pid,
+    const PoorDS4PadSource *source, pid_t expected_pid, pid_t *out_game_pid,
     intptr_t *out_args_address);
 int wireless_ds4_game_bridge_find_target(pid_t *out_game_pid);
 /* Publish a recovery/grace neutral to the installed physical primary while

@@ -14,7 +14,9 @@ def scanner_program(source, body):
     if '\ngame_bridge_metadata_span_valid(' in source:
         helper+='static int\n'+function(source,'game_bridge_metadata_span_valid')+'\n'
     if '\ngame_bridge_read_import_name(' in source:
-        helper+='static int\n'+function(source,'game_bridge_read_import_name')
+        helper+='static int\n'+function(source,'game_bridge_read_import_name')+'\n'
+    if '\ngame_bridge_import_slot_address(' in source:
+        helper+='static int\n'+function(source,'game_bridge_import_slot_address')
     program = r'''
 #include <stdint.h>
 #include <stddef.h>
@@ -48,12 +50,13 @@ static Elf64_Rela relocation;
 static Elf64_Rela ordinary[130];
 static char table[256],path[192];
 static uint64_t slots[2];
+static intptr_t model_slot_base;
 static intptr_t originals[11];
 static unsigned name_reads,process_reads,outside_reads,rela_reads,symbol_reads;
 typedef struct {uint64_t address;const void *bytes;size_t length;unsigned kind;} FixtureKernelRange;
 static FixtureKernelRange fixture_kernel_ranges[4];
 static unsigned fixture_kernel_range_count;
-static int name_fault,process_fault;
+static int name_fault,process_fault,shared_fault;
 static const char *const fixture_names[11]={"scePadReadState","scePadReadStateExt","scePadRead",
     "scePadReadExt","scePadGetDataInternal","scePadGetControllerInformation",
     "scePadGetExtControllerInformation","scePadGetTriggerEffectState","scePadSetVibration","scePadSetVibrationMode","scePadSetTriggerEffect"};
@@ -77,7 +80,10 @@ static int kernel_copyout(intptr_t address,void *out,size_t size){
         }
     }
     if((uint64_t)address>=UINT64_C(0xffff800000000000)){outside_reads++;return -1;}
-    if(address==0x103e8 && size==8){*(uint64_t*)out=0x20000;return 0;}
+    if(address==0x103e8 && size==8){
+        if(shared_fault==1)return -1;
+        *(uint64_t*)out=shared_fault==2?0:0x20000;return 0;
+    }
     if(address==0x20000 && size==8){*(uint64_t*)out=(uintptr_t)&object;return 0;}
     if(size==sizeof(Elf64_Sym) && (uintptr_t)address>=section.symtab &&
        (uintptr_t)address<=section.symtab+section.symtab_size){
@@ -104,7 +110,12 @@ static int game_bridge_process_read(pid_t pid,intptr_t address,void *out,size_t 
     memcpy(out,(const void*)(uintptr_t)address,size);return 0;
 }
 static int remote_reader_copyout(pid_t pid,intptr_t address,void *out,size_t size){
-    (void)pid;if((address!=(intptr_t)slots && address!=(intptr_t)&slots[1]) || size!=8){outside_reads++;return -1;}
+    (void)pid;
+    if(model_slot_base){
+        if((address!=model_slot_base && address!=model_slot_base+8) || size!=8){outside_reads++;return -1;}
+        memcpy(out,&slots[address!=model_slot_base],size);return 0;
+    }
+    if((address!=(intptr_t)slots && address!=(intptr_t)&slots[1]) || size!=8){outside_reads++;return -1;}
     memcpy(out,(const void*)(uintptr_t)address,size);return 0;
 }
 static int game_bridge_pointer_in_loaded_object(pid_t pid,uint64_t address){(void)pid;(void)address;return 1;}
@@ -117,7 +128,7 @@ static void report_printf(int fd,const char *format,...){
 }
 static void game_bridge_dump_modules_report(pid_t pid,intptr_t base,const GameBridgeImportHook *hooks,uint32_t count){(void)pid;(void)base;(void)hooks;(void)count;}
 static void prepare(const char *name){
-    reports[0]=0;
+    reports[0]=0;model_slot_base=0;
     memset(&object,0,sizeof object);memset(&section,0,sizeof section);memset(&symbol,0,sizeof symbol);memset(&relocation,0,sizeof relocation);
     memset(table,0,sizeof table);strcpy(table,name);memset(path,0,sizeof path);strcpy(path,"/app0/eboot.bin");
     for(unsigned i=0;i<11;i++)originals[i]=0x100000+i*0x100;

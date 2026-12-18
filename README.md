@@ -42,6 +42,10 @@ tester setup still needs a retest.
 Eden input delivery, optional logging and normal recovery were also checked
 on 11.60 with an earlier build.
 
+**Local 0.2.1-rc8** adds support for nested game executables and imports
+outside a module's ordinary address span. Host tests cover both layouts.
+Individual Wine ports and launcher transitions still need console tests.
+
 **Local 0.2.1-rc7** keeps game input neutral in system menus. On firmware
 11.60, FC 26, TEKKEN 8, Marvel's Spider-Man 2 and Split Fiction each read
 a connected DS4 across application switches. See [testing](docs/TESTING.md)

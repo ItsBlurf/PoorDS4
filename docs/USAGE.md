@@ -24,6 +24,9 @@ If the supervisor reports `stale_recovery_failed` after an update, it is
 waiting for that game process to exit. Save progress if possible, then
 close and reopen the game. Leave the supervisor running.
 
+PoorDS4 shuts down for standby to avoid reusing a stale game session.
+After waking the console, check its status and relaunch it if stopped.
+
 ## Using the PS5 menus
 
 In 0.2.1-rc7, tap PS for Control Center or hold PS to go Home. PoorDS4

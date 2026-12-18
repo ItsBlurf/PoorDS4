@@ -2199,7 +2199,7 @@ main(void)
     }
 
     poords4_log_reset();
-    poords4_log("[PoorDS4] version=" POORDS4_VERSION " build=r46-routing "
+    poords4_log("[PoorDS4] version=" POORDS4_VERSION " build=r47-compat "
                 "imports=plt+nonplt transport=source-reader ps4=native trigger-state=neutral-compat rumble=game-relay\n");
     (void)unlink(GAME_BRIDGE_STOP_FILE);
     (void)unlink(GAME_BRIDGE_RESET_FILE);
@@ -2420,7 +2420,7 @@ main(void)
         pid_t game_pid = -1;
         intptr_t bridge_args = 0;
         int install_result = wireless_ds4_game_bridge_install(
-            &g_pad_source, &game_pid, &bridge_args);
+            &g_pad_source, observed_game_pid, &game_pid, &bridge_args);
         if (install_result == POORDS4_GAME_BRIDGE_IMAGE_CHANGED && POORDS4_AUTO_WATCH) {
             launch_candidate_pid = game_pid;
             launch_candidate_since_ms = 1;

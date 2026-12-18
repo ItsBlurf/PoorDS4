@@ -61,6 +61,17 @@ and motor delivery require their own field evidence.
 Changes with those software/runtime checks complete can still need broader
 gameplay testing. Report that remaining scope alongside the test result.
 
+### 0.2.1-rc8 application compatibility
+
+Host tests cover launcher exit, ordinary game precedence, multiple eligible
+games, incomplete and truncated paths, malformed records and PS4 passthrough.
+Import tests use an explicit high link address. They check full slot ownership,
+invalid lengths, wraparound, missing metadata and a later clean scan.
+
+For games that change executables, compare the launcher and gameplay
+reports. Verify the title and input again after entering the second mode.
+For Wine applications, check the running game separately from its launcher.
+
 ### 0.2.1-rc7 on 11.60
 
 Each of 5,280 modeled layouts opens a subset of the game clients before

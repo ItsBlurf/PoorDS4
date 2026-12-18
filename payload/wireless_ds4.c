@@ -4881,6 +4881,52 @@ game_bridge_read_import_name(pid_t target,intptr_t address,uint64_t remaining,ch
     return 0;
 }
 
+/* The loaded address of an import slot. rtld places every segment at
+ * mapbase + p_vaddr, so a slot is at mapbase + r_offset. A module linked at
+ * zero lies in [mapbase, mapbase + mapsize). A module linked higher (the
+ * prospero-win title shell links at 0x100000000) has its segments outside
+ * that span; its slot must then lie inside one of the module's own segments
+ * as rtld lists them. Only a whole slot is returned. */
+static int
+game_bridge_import_slot_address(const GameBridgeDynlibObjectPrefix *object,
+                                uint64_t offset, intptr_t *out_slot,
+                                GameBridgeSharedLibSection *segments,
+                                int *segment_count)
+{
+    if (!object || !out_slot || object->mapbase < UINT64_C(0x10000) ||
+        offset > UINT64_C(0x0000800000000000) - sizeof(uint64_t) ||
+        object->mapbase > UINT64_C(0x0000800000000000) -
+            sizeof(uint64_t) - offset)
+        return -1;
+    uint64_t slot = object->mapbase + offset;
+    int inside = object->mapsize >= sizeof(uint64_t) &&
+        offset <= object->mapsize - sizeof(uint64_t);
+    /* Only fetch the optional segment list for an out-of-span import.
+     * Share one bounded snapshot across both tables for this module. */
+    if (!inside && *segment_count < 0) {
+        *segment_count = 0;
+        uint64_t count = object->section_count;
+        if (count && count <= 32u &&
+            game_bridge_metadata_span_valid(object->sections,
+                count * sizeof(*segments)) &&
+            kernel_copyout((intptr_t)object->sections, segments,
+                count * sizeof(*segments)) == 0)
+            *segment_count = (int)count;
+    }
+    for (int i = 0; !inside && i < *segment_count; ++i) {
+        uint64_t base = segments[i].address, size = segments[i].length;
+        inside = base >= UINT64_C(0x10000) &&
+            base < UINT64_C(0x0000800000000000) &&
+            size <= UINT64_C(0x0000800000000000) - base &&
+            size >= sizeof(uint64_t) && slot >= base &&
+            slot - base <= size - sizeof(uint64_t);
+    }
+    if (!inside)
+        return -1;
+    *out_slot = (intptr_t)slot;
+    return 0;
+}
+
 static int
 game_bridge_symbol_kind(const char *name, const char nids[POORDS4_GAME_BRIDGE_API_COUNT][12], const char *const names[POORDS4_GAME_BRIDGE_API_COUNT])
 {
@@ -5040,10 +5086,12 @@ game_bridge_collect_import_hooks(
         report_printf(report_fd, "import_scan_error=proc\n");
         return -1;
     }
-    if (kernel_copyout(
-            proc + 0x3e8, &shared_object, sizeof(shared_object)) != 0 ||
-        shared_object == 0) {
+    int shared_result = kernel_copyout(
+        proc + 0x3e8, &shared_object, sizeof(shared_object));
+    if (shared_result != 0 || shared_object == 0) {
         report_printf(report_fd, "import_scan_error=shared_object\n");
+        report_printf(report_fd, "import_shared_state=%s result=%d\n",
+                      shared_result ? "unreadable" : "not_ready", shared_result);
         return -1;
     }
     if (kernel_copyout(
@@ -5100,6 +5148,8 @@ game_bridge_collect_import_hooks(
             continue;
         }
         eligible_objects++;
+        GameBridgeSharedLibSection segments[32];
+        int segment_count = -1;
         GameBridgeDynlibSectionPrefix section;
         memset(&section, 0, sizeof(section));
         if (kernel_copyout(
@@ -5114,12 +5164,15 @@ game_bridge_collect_import_hooks(
         report_printf(report_fd,
             "import_metadata object=%u handle=0x%llx path=%s "
             "symtab=0x%llx symbytes=0x%llx strtab=0x%llx strbytes=0x%llx "
-            "plt=0x%llx pltbytes=0x%llx rela=0x%llx relabytes=0x%llx\n",
+            "plt=0x%llx pltbytes=0x%llx rela=0x%llx relabytes=0x%llx "
+            "mapbase=0x%llx mapsize=0x%llx sections=%llu\n",
             object_count - 1u, (unsigned long long)object.handle, object_path,
             (unsigned long long)section.symtab, (unsigned long long)section.symtab_size,
             (unsigned long long)section.strtab, (unsigned long long)section.strtab_size,
             (unsigned long long)section.plt_rela, (unsigned long long)section.plt_rela_size,
-            (unsigned long long)section.rela, (unsigned long long)section.rela_size);
+            (unsigned long long)section.rela, (unsigned long long)section.rela_size,
+            (unsigned long long)object.mapbase, (unsigned long long)object.mapsize,
+            (unsigned long long)object.section_count);
         if (section.symtab_size < sizeof(Elf64_Sym) || section.strtab_size == 0 ||
             section.symtab_size > UINT64_C(0x02000000) ||
             section.strtab_size > UINT64_C(0x02000000) ||
@@ -5208,13 +5261,13 @@ game_bridge_collect_import_hooks(
                 section.strtab_size-symbol.st_name,symbol_name);
             int kind = name_read == 0
                 ? game_bridge_symbol_kind(symbol_name, nids, names) : -1;
-            if (name_read == 0 && kind < 0 &&
-                rela.r_offset <= object.mapsize - sizeof(uint64_t)) {
-                intptr_t check_slot = (intptr_t)(
-                    object.mapbase + rela.r_offset);
+            intptr_t slot = 0;
+            int slot_mapped = game_bridge_import_slot_address(
+                &object, rela.r_offset, &slot, segments, &segment_count) == 0;
+            if (name_read == 0 && kind < 0 && slot_mapped) {
                 uint64_t check_val = 0;
-                if (check_slot > 0 && remote_reader_copyout(
-                        target, check_slot, &check_val, sizeof(check_val)) == 0) {
+                if (slot > 0 && remote_reader_copyout(
+                        target, slot, &check_val, sizeof(check_val)) == 0) {
                     for (unsigned candidate_kind = 0;
                          candidate_kind < POORDS4_GAME_BRIDGE_API_COUNT; ++candidate_kind) {
                         if (originals[candidate_kind]>0 && check_val == (uint64_t)originals[candidate_kind]) {
@@ -5225,11 +5278,9 @@ game_bridge_collect_import_hooks(
                 }
             }
             if (name_read != 0) {
-                if (rela.r_offset >
-                        object.mapsize - sizeof(uint64_t))
+                if (!slot_mapped)
                     continue;
-                intptr_t fallback_slot = (intptr_t)(
-                    object.mapbase + rela.r_offset);
+                intptr_t fallback_slot = slot;
                 uint64_t fallback_current = 0;
                 if (fallback_slot <= 0 || remote_reader_copyout(
                         target, fallback_slot, &fallback_current,
@@ -5284,10 +5335,19 @@ game_bridge_collect_import_hooks(
                     return -1;
                 }
             }
-            if (kind < 0 || originals[kind] <= 0 ||
-                rela.r_offset > object.mapsize - sizeof(uint64_t))
+            if (kind < 0 || originals[kind] <= 0)
                 continue;
-            intptr_t slot = (intptr_t)(object.mapbase + rela.r_offset);
+            if (!slot_mapped) {
+                report_printf(
+                    report_fd,
+                    "import_slot_skipped unmapped object=%u kind=%d "
+                    "offset=0x%llx mapbase=0x%llx mapsize=0x%llx\n",
+                    object_count - 1u, kind,
+                    (unsigned long long)rela.r_offset,
+                    (unsigned long long)object.mapbase,
+                    (unsigned long long)object.mapsize);
+                continue;
+            }
             uint64_t current = 0;
             if (slot <= 0 || remote_reader_copyout(
                     target, slot, &current, sizeof(current)) != 0) {
@@ -6287,16 +6347,279 @@ wireless_ds4_game_bridge_rebind_readers(pid_t pid, intptr_t args_address,
 #endif
 }
 
+/* Some launchers exit after starting the game from a nested executable such as
+ * /app0/mgs4/mgs4.elf, which the kernel names "mgs4/mgs4.elf". Without an
+ * eboot.bin, accept exactly one such process whose main image (handle 0) is
+ * that file under /app0 and whose runtime modules are loaded. Names are cut
+ * at 19 bytes, so a full-length name only has to prefix the image path. */
+#define GAME_BRIDGE_PROC_NAME_MAX 19u
+#define GAME_BRIDGE_NESTED_MAX 16u
+#define GAME_BRIDGE_IMAGE_PATH_MAX 256u
+
+enum {
+    GAME_BRIDGE_NESTED_SELECTED = 1,
+    GAME_BRIDGE_NESTED_WAIT_IMAGE,
+    GAME_BRIDGE_NESTED_WAIT_MODULES,
+    GAME_BRIDGE_NESTED_NOT_APP
+};
+
+static pid_t g_nested_log_pid = -1;
+static int g_nested_log_state;
+static int g_nested_log_ambiguous;
+
+static int
+game_bridge_nested_name_ok(const char *name, size_t length)
+{
+    int slash = 0;
+    if (!name || length < 3 || name[0] == '/' || name[length - 1u] == '/')
+        return 0;
+    for (size_t i = 0; i < length; ++i) {
+        unsigned char c = (unsigned char)name[i];
+        if (c <= 0x20u || c >= 0x7fu)
+            return 0;
+        if (c == '/')
+            slash = 1;
+        if (c == '.' && i + 1u < length && name[i + 1u] == '.')
+            return 0;
+    }
+    return slash;
+}
+
+static int
+game_bridge_main_image_path(pid_t pid, char *out, size_t out_size)
+{
+    if (pid <= 0 || !out || out_size < 2u)
+        return -1;
+    memset(out, 0, out_size);
+    uint64_t proc = (uint64_t)kernel_get_proc(pid);
+    uint64_t shared_object = 0;
+    uint64_t object_address = 0;
+    if (!proc || kernel_copyout(
+            proc + 0x3e8, &shared_object, sizeof(shared_object)) != 0 ||
+        !shared_object || kernel_copyout(
+            shared_object, &object_address, sizeof(object_address)) != 0)
+        return -1;
+    for (unsigned index = 0; object_address && index < 512u; ++index) {
+        GameBridgeDynlibObjectPrefix object;
+        memset(&object, 0, sizeof(object));
+        if (kernel_copyout(
+                (intptr_t)object_address, &object, sizeof(object)) != 0)
+            return -1;
+        object_address = object.next;
+        if (object.handle != 0)
+            continue;
+        if (!object.path || kernel_copyout(
+                (intptr_t)object.path, out, out_size - 1u) != 0)
+            return -1;
+        /* Do not turn a truncated path into an apparent .elf match. */
+        return out[0] && memchr(out, 0, out_size - 1u) ? 0 : -1;
+    }
+    return -1;
+}
+
+static int
+game_bridge_nested_image_ok(const char *name, size_t name_length,
+                            const char *path)
+{
+    if (!name || !path || name_length > GAME_BRIDGE_PROC_NAME_MAX)
+        return 0;
+    const char *root = path;
+    if (!strncmp(root, "/mnt/sandbox/", 13)) {
+        const char *id = root + 13;
+        root = strchr(id, '/');
+        if (!root || root == id)
+            return 0;
+        for (const char *p = id; p < root; ++p)
+            if (!((*p >= 'A' && *p <= 'Z') || (*p >= 'a' && *p <= 'z') ||
+                  (*p >= '0' && *p <= '9') || *p == '_'))
+                return 0;
+    }
+    if (strncmp(root, "/app0/", 6))
+        return 0;
+    const char *rel = root + 6;
+    size_t length = strlen(rel);
+    /* Validate the entire relative path even if the process name was cut. */
+    if (length < name_length || length < 5u ||
+        (name_length < GAME_BRIDGE_PROC_NAME_MAX && length != name_length) ||
+        strcmp(rel + length - 4u, ".elf") ||
+        !game_bridge_nested_name_ok(rel, length) ||
+        strstr(rel, "//") || strstr(rel, "/./") || !strncmp(rel, "./", 2) ||
+        strchr(rel, 92))
+        return 0;
+    return !memcmp(rel, name, name_length);
+}
+
+static int
+game_bridge_target_modules_ready(pid_t pid)
+{
+    uint32_t libpad = 0;
+    uint32_t libc = 0;
+    uint32_t libkernel = 0;
+    return get_lib_quiet(pid, "libScePad", &libpad) == 0 &&
+           get_lib_quiet(pid, "libSceLibcInternal", &libc) == 0 &&
+           (get_lib_quiet(pid, "libkernel_sys", &libkernel) == 0 ||
+            get_lib_quiet(pid, "libkernel", &libkernel) == 0 ||
+            get_lib_quiet(pid, "libkernel_web", &libkernel) == 0);
+}
+
+static void
+game_bridge_nested_log(pid_t pid, int state, const char *name,
+                       const char *path)
+{
+    static const char *const states[] = {
+        "?", "selected", "waiting_image", "waiting_modules", "not_app0"};
+    if (pid == g_nested_log_pid && state == g_nested_log_state)
+        return;
+    g_nested_log_pid = pid;
+    g_nested_log_state = state;
+    poords4_log("[PoorDS4] nested game pid=%d name=%s image=%s state=%s\n",
+                pid, name, path,
+                state > 0 && state <= GAME_BRIDGE_NESTED_NOT_APP
+                    ? states[state] : states[0]);
+}
+
+/* Choose from one complete snapshot so the launcher cannot appear between
+ * two independent scans. A single ordinary game always takes precedence. */
+static int
+game_bridge_select_target(pid_t *out_pid)
+{
+    int mib[4] = {1, 14, 8, 0};
+    pid_t mypid = getpid(), ordinary = -1;
+    struct {
+        pid_t pid;
+        char name[GAME_BRIDGE_PROC_NAME_MAX + 1];
+    } candidates[GAME_BRIDGE_NESTED_MAX];
+    unsigned count = 0;
+    size_t size = 0;
+    if (out_pid)
+        *out_pid = -1;
+    if (sysctl(mib, 4, NULL, &size, NULL, 0) || !size ||
+        size > 4u * 1024u * 1024u)
+        return -2;
+    size_t capacity = size;
+    uint8_t *buf = malloc(capacity);
+    if (!buf)
+        return -2;
+    if (sysctl(mib, 4, buf, &size, NULL, 0) || size > capacity) {
+        free(buf);
+        return -2;
+    }
+    int invalid = 0, overflow = 0;
+    for (size_t pos = 0; pos < size;) {
+        int step = 0;
+        const uint8_t *row = buf + pos;
+        if (size - pos >= sizeof(step))
+            memcpy(&step, row, sizeof(step));
+        if (step < 448 || (size_t)step > size - pos) {
+            invalid = 1;
+            break;
+        }
+        pos += (size_t)step;
+        pid_t pid;
+        memcpy(&pid, row + 72, sizeof(pid));
+        if (pid <= 0 || pid == mypid)
+            continue;
+        const char *name = (const char *)row + 447;
+        size_t limit = (size_t)step - 447u;
+        if (limit > GAME_BRIDGE_PROC_NAME_MAX + 1u)
+            limit = GAME_BRIDGE_PROC_NAME_MAX + 1u;
+        const char *end = memchr(name, 0, limit);
+        if (!end)
+            continue;
+        if (!strcmp(name, "eboot.bin")) {
+            if (ordinary > 0 && pid != ordinary)
+                invalid = 1;
+            ordinary = pid;
+            continue;
+        }
+        size_t length = (size_t)(end - name);
+        if (!game_bridge_nested_name_ok(name, length) ||
+            (length < GAME_BRIDGE_PROC_NAME_MAX &&
+             (length < 5u || strcmp(name + length - 4u, ".elf"))))
+            continue;
+        unsigned i = 0;
+        while (i < count && candidates[i].pid != pid)
+            ++i;
+        if (i < count) {
+            if (strcmp(candidates[i].name, name))
+                overflow = 1;
+            continue;
+        }
+        if (count >= GAME_BRIDGE_NESTED_MAX) {
+            overflow = 1;
+            continue;
+        }
+        candidates[count].pid = pid;
+        memcpy(candidates[count++].name, name, length + 1);
+    }
+    free(buf);
+    if (invalid || (ordinary < 0 && overflow))
+        return -3;
+    if (ordinary > 0) {
+        if (out_pid)
+            *out_pid = ordinary;
+        return 1;
+    }
+    int chosen = -1;
+    unsigned pending = 0;
+    pid_t loading = -1;
+    char path[GAME_BRIDGE_IMAGE_PATH_MAX];
+    char selected_path[GAME_BRIDGE_IMAGE_PATH_MAX];
+    for (unsigned i = 0; i < count; ++i) {
+        pid_t pid = candidates[i].pid;
+        const char *name = candidates[i].name;
+        if (game_bridge_main_image_path(pid, path, sizeof(path)) != 0) {
+            if (count == 1)
+                game_bridge_nested_log(pid, GAME_BRIDGE_NESTED_WAIT_IMAGE, name, "");
+            loading = pid;
+            pending++;
+            continue;
+        }
+        if (!game_bridge_nested_image_ok(name, strlen(name), path)) {
+            if (count == 1)
+                game_bridge_nested_log(pid, GAME_BRIDGE_NESTED_NOT_APP, name, path);
+            continue;
+        }
+        /* A verified PS4 app only needs to reach the caller's passthrough
+         * check. Never wait on its PS5 runtime modules. */
+        if (!game_bridge_is_native_ps4(pid) && !game_bridge_target_modules_ready(pid)) {
+            if (count == 1)
+                game_bridge_nested_log(pid, GAME_BRIDGE_NESTED_WAIT_MODULES, name, path);
+            loading = pid;
+            pending++;
+            continue;
+        }
+        if (chosen >= 0) {
+            if (!g_nested_log_ambiguous)
+                poords4_log("[PoorDS4] multiple nested games, waiting for one\n");
+            g_nested_log_ambiguous = 1;
+            return -3;
+        }
+        chosen = (int)i;
+        strcpy(selected_path, path);
+    }
+    g_nested_log_ambiguous = 0;
+    if (chosen >= 0) {
+        game_bridge_nested_log(candidates[chosen].pid, GAME_BRIDGE_NESTED_SELECTED,
+                               candidates[chosen].name, selected_path);
+        if (out_pid)
+            *out_pid = candidates[chosen].pid;
+        return 1;
+    }
+    if (pending == 1 && out_pid)
+        *out_pid = loading;
+    return pending ? -4 : -2;
+}
+
 static int
 wireless_ds4_game_bridge_run_passive(
-    const PoorDS4PadSource *source, pid_t *out_game_pid,
+    const PoorDS4PadSource *source, pid_t expected_pid, pid_t *out_game_pid,
     intptr_t *out_args_kaddr)
 {
 #if !defined(__PROSPERO__)
-    (void)source; (void)out_game_pid; (void)out_args_kaddr;
+    (void)source; (void)expected_pid; (void)out_game_pid; (void)out_args_kaddr;
     return -1;
 #else
-    pid_t pids[8];
     int report_fd = -1;
     int result = -1;
     uint32_t patched_count = 0;
@@ -6314,12 +6637,13 @@ wireless_ds4_game_bridge_run_passive(
         source->pad_index < 0 || source->pad_index >= 8)
         return -1;
 
-    size_t process_count = find_pids("eboot.bin", pids, 8);
-    if (process_count == 0)
+    pid_t target = -1;
+    int target_result = game_bridge_select_target(&target);
+    if (target_result != 1)
+        return target_result == -3 ? -3 : -2;
+    /* A launcher handoff must get its own readiness and grace checks. */
+    if (target != expected_pid)
         return -2;
-    if (process_count != 1)
-        return -3;
-    pid_t target = pids[0];
     if (out_game_pid)
         *out_game_pid = target;
 
@@ -7008,11 +7332,11 @@ done:
 
 int
 wireless_ds4_game_bridge_install(
-    const PoorDS4PadSource *source, pid_t *out_game_pid,
+    const PoorDS4PadSource *source, pid_t expected_pid, pid_t *out_game_pid,
     intptr_t *out_args_kaddr)
 {
     return wireless_ds4_game_bridge_run_passive(
-        source, out_game_pid, out_args_kaddr);
+        source, expected_pid, out_game_pid, out_args_kaddr);
 }
 
 int
@@ -7022,15 +7346,15 @@ wireless_ds4_game_bridge_find_target(pid_t *out_game_pid)
     (void)out_game_pid;
     return -1;
 #else
-    pid_t pids[8];
+    pid_t target = -1;
     if (out_game_pid)
         *out_game_pid = -1;
-    size_t count = find_pids("eboot.bin", pids, 8);
-    if (count == 0)
-        return -2;
-    if (count != 1)
-        return -3;
-    pid_t target = pids[0];
+    int target_result = game_bridge_select_target(&target);
+    if (target_result != 1) {
+        if (target_result == -4 && out_game_pid)
+            *out_game_pid = target;
+        return target_result;
+    }
     if (out_game_pid)
         *out_game_pid = target;
     if (game_bridge_is_native_ps4(target))
