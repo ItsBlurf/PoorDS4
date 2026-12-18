@@ -1,15 +1,12 @@
 # PoorDS4
 
-Use a wireless DualShock 4 (DS4) with native PS5 games and homebrew.
-PoorDS4 runs on the console and follows you between games. A DualSense
-can keep using its own input alongside the DS4.
+Play native PS5 games and homebrew with a wireless DualShock 4 (DS4).
+Start PoorDS4 once on your PS5. It follows you between games and keeps
+each player's input separate, including when a DualSense is connected.
 
-**v0.3.0-beta.1** keeps PS5 menu navigation out of games and improves
-controller switching, player assignments and launcher support. It also
-includes an experimental NBA 2K27 workaround for `PPSA35889`.
-
-**Tested on PS5 firmware 11.60** with one wireless DS4 across ten games.
-DS4 vibration remains unresolved.
+**New in v0.3.0-beta.1** — Browse Control Center without moving your
+character, switch from DualSense to DS4 on the same profile and refresh
+controller detection without closing the game.
 
 [Downloads](https://github.com/ItsBlurf/PoorDS4/releases) |
 [Release notes](RELEASE_NOTES.md) |
@@ -59,11 +56,11 @@ which files to share if something goes wrong.
 
 ## What we tested
 
-One DS4 delivered input to **all ten games** below. The same beta stayed
-running through nine game switches. Each check covered startup and
-controller reads. Full playthroughs and every game mode remain untested.
+On PS5 firmware 11.60, one wireless DS4 delivered input to **ten games**
+across nine switches. These checks covered startup and controller reads.
+Gameplay coverage varies by title.
 
-| Games on firmware 11.60 | Observed with the beta |
+| Games | Observed with the beta |
 | --- | --- |
 | Risk of Rain 2 | Input resumed after Control Center. An in-game reset kept the controller assigned. |
 | Hollow Knight: Silksong | The standard gamepad received input and the accessory port stayed neutral. |
@@ -94,22 +91,11 @@ See [game IDs and firmware support](docs/FIRMWARE_SUPPORT.md) and
 - [Architecture and source map](docs/ARCHITECTURE.md)
 - [Version history](CHANGELOG.md) and [contribution guide](CONTRIBUTING.md)
 
-## Credits and license
+## Project and license
 
-PoorDS4 builds on [StonedModder's Ghostcontrol](https://github.com/StonedModder/Ghostcontrol-PS5-USB-Controller-Patcher),
-the [PS5 Payload SDK](https://github.com/ps5-payload-dev/sdk) and
-[kstuff-lite](https://github.com/EchoStretch/kstuff-lite).
-
-Thanks to [jazscale](https://github.com/ItsBlurf/PoorDS4/pull/50) and
-[leolobato](https://github.com/ItsBlurf/PoorDS4/pull/60) for launcher and
-application compatibility, [carnagexix](https://github.com/carnagexix/nba2k27-fix)
-for the NBA workaround, [bornaradusin](https://github.com/bornaradusin/PoorDS4)
-for the test approach and [bobrass](https://github.com/ItsBlurf/PoorDS4/pull/51)
-for improving issue reports. Special thanks to
-[ElCauaRey](https://github.com/reyzinhoplayoliver-design) and everyone who
-tested games and shared logs.
-
-[Full credits and sources](NOTICE.md) · [GPL-3.0-or-later](LICENSE)
+PoorDS4 is developed by [ItsBlurf](https://github.com/ItsBlurf/PoorDS4).
+See [contributors and project origins](NOTICE.md) and the
+[GPL-3.0-or-later license](LICENSE).
 
 ## Donations & Support
 

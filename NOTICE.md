@@ -1,13 +1,14 @@
 # Attribution
 
-PoorDS4 is maintained by [ItsBlurf](https://github.com/ItsBlurf/PoorDS4).
-It began as a fork of
-[Ghostcontrol](https://github.com/StonedModder/Ghostcontrol-PS5-USB-Controller-Patcher)
-by StonedModder. Ghostcontrol supplied the original project base,
-controller research, PS5 process-injection groundwork, and the early pad bridge
-work from which PoorDS4 was developed. The public repository intentionally
-remains a GitHub fork so that this relationship is visible alongside this
-notice.
+[ItsBlurf](https://github.com/ItsBlurf/PoorDS4) develops PoorDS4 as a
+wireless DualShock 4 bridge for PS5 games and homebrew. PoorDS4 handles
+player assignments, menu input, controller recovery and game switching.
+
+The project originated as a fork of StonedModder's
+[Ghostcontrol](https://github.com/StonedModder/Ghostcontrol-PS5-USB-Controller-Patcher),
+which provided the original controller research and early bridge code.
+
+## Contributions to PoorDS4
 
 The application compatibility changes and host tests adapt work submitted
 to PoorDS4 by [leolobato](https://github.com/ItsBlurf/PoorDS4/pull/60)
@@ -15,7 +16,7 @@ to PoorDS4 by [leolobato](https://github.com/ItsBlurf/PoorDS4/pull/60)
 [jazscale](https://github.com/ItsBlurf/PoorDS4/pull/50)
 (nested game discovery, 7278956b).
 
-## Community contributions and reports
+### Community contributions and reports
 
 - [carnagexix](https://github.com/carnagexix/nba2k27-fix/commit/9494acd873000352de2761ddf657e966c7fa2b4a)
   identified and tested the NBA 2K27 connection-type workaround.
@@ -89,9 +90,6 @@ port meanings. See [the comparison](docs/TESTING.md#standard-pad-preference).
 
 Ghostcontrol's history also credits ItsDeidara, da-chemizt, Fsociety,
 Adailton Silva and sonik-br for earlier controller work.
-The current tree is deliberately limited to the wireless DualShock 4 bridge.
-Ghostcontrol's USB controller implementations, launchers, research documents,
-and compiled binaries are not redistributed here; their authorship remains in
-the shared upstream Git history.
+Ghostcontrol's USB implementations and binaries are outside this release.
 
 PoorDS4 is distributed under GPL-3.0-or-later. See [LICENSE](LICENSE).
