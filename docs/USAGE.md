@@ -16,13 +16,17 @@ bridge's own supervisor and reader. If the reported state is
 `reader_stop_uncertain`, avoid reloading while the previous reader may
 still be running. A stop request alone does not confirm shutdown.
 
+If a stop reports `bridge_cleanup_failed`, save progress if possible and
+close the current game before loading another build. The previous game
+session may still contain controller functions from the stopped build.
+
 If the supervisor reports `stale_recovery_failed` after an update, it is
 waiting for that game process to exit. Save progress if possible, then
 close and reopen the game. Leave the supervisor running.
 
 ## Using the PS5 menus
 
-In 0.2.1-rc6, tap PS for Control Center or hold PS to go Home. PoorDS4
+In 0.2.1-rc7, tap PS for Control Center or hold PS to go Home. PoorDS4
 keeps the DS4 connected to the game and sends neutral input while you use
 the system menus. When you return, release any buttons or triggers held in
 the menu and let the sticks center before using them again. The game may
@@ -42,8 +46,10 @@ bridge recovery. Release the combination before starting the first hold
 and before repeating it. PoorDS4 counts reports from each DS4 separately.
 Repeated game reads of a single report cannot speed up the shortcut.
 
-In-game recovery can complete without a notification while keeping the existing
-controller assignments.
+In-game recovery keeps existing controller assignments when possible.
+A successful in-place reset now shows **PoorDS4: DS4 reader reset complete**.
+The message confirms the reader restarted. A game's own reconnect prompt
+may still require input. Release all four controls before trying again.
 
 ## Vibration
 

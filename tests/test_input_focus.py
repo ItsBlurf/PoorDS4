@@ -169,6 +169,34 @@ int main(void) {
     g_overlay_flag=-1; g_app_focus_flag=5; loop_count=0;
     tick(7,1); CHECK(neutral());
 ''' if new else '') + r'''
+    /* A stick is still held for every value outside the normalization band. */
+    for (unsigned x=0;x<256;x++) {
+        GameFocusSlot slot={0};
+        ScePadData raw; make_neutral_connected_pad(&raw);
+        raw.leftStick.x=raw.rightStick.y=x;
+        normalize_ds4_sample(&raw);
+        filter_returning_controls(&slot,&raw,1);
+        for (unsigned i=0;i<3;i++) {
+            ScePadData returning=raw;
+            filter_returning_controls(&slot,&returning,0);
+            CHECK(returning.leftStick.x==128 && returning.rightStick.y==128);
+        }
+        ScePadData centered;make_neutral_connected_pad(&centered);
+        filter_returning_controls(&slot,&centered,0);
+        ScePadData fresh=raw;
+        filter_returning_controls(&slot,&fresh,0);
+        CHECK(fresh.leftStick.x==raw.leftStick.x && fresh.rightStick.y==raw.rightStick.y);
+    }
+    GameFocusSlot prior={.reset_held=1,.buttons=0x4000,.fed=1,.missed=23,.last_sequence=99};
+    GameFocusSlot restarted=game_focus_release_mask(&prior,1);
+    CHECK(!restarted.fed && !restarted.missed && !restarted.last_sequence);
+    make_neutral_connected_pad(&input);
+    input.buttons=0x4f80;input.analogButtons.l2=input.analogButtons.r2=255;
+    filter_returning_controls(&restarted,&input,0);
+    CHECK(input.buttons==0x80 && !input.analogButtons.l2 && !input.analogButtons.r2);
+    make_neutral_connected_pad(&input);filter_returning_controls(&restarted,&input,0);
+    input.buttons=0x4f00;input.analogButtons.l2=133;filter_returning_controls(&restarted,&input,0);
+    CHECK(input.buttons==0x4f00 && input.analogButtons.l2==133);
     CHECK(output_frames>0 && write_failures==0 && consecutive_write_failures==0);
     printf("focus transitions passed: polls=%u writes=%u\n",polls,writes);
     return 0;

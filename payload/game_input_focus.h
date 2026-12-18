@@ -12,7 +12,7 @@
  * (including the system menu and native DualSense) out of this filter. */
 typedef struct {
     uint32_t buttons;
-    uint8_t left, right, l2, r2, touch;
+    uint8_t left, right, l2, r2, touch, reset_held;
     uint8_t needs_release, simulated, count, fed;
     uint32_t last_sequence;
     unsigned missed, write_failures;
@@ -64,7 +64,21 @@ normalize_ds4_sample(ScePadData *sample)
 static inline int
 focus_stick_active(uint8_t x, uint8_t y)
 {
-    return x < 112 || x > 144 || y < 112 || y > 144;
+    return x < 116 || x > 140 || y < 116 || y > 140;
+}
+
+/* Keep only release masks across a reader restart. Reader counters,
+ * publication state and failures belong to the old stream. */
+static inline GameFocusSlot
+game_focus_release_mask(const GameFocusSlot *s, int shortcut)
+{
+    GameFocusSlot mask = {.buttons=s->buttons, .left=s->left, .right=s->right,
+                          .l2=s->l2, .r2=s->r2, .touch=s->touch};
+    if (shortcut && s->reset_held) {
+        mask.buttons |= 0xf00u;
+        mask.l2 = mask.r2 = 1;
+    }
+    return mask;
 }
 
 /* Remember only controls held at the end of menu navigation. A held Cross

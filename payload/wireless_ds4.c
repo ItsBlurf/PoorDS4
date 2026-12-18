@@ -5842,6 +5842,18 @@ game_bridge_prepare_client_bindings(int32_t source_user, int32_t *handle,
             break;
         }
     }
+    /* During a partial open the only Sony handle may belong to a later
+     * player. Leave Player 1 deferred instead of duplicating that handle.
+     * This marker names the logical endpoint even before its first read. */
+    for (unsigned slot = 0; slot < POORDS4_MAX_SLOTS; ++slot) {
+        matches[slot] = slot == (unsigned)primary;
+        if (slot != (unsigned)primary && users[slot] >= 0 && *handle > 0 &&
+            handles[slot] == *handle) {
+            handles[primary] = -1;
+            *handle = -1;
+            *index = primary;
+        }
+    }
     return primary;
 }
 
@@ -7299,14 +7311,22 @@ wireless_ds4_game_bridge_update(pid_t game_pid, intptr_t args_kaddr,
     unsigned primary = args.reserved0;
     if (args.slots[0].reserved[2] == POORDS4_CLIENT_BINDING_MAGIC) {
         primary = POORDS4_MAX_SLOTS;
-        for (unsigned slot = 0; slot < POORDS4_MAX_SLOTS; ++slot)
-            if (args.pad_handle > 0 && args.slots[slot].pad_handle == args.pad_handle) {
+        for (unsigned slot = 0; slot < POORDS4_MAX_SLOTS; ++slot) {
+            if (!args.slots[slot].reserved[0] || args.slots[slot].is_dualsense) continue;
+            if (primary != POORDS4_MAX_SLOTS) return -1;
+            primary = slot;
+        }
+        /* Older layouts may carry only the unique game handle. */
+        if (primary == POORDS4_MAX_SLOTS && args.pad_handle > 0) {
+            for (unsigned slot=0;slot<POORDS4_MAX_SLOTS;slot++) {
+                if (args.slots[slot].pad_handle != args.pad_handle) continue;
                 if (primary != POORDS4_MAX_SLOTS) return -1;
                 primary = slot;
             }
-    }
-    if (primary >= POORDS4_MAX_SLOTS) return -1;
-    if (args.pad_handle <= 0 || args.slots[primary].pad_handle != args.pad_handle ||
+        }
+    } else if (primary >= POORDS4_MAX_SLOTS || args.pad_handle <= 0 ||
+               args.slots[primary].pad_handle != args.pad_handle) return -1;
+    if (primary >= POORDS4_MAX_SLOTS ||
         args.slots[primary].is_dualsense || args.slots[primary].is_simulated)
         return -1;
 
@@ -7358,11 +7378,22 @@ wireless_ds4_game_bridge_status(pid_t game_pid, intptr_t args_kaddr,
             args.reserved1 != POORDS4_GAME_BRIDGE_LAYOUT_V1)
             return -1;
         primary_slot=-1;
-        for(unsigned slot=0;slot<POORDS4_MAX_SLOTS;slot++)
-            if((args.pad_handle>0 && args.slots[slot].pad_handle==args.pad_handle) ||
-               (args.slots[slot].reserved[0] && !args.slots[slot].is_dualsense)) {
-                primary_slot=(int)slot;break;
+        /* Handles can change or temporarily alias another client's handle.
+         * Prefer the installer marker. Keep a unique legacy handle fallback. */
+        if (args.slots[0].reserved[2] == POORDS4_CLIENT_BINDING_MAGIC) {
+            for (unsigned i=0;i<POORDS4_MAX_SLOTS;i++) {
+                if (!args.slots[i].reserved[0] || args.slots[i].is_dualsense) continue;
+                if (primary_slot>=0) return -1;
+                primary_slot=(int)i;
             }
+        }
+        if (primary_slot<0) {
+            for (unsigned i=0;i<POORDS4_MAX_SLOTS;i++) {
+                if (args.pad_handle<=0 || args.slots[i].pad_handle!=args.pad_handle) continue;
+                if (primary_slot>=0) return -1;
+                primary_slot=(int)i;
+            }
+        }
         int slot_publication=primary_slot>=0 && args.slots[primary_slot].direct_packets!=0;
         intptr_t seq_address = args_kaddr + (slot_publication
             ? (intptr_t)offsetof(GamePadBridgeArgs,slots)+(intptr_t)primary_slot*sizeof(GamePadBridgeSlot)+

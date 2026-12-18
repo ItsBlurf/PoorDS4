@@ -61,6 +61,22 @@ and motor delivery require their own field evidence.
 Changes with those software/runtime checks complete can still need broader
 gameplay testing. Report that remaining scope alongside the test result.
 
+### 0.2.1-rc7 on 11.60
+
+Each of 5,280 modeled layouts opens a subset of the game clients before
+installation and the rest afterward. The matrix includes both supported
+table strides, high client indexes, every player order, and two to four
+players including zero or one native DualSense. Every DS4 must deliver its
+own buttons through all five read paths. A missing initial status must
+never select a physical controller index as a game slot. The four-player
+cases also reorder secondary readers in place.
+
+The release game code passed this matrix in a Linux harness. The compiled
+reader detected a fresh shortcut in all four positions and did not fire
+when the reader started with the combination held. Menu controls include
+a sweep of all 256 stick values. These are software checks. Physical co-op
+and unavailable titles still need independent gameplay evidence.
+
 ### 0.2.1-rc6 on 11.60
 
 Earlier output mocks treated a client handle as a hardware ID. The updated

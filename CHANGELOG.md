@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased — 0.2.1-rc6
+## Unreleased — 0.2.1-rc7
+
+- Keep the primary controller tied to its assigned player when another
+  player opens first. Stop publication when the assignment is unavailable.
+- Confirm successful in-game DS4 reader resets on screen. Preserve held
+  menu controls during reader recovery and suppress a held reset combination
+  on return until released.
+- Match the menu return threshold to the stick dead zone.
+- Warn when a live game could not be detached completely at shutdown.
 
 - Resolve the current device ID before querying DS4 identity for feedback.
   Test handle and ID changes independently for all four players.

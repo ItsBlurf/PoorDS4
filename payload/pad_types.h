@@ -44,6 +44,14 @@ typedef struct {
 } PoorDS4ResetHold;
 
 static __attribute__((always_inline)) inline int
+poords4_reset_held(const ScePadData *pad)
+{
+    return (pad->buttons & 0xc00u) == 0xc00u &&
+        ((pad->buttons & 0x100u) || pad->analogButtons.l2 >= 32) &&
+        ((pad->buttons & 0x200u) || pad->analogButtons.r2 >= 32);
+}
+
+static __attribute__((always_inline)) inline int
 poords4_reset_sample(PoorDS4ResetHold *hold, const ScePadData *pad)
 {
     if (!pad->connected || (pad->buttons & UINT32_C(0x80000000))) {
@@ -53,10 +61,7 @@ poords4_reset_sample(PoorDS4ResetHold *hold, const ScePadData *pad)
     }
     if (pad->timestamp && hold->timestamp == pad->timestamp) return 0;
     hold->timestamp = pad->timestamp;
-    int held = (pad->buttons & 0xc00u) == 0xc00u &&
-        ((pad->buttons & 0x100u) || pad->analogButtons.l2 >= 32) &&
-        ((pad->buttons & 0x200u) || pad->analogButtons.r2 >= 32);
-    if (!held) {
+    if (!poords4_reset_held(pad)) {
         hold->armed = 1;
         if (hold->ticks) --hold->ticks;
     } else if (hold->armed && ++hold->ticks >= 45u) {

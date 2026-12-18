@@ -42,12 +42,13 @@ tester setup still needs a retest.
 Eden input delivery, optional logging and normal recovery were also checked
 on 11.60 with an earlier build.
 
-**Local 0.2.1-rc6** keeps game input neutral in system menus. On firmware
+**Local 0.2.1-rc7** keeps game input neutral in system menus. On firmware
 11.60, FC 26, TEKKEN 8, Marvel's Spider-Man 2 and Split Fiction each read
 a connected DS4 across application switches. See [testing](docs/TESTING.md)
 for the limits of these checks.
 
-RC6 handles an inactive DualSense entry after a same-profile switch back
+RC7 preserves player assignments when a secondary controller opens first.
+It handles an inactive DualSense entry after a same-profile switch back
 to DS4. It retains short ordinary vibration commands and checks the
 physical device ID when the first identity check is inconclusive.
 **DS4 rumble remains unresolved.** On firmware 11.60, accepted commands

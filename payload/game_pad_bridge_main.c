@@ -65,6 +65,7 @@ static volatile sig_atomic_t g_suspend_requested;
 static volatile sig_atomic_t g_resume_gap_detected;
 static volatile sig_atomic_t g_skip_remote_cleanup;
 static int g_reader_stop_uncertain;
+static pid_t g_unconfirmed_game = -1;
 static volatile sig_atomic_t g_lifecycle_reason;
 static intptr_t g_app_focus_flag = -1;
 static intptr_t g_overlay_flag = -1;
@@ -782,8 +783,10 @@ publish_game_pad(GameInputFocus *focus, pid_t game_pid, intptr_t bridge_args,
     /* Intercepted packets are system-owned even if the app ID has not
      * changed. Their control values are not suitable for release tracking. */
     int intercepted = (source->buttons & POORDS4_PAD_INTERCEPTED) != 0;
-    if (!intercepted)
+    if (!intercepted) {
+        slot->reset_held = !simulated && poords4_reset_held(source);
         filter_returning_controls(slot, &output, focus->blocked);
+    }
     if (focus->blocked || intercepted) {
         make_neutral_connected_pad(&output);
         output.timestamp = source->timestamp;
@@ -1269,7 +1272,7 @@ run_game_session(pid_t reader_pid, intptr_t reader_args,
                  pid_t game_pid, intptr_t bridge_args,
                  unsigned session,
                  unsigned long long previous_output_frames,
-                 GameSessionEndReason *out_end_reason)
+                 GameSessionEndReason *out_end_reason, GameInputFocus *carry)
 {
     unsigned input_frames = 0;
     unsigned output_frames = 0;
@@ -1308,17 +1311,34 @@ run_game_session(pid_t reader_pid, intptr_t reader_args,
     g_bridge_args = bridge_args;
     PoorDS4GameBridgeStatus initial_status = {0};
     unsigned primary_slot = 0;
-    if (wireless_ds4_game_bridge_status(game_pid, bridge_args, &initial_status) == 0 &&
-        initial_status.game_pad_index >= 0 && initial_status.game_pad_index < (int32_t)POORDS4_MAX_SLOTS) {
-        primary_slot = (unsigned)initial_status.game_pad_index;
-    } else if (g_pad_source.pad_index >= 0 && g_pad_source.pad_index < (int32_t)POORDS4_MAX_SLOTS) {
-        primary_slot = (unsigned)g_pad_source.pad_index;
+    int assigned = 0;
+    /* Only the game endpoint identifies Player 1. A physical reader index
+     * may already be another player's slot. Never guess on an unreadable start. */
+    for (unsigned attempt=0; attempt<3; ++attempt) {
+        if (wireless_ds4_game_bridge_status(game_pid, bridge_args, &initial_status) == 0 &&
+            initial_status.game_pad_index >= 0 &&
+            initial_status.game_pad_index < (int32_t)POORDS4_MAX_SLOTS) {
+            primary_slot = (unsigned)initial_status.game_pad_index;
+            assigned = 1;
+            break;
+        }
     }
     last_bridge_status = initial_status;
-    write_supervisor_state(
-        "active", game_pid, session, previous_output_frames, 1);
-    PoorDS4GameRumbleRelay rumbles[POORDS4_MAX_SLOTS];
-    game_rumble_routes_open(rumbles,reader_pid,reader_args,game_pid,bridge_args,primary_slot,session);
+    PoorDS4GameRumbleRelay rumbles[POORDS4_MAX_SLOTS] = {0};
+    if (assigned) {
+        if (carry) {
+            focus.background = carry->background;
+            focus.overlay = carry->overlay;
+            for (unsigned i=0;i<POORDS4_MAX_SLOTS;i++)
+                if (initial_status.slots[i].active && !initial_status.slots[i].is_dualsense)
+                    focus.slots[i] = carry->slots[i];
+        }
+        write_supervisor_state("active", game_pid, session, previous_output_frames, 1);
+        game_rumble_routes_open(rumbles,reader_pid,reader_args,game_pid,bridge_args,primary_slot,session);
+    } else {
+        poords4_log("[PoorDS4] primary endpoint unavailable; skipping publication\n");
+        end_reason = SESSION_END_BRIDGE_HEALTH_FAILED;
+    }
     PoorDS4GameRumbleRelay *rumble=&rumbles[primary_slot];
     uint64_t last_rumble_tick=0;
     poords4_log("[PoorDS4] GAME RUMBLE route=%u slot=%u\n",rumble->enabled,primary_slot);
@@ -1326,7 +1346,7 @@ run_game_session(pid_t reader_pid, intptr_t reader_args,
     int route_qualified=0;
     static unsigned route_restart_state;
 #endif
-    while (!lifecycle_should_stop()) {
+    while (assigned && !lifecycle_should_stop()) {
         int image_state = wireless_ds4_game_bridge_image_state(game_pid);
         if (image_state != 0) {
             poords4_log("[PoorDS4] PROC WATCH transition=%d pid=%d\n", image_state, game_pid);
@@ -1524,7 +1544,7 @@ run_game_session(pid_t reader_pid, intptr_t reader_args,
                                        primary_slot, &pad, sim_on_primary);
                 if (publish_result == 0) {
                     if (neutral_for_disconnect)
-                        focus.slots[primary_slot] = (GameFocusSlot){0};
+                        *primary = game_focus_release_mask(primary, 0);
                     output_frames++;
                     consecutive_write_failures = 0;
                 } else {
@@ -1813,6 +1833,13 @@ run_game_session(pid_t reader_pid, intptr_t reader_args,
     }
     int remove_result = 0;
     if (keep_bridge_for_reader_recovery) {
+        if (carry) {
+            carry->background = focus.background;
+            carry->overlay = focus.overlay;
+            for (unsigned i=0;i<POORDS4_MAX_SLOTS;i++)
+                carry->slots[i] = game_focus_release_mask(&focus.slots[i],
+                    end_reason == SESSION_END_RESET_REQUESTED);
+        }
         /* The existing recovery wrapper below handles the primary only. */
         focus.blocked = 1;
         focus.slots[primary_slot].needs_release = 0;
@@ -1895,12 +1922,17 @@ wait_for_game_exit_or_stop(pid_t game_pid, const char *state,
                            unsigned sessions,
                            unsigned long long output_frames)
 {
+    int uncertain = !strcmp(state, "bridge_cleanup_failed") ||
+                    !strcmp(state, "stale_recovery_failed") ||
+                    !strcmp(state, "recovery_incomplete");
+    if (uncertain) g_unconfirmed_game = game_pid;
     while (!lifecycle_should_stop() && process_alive(game_pid)) {
         write_supervisor_state(
             state, game_pid, sessions, output_frames, 0);
         if (sleep_interruptible(500000) != 0)
             break;
     }
+    if (uncertain && !process_alive(game_pid)) g_unconfirmed_game = -1;
 }
 
 static void
@@ -2167,7 +2199,7 @@ main(void)
     }
 
     poords4_log_reset();
-    poords4_log("[PoorDS4] version=" POORDS4_VERSION " build=r45-device-feedback "
+    poords4_log("[PoorDS4] version=" POORDS4_VERSION " build=r46-routing "
                 "imports=plt+nonplt transport=source-reader ps4=native trigger-state=neutral-compat rumble=game-relay\n");
     (void)unlink(GAME_BRIDGE_STOP_FILE);
     (void)unlink(GAME_BRIDGE_RESET_FILE);
@@ -2562,10 +2594,11 @@ main(void)
         game_bridge_notify(
             "PoorDS4: wireless DS4 active in the PS5 game");
         GameSessionEndReason end_reason = SESSION_END_STOP_REQUESTED;
+        GameInputFocus carry = {0};
         for (;;) {
             unsigned session_output_frames = run_game_session(
                 reader_pid, reader_args, game_pid, bridge_args,
-                sessions, total_output_frames, &end_reason);
+                sessions, total_output_frames, &end_reason, &carry);
             total_output_frames += session_output_frames;
             if (total_output_frames > 0)
                 exit_code = 0;
@@ -2597,6 +2630,8 @@ main(void)
                     poords4_log(
                         "[PoorDS4] wireless reader recovered; "
                         "continuing current game without reinstall\n");
+                    if (end_reason == SESSION_END_RESET_REQUESTED)
+                        game_bridge_notify("PoorDS4: DS4 reader reset complete");
                     end_reason = SESSION_END_STOP_REQUESTED;
                     continue;
                 }
@@ -2668,6 +2703,8 @@ main(void)
             break;
         }
 
+        if (end_reason == SESSION_END_CLEANUP_FAILED && process_alive(game_pid))
+            g_unconfirmed_game = game_pid;
         if (g_reader_stop_uncertain || !POORDS4_AUTO_WATCH || lifecycle_should_stop())
             break;
         if (end_reason == SESSION_END_GAME_IMAGE_CHANGED && process_alive(game_pid)) {
@@ -2810,13 +2847,16 @@ cleanup:
     g_reader_pid = -1;
     g_reader_args = 0;
     g_bridge_args = 0;
-    if (g_reader_stop_uncertain) exit_code = 1;
+    int game_uncertain = g_unconfirmed_game > 0 && process_alive(g_unconfirmed_game);
+    if (g_reader_stop_uncertain || game_uncertain) exit_code = 1;
     write_supervisor_state(g_reader_stop_uncertain ? "reader_stop_uncertain" :
+                           game_uncertain ? "bridge_cleanup_failed" :
                            g_skip_remote_cleanup ? "cleanup_deferred" : "stopped",
-                           -1, sessions, total_output_frames, 1);
+                           game_uncertain ? g_unconfirmed_game : -1, sessions, total_output_frames, 1);
     if (!g_suspend_requested && !g_resume_gap_detected)
         game_bridge_notify(g_reader_stop_uncertain ?
             "PoorDS4: reader shutdown not confirmed. Do not reload." :
+            game_uncertain ? "PoorDS4: close the game before reloading. Cleanup incomplete." :
             "PoorDS4: wireless DS4 bridge stopped");
     if (g_supervisor_lock_fd >= 0) {
         (void)flock(g_supervisor_lock_fd, LOCK_UN);

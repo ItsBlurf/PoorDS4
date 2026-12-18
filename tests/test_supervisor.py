@@ -156,3 +156,44 @@ int main(void) {
             subprocess.run([os.environ.get("POORDS4_HOST_CC", "gcc"), "-std=c11", "-O2",
                             "-I", str(payload), str(c), "-o", str(exe)], check=True)
             subprocess.run([str(exe)], check=True, timeout=10)
+
+    def test_final_cleanup_report(self):
+        root = Path(os.environ.get("POORDS4_TEST_ROOT", Path(__file__).resolve().parents[1]))
+        src = (root / "payload/game_pad_bridge_main.c").read_text()
+        start = src.index("    int game_uncertain = ")
+        end = src.index("    if (g_supervisor_lock_fd >= 0)", start)
+        body = r'''
+#include <assert.h>
+#include <string.h>
+static int alive,g_reader_stop_uncertain,g_skip_remote_cleanup;
+static int g_unconfirmed_game,g_suspend_requested,g_resume_gap_detected;
+static int sessions,total_output_frames,reported_pid;
+static const char *state,*notice;
+static int process_alive(int id){return id==123 && alive;}
+static void game_bridge_notify(const char *s){notice=s;}
+static void write_supervisor_state(const char *s,int pid,int a,int b,int c){
+    state=s;reported_pid=pid;
+}
+static int report(void){
+    int exit_code=0;
+''' + src[start:end] + r'''
+    return exit_code;
+}
+int main(void){
+    g_unconfirmed_game=123;alive=1;
+    assert(report()==1 && reported_pid==123 && !strcmp(state,"bridge_cleanup_failed"));
+    assert(strstr(notice,"close the game"));
+    alive=0;assert(!report() && reported_pid==-1 && !strcmp(state,"stopped"));
+    g_unconfirmed_game=-1;g_reader_stop_uncertain=1;
+    assert(report()==1 && !strcmp(state,"reader_stop_uncertain"));
+    g_reader_stop_uncertain=0;g_skip_remote_cleanup=1;
+    assert(!report() && !strcmp(state,"cleanup_deferred"));
+    return 0;
+}
+'''
+        with tempfile.TemporaryDirectory() as tmp:
+            c, exe = Path(tmp) / "stop.c", Path(tmp) / "stop.exe"
+            c.write_text(body)
+            subprocess.run([os.environ.get("POORDS4_HOST_CC", "gcc"), "-std=c11", "-O2",
+                            str(c), "-o", str(exe)], check=True)
+            subprocess.run([str(exe)], check=True, timeout=10)

@@ -57,7 +57,7 @@ static uint64_t g_game_bridge_direct_cr3,g_game_bridge_direct_dmap;
 static int32_t g_reader_users[4]={22,11,-1,-1};
 static int g_game_reader_slots[4];
 static PoorDS4PadSource g_pad_source;
-static int g_sim_mask,native_present=1;
+static int g_sim_mask,native_present=1,native_no=0,miss_status=0;
 static unsigned reader_available_mask=14, reader_error_mask, frozen_mask;
 static uint32_t source_seq[4];
 static uint32_t g_sim_buttons[4];
@@ -101,12 +101,12 @@ static int game_bridge_process_write(pid_t pid,intptr_t address,const void *in,s
  if(reject_write || pid!=42 || off>sizeof full_game || size>sizeof full_game-off)return -1;
  memcpy((uint8_t*)&full_game+off,in,size);return 0;
 }
-static int native_state(int h,void *out,int mode){(void)mode;ScePadData d={0};if((h&255)==0 && native_present)d=native;memcpy(out,&d,sizeof d);return 0;}
+static int native_state(int h,void *out,int mode){(void)mode;ScePadData d={0};if((h&255)==native_no && native_present)d=native;memcpy(out,&d,sizeof d);return 0;}
 static int native_state_ext(int h,void *out){return native_state(h,out,1);}
-static int native_read(int h,void *out,int n,int mode){if((h&255)!=0 || !native_present)return 0;if(n>0)native_state(h,out,mode);return n>0?1:0;}
+static int native_read(int h,void *out,int n,int mode){if((h&255)!=native_no || !native_present)return 0;if(n>0)native_state(h,out,mode);return n>0?1:0;}
 static int native_read_ext(int h,void *out,int n){return native_read(h,out,n,1);}
-static int native_info(int h,void *out){memset(out,0,28);if((h&255)==0 && native_present)((unsigned char *)out)[12]=1;return 0;}
-static int game_bridge_copy_args(pid_t pid,intptr_t address,GamePadBridgeArgs *out){if(pid!=42 || address!=(intptr_t)&game)return -1;*out=game;if(unstable){game.slots[0].direct_seq++; game.direct_seq++;}return 0;}
+static int native_info(int h,void *out){memset(out,0,28);if((h&255)==native_no && native_present)((unsigned char *)out)[12]=1;return 0;}
+static int game_bridge_copy_args(pid_t pid,intptr_t address,GamePadBridgeArgs *out){if(miss_status){miss_status--;return -1;}if(pid!=42 || address!=(intptr_t)&game)return -1;*out=game;if(unstable){game.slots[0].direct_seq++; game.direct_seq++;}return 0;}
 static int remote_reader_copyout(pid_t pid,intptr_t address,void *out,size_t size){uintptr_t off=(uintptr_t)address-(uintptr_t)&game;if(pid!=42 || off>sizeof full_game || size>sizeof full_game-off)return -1;memcpy(out,(uint8_t*)&full_game+off,size);return 0;}
 int wireless_ds4_game_bridge_image_state(pid_t pid){(void)pid;return 0;}
 int wireless_ds4_remote_reader_read_slot(pid_t pid,intptr_t args,unsigned slot,void *out,uint32_t size,uint32_t *seq){(void)args;if(pid!=99 || slot<1 || slot>3 || (reader_error_mask&(1u<<slot)) || size!=sizeof secondary)return -1;const ScePadData *pad=slot==1?&secondary:slot==2?&tertiary:&quaternary;memcpy(out,pad,size);
@@ -150,7 +150,7 @@ program+='static void initialize(int32_t game_pad_handle,int32_t game_pad_index,
 static unsigned selected_primary(void){
  int game_pid=42;intptr_t bridge_args=(intptr_t)&game;PoorDS4GameBridgeStatus initial_status={0};
 '''+decision+r'''
- return primary_slot;
+ return assigned ? primary_slot : POORDS4_MAX_SLOTS;
 }
 #define CHECK(x) do {if(!(x)){fprintf(stderr,"line=%d check=%s\n",__LINE__,#x);return 1;}}while(0)
 static int read(int kind,int h,ScePadData *out){
@@ -433,6 +433,7 @@ int main(void){
  failed+=trigger_rebind();
  failed+=delivery_errors();
  failed+=swap_check();
+ failed+=all_join_orders();
 #endif
  printf("production locator/selection/init/status/publications/five input callbacks and open-information routing; native DS5 bytes preserved; four independent DS4 feeds, cold joins and handle recreation modeled; failed=%d\n",failed);
  return failed!=0;

@@ -198,3 +198,96 @@ static int delivery_errors(void) {
  CHECK(wireless_ds4_game_bridge_status(42,(intptr_t)&game,&status)==0 && status.snapshot_stable);
  return 0;
 }
+
+/* Every client can be absent during installation, including the first DS4.
+ * Model the game opening the rest after installation. Read back the sample
+ * on each handle instead of merely checking the planned assignments. */
+static int all_join_orders(void) {
+    static const unsigned layouts[3][4]={{0,1,2,3},{2,4,6,7},{0,3,8,12}};
+    static const unsigned buttons[]={0x4000,0x80,0x2000,0x1000,0x20};
+    unsigned cases=0,reorders=0;
+    for(unsigned count=2;count<=4;count++)
+    for(unsigned mixed=0;mixed<2;mixed++)
+    for(unsigned layout=0;layout<3;layout++)
+    for(unsigned stride=0;stride<2;stride++)
+    for(unsigned code=0;code<(1u<<(2*count));code++) {
+        unsigned order[4],seen=0;
+        for(unsigned i=0;i<count;i++) {
+            unsigned user=(code>>(2*i))&3;
+            seen|=1u<<user;
+            order[i]=mixed && user+1==count ? 4 : user;
+        }
+        if(seen!=(1u<<count)-1)continue;
+        for(unsigned mask=0;mask<(1u<<count);mask++) {
+            setup(0);
+            memset(table_memory,0,sizeof table_memory);
+            fixture_stride=stride?0x548:0x5c8;
+            native_present=mixed;
+            reader_available_mask=((1u<<(count-mixed))-1)&14;
+            native=primary;native.buttons=buttons[4];
+            tertiary=secondary;tertiary.buttons=buttons[2];
+            quaternary=secondary;quaternary.buttons=buttons[3];
+            for(unsigned i=0;i<4;i++) {
+                g_reader_users[i]=i<count-mixed?(int)(11*(i+1)):-1;
+                g_game_reader_slots[i]=-1;
+            }
+            for(unsigned i=0;i<count;i++) {
+                unsigned idx=layouts[layout][i],u=order[i];
+                if(u==4)native_no=idx;
+                if(mask&(1u<<i))live_client(idx,fixture_stride,11*(u+1),0x05000700+idx,u==4);
+            }
+            int32_t h=-1,index=-1,handles[4]={-1,-1,-1,-1},users[4];
+            uint32_t sony[4]={0},matches[4]={0};
+            (void)game_bridge_select_pad_handle(42,table_address-0x20018,1,11,0,-1,&h,&index,handles,sony,matches);
+            int endpoint=game_bridge_prepare_client_bindings(11,&h,&index,handles,sony,matches,users);
+            CHECK(endpoint>=0 && endpoint<4);
+            initialize(h,index,handles,sony,matches);
+            full_game.client_binding_magic=POORDS4_CLIENT_BINDING_MAGIC;
+            full_game.client_table=(intptr_t)table_memory;
+            full_game.client_stride=fixture_stride;
+            full_game.client_primary_slot=endpoint;
+            game.slots[0].reserved[2]=POORDS4_CLIENT_BINDING_MAGIC;
+            game.remote_block_size=sizeof full_game;
+            memcpy(full_game.client_users,users,sizeof users);
+            g_pad_source.pad_index=0;
+            CHECK(selected_primary()==(unsigned)endpoint);
+            miss_status=1;
+            CHECK(selected_primary()==(unsigned)endpoint && !miss_status);
+            miss_status=3;
+            CHECK(selected_primary()==POORDS4_MAX_SLOTS && !miss_status);
+            for(unsigned i=0;i<count;i++) {
+                unsigned idx=layouts[layout][i],u=order[i];
+                live_client(idx,fixture_stride,11*(u+1),0x05000700+idx,u==4);
+            }
+            for(int kind=0;kind<5;kind++) {
+                CHECK(!publish_game_pad(&focus,42,(intptr_t)&game,endpoint,&primary,0));
+                feed(endpoint);
+                for(unsigned i=0;i<count;i++){
+                    ScePadData out;
+                    CHECK(read(kind,0x05000700+layouts[layout][i],&out)>=0 &&
+                          out.connected && out.buttons==buttons[order[i]]);
+                }
+            }
+            cases++;
+            if(count==4){
+                PoorDS4PadSource source={11,0,0x1100,1};
+                g_reader_users[1]=33;g_reader_users[2]=22;
+                CHECK(!wireless_ds4_game_bridge_rebind_readers(42,(intptr_t)&game,&source));
+                CHECK(selected_primary()==(unsigned)endpoint);
+                focus=(GameInputFocus){0};
+                CHECK(!publish_game_pad(&focus,42,(intptr_t)&game,endpoint,&primary,0));
+                feed(endpoint);
+                for(unsigned i=0;i<count;i++){
+                    unsigned u=order[i];
+                    ScePadData out;
+                    CHECK(read(0,0x05000700+layouts[layout][i],&out)>=0 &&
+                          out.connected && out.buttons==buttons[u==1?2:u==2?1:u]);
+                }
+                reorders++;
+            }
+        }
+    }
+    printf("join orders=%u secondary reorders=%u\n",cases,reorders);
+    CHECK(cases==5280 && reorders==4608);
+    return 0;
+}
