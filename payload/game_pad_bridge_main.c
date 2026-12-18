@@ -2193,7 +2193,7 @@ main(void)
     }
 
     poords4_log_reset();
-    poords4_log("[PoorDS4] version=" POORDS4_VERSION " build=r48-ports-review "
+    poords4_log("[PoorDS4] version=" POORDS4_VERSION " build=r49-standard-pad "
                 "imports=plt+nonplt transport=source-reader ps4=native trigger-state=neutral-compat rumble=game-relay\n");
     (void)unlink(GAME_BRIDGE_STOP_FILE);
     (void)unlink(GAME_BRIDGE_RESET_FILE);

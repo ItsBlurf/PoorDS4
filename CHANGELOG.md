@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased — 0.2.1-rc9
+## Unreleased — 0.2.1-rc10
+
+- Prefer the standard gamepad when a game opens a disconnected accessory
+  first for the same player. Keep one input stream per player.
+- Allow a same-profile DS4 to recover an inactive standard DualSense
+  entry when the other client is a disconnected accessory.
+- Include the port type in install reports for troubleshooting.
 
 - Handle a nested executable when the process name is truncated at a
   directory separator. Continue checking its full image path.

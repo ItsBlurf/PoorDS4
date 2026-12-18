@@ -61,13 +61,13 @@ and motor delivery require their own field evidence.
 Changes with those software/runtime checks complete can still need broader
 gameplay testing. Report that remaining scope alongside the test result.
 
-### Standard pad preference review
+### 0.2.1-rc10 standard pad preference
 
-This branch is a local candidate based on RC9. The two game captures
+The Risk of Rain 2 and Silksong captures
 opened a standard port followed by a special port for one user. Two
 older [issue 12](https://github.com/ItsBlurf/PoorDS4/issues/12#issuecomment-5775029011)
 captures show them in reverse order. They do not identify individual games.
-The candidate prefers the ordinary pad over a disconnected special port
+RC10 prefers the ordinary pad over a disconnected special port
 for that user, preserving the single-recipient rule. A disconnected
 special port by itself does not block a same-profile switch back to DS4.
 Two ordinary clients still make a retained DualSense identity ambiguous.

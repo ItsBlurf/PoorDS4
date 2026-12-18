@@ -42,7 +42,11 @@ tester setup still needs a retest.
 Eden input delivery, optional logging and normal recovery were also checked
 on 11.60 with an earlier build.
 
-**Local 0.2.1-rc9** includes RC8 support for nested game executables and imports
+**Local 0.2.1-rc10** prefers the standard controller when the same player
+also has a disconnected accessory port. This addresses reversed port order
+in recorded reports. Need for Speed Unbound remains unverified.
+
+RC9 includes RC8 support for nested game executables and imports
 outside a module's ordinary address span. Host tests cover both layouts.
 Individual Wine ports and launcher transitions still need console tests.
 
