@@ -41,6 +41,20 @@ extern int sceKernelGetAppInfo(pid_t pid, app_info_t *info);
 #define GAME_BRIDGE_STATE_FILE POORDS4_DATA_DIR "/game-pad-bridge-supervisor.txt"
 #include "diagnostic_files.h"
 #define GAME_BRIDGE_LAUNCH_GRACE_MS UINT64_C(1500)
+
+/* Risk of Rain 2 sometimes finishes loading after the normal startup
+ * window. Wait before the first attempt only. Keep the existing retry
+ * budget, game-change checks and interruptible foreground polling. */
+static uint64_t
+game_launch_grace_ms(pid_t pid)
+{
+    app_info_t info = {0};
+    if (sceKernelGetAppInfo(pid, &info) == 0 &&
+        memcmp(info.title_id, "PPSA06516", sizeof("PPSA06516")) == 0)
+        return UINT64_C(10000);
+    return GAME_BRIDGE_LAUNCH_GRACE_MS;
+}
+
 #define SOURCE_DISCONNECT_GRACE_MS  UINT64_C(1500)
 #define SOURCE_REDISCOVERY_MS       UINT64_C(2500)
 #define SOURCE_DISCOVERY_RETRY_US   500000u
@@ -2218,7 +2232,7 @@ main(void)
     }
 
     poords4_log_reset();
-    poords4_log("[PoorDS4] version=" POORDS4_VERSION " build=r51-menu "
+    poords4_log("[PoorDS4] version=" POORDS4_VERSION " build=r52-launch "
                 "imports=plt+nonplt transport=source-reader ps4=native trigger-state=neutral-compat rumble=game-relay\n");
     (void)unlink(GAME_BRIDGE_STOP_FILE);
     (void)unlink(GAME_BRIDGE_RESET_FILE);
@@ -2267,6 +2281,7 @@ main(void)
 
     pid_t launch_candidate_pid = -1;
     uint64_t launch_candidate_since_ms = 0;
+    uint64_t launch_grace_ms = GAME_BRIDGE_LAUNCH_GRACE_MS;
     uint64_t last_waiting_source_log_ms = 0;
     unsigned uncertain_preflights = 0;
     for (;;) {
@@ -2420,19 +2435,19 @@ main(void)
                 break;
             continue;
         }
-    uint64_t now_ms = monotonic_milliseconds();
+        uint64_t now_ms = monotonic_milliseconds();
         if (launch_candidate_pid != observed_game_pid) {
+            launch_grace_ms = game_launch_grace_ms(observed_game_pid);
             launch_candidate_pid = observed_game_pid;
             launch_candidate_since_ms = now_ms;
             poords4_log(
                 "[PoorDS4] game modules ready pid=%d; "
                 "launch grace=%llu ms\n",
                 observed_game_pid,
-                (unsigned long long)GAME_BRIDGE_LAUNCH_GRACE_MS);
+                (unsigned long long)launch_grace_ms);
         }
         if (now_ms != 0 && launch_candidate_since_ms != 0 &&
-            now_ms < launch_candidate_since_ms +
-                     GAME_BRIDGE_LAUNCH_GRACE_MS) {
+            now_ms < launch_candidate_since_ms + launch_grace_ms) {
             write_supervisor_state(
                 "waiting_game_launch_grace", observed_game_pid,
                 sessions, total_output_frames, 0);

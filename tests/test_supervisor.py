@@ -263,3 +263,64 @@ int main(void){
             subprocess.run([os.environ.get("POORDS4_HOST_CC", "gcc"), "-std=c11", "-O2",
                             "-I", str(payload), str(c), "-o", str(exe)], check=True)
             subprocess.run([str(exe)], check=True, timeout=10)
+
+    def test_launch_window(self):
+        """Only the observed Risk of Rain edition gets extra startup time."""
+        root = Path(os.environ.get("POORDS4_TEST_ROOT", Path(__file__).resolve().parents[1]))
+        src = (root / "payload/game_pad_bridge_main.c").read_text()
+        start = src.index("        if (launch_candidate_pid != observed_game_pid)")
+        end = src.index("        pid_t game_pid = -1;", start)
+        program = r'''
+#include <assert.h>
+#include <stdint.h>
+#include <string.h>
+#include <sys/types.h>
+typedef struct { char title_id[14]; } app_info_t;
+static const char *title;
+static int result, polls, interrupted, waits;
+static int sceKernelGetAppInfo(pid_t pid,app_info_t *info){
+    ++polls;
+    memcpy(info->title_id,title,strlen(title));
+    return result;
+}
+#define poords4_log(...) ((void)0)
+#define write_supervisor_state(...) ((void)0)
+static int sleep_interruptible(unsigned delay){
+    assert(delay==250000);++waits;return interrupted;
+}
+''' + src[src.index('#define GAME_BRIDGE_LAUNCH_GRACE_MS'):src.index('#define SOURCE_DISCONNECT_GRACE_MS')] + r'''
+static int step(pid_t observed_game_pid,uint64_t now_ms){
+    static pid_t launch_candidate_pid=-1;
+    static uint64_t launch_candidate_since_ms,launch_grace_ms;
+    for(int i=0;i<1;i++){
+''' + src[start:end].replace('break;', 'return -1;') + r'''
+        return 1;
+    }
+    return 0;
+}
+int main(void){
+    title="PPSA06516";
+    assert(!step(10,100) && !step(10,10099) && step(10,10100));
+    assert(step(10,10101) && polls==1);
+    title="PPSA12544";
+    assert(!step(11,10200) && !step(11,11699) && step(11,11700));
+    title="PPSA06516";
+    assert(!step(12,12000));
+    interrupted=1;assert(step(12,13000)==-1);interrupted=0;
+    title="PPSA27360";
+    assert(!step(13,14000) && step(13,15500));
+    assert(polls==4 && waits==7);
+    const char *others[]={"", "PPSA0651","PPSA06516X","PPSA0651600000","PPSA06515","CUSA06516","ppsa06516","PPSA35889"};
+    for(unsigned i=0;i<sizeof others/sizeof *others;i++){
+        title=others[i];assert(game_launch_grace_ms(14)==1500);
+    }
+    title="PPSA06516";result=-1;assert(game_launch_grace_ms(15)==1500);
+    return 0;
+}
+'''
+        with tempfile.TemporaryDirectory() as tmp:
+            c, exe = Path(tmp) / "launch.c", Path(tmp) / "launch.exe"
+            c.write_text(program)
+            subprocess.run([os.environ.get("POORDS4_HOST_CC", "gcc"), "-std=c11", "-O2",
+                            str(c), "-o", str(exe)], check=True)
+            subprocess.run([str(exe)], check=True, timeout=10)
