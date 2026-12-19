@@ -44,6 +44,10 @@ the system menus. When you return, release any buttons or triggers held in
 the menu and let the sticks center before using them again. The game may
 keep running while you are away.
 
+If PoorDS4 loses controller readings during menu navigation, it may treat
+the first input on return as a held control. Release that button and press
+again, or center the stick. Other controls can still be used.
+
 ## Changing controllers
 
 When switching from a DualSense to a DS4, choose the same profile and let
@@ -90,8 +94,10 @@ read-only with respect to controller input. Runtime files are under
   not recorded as a failure. The report is limited to 64 KiB plus a completion
   marker; the marker also indicates whether the original report was truncated.
 
-Normal logs remain enabled and rotate automatically. For additional per-controller
-summaries, create an empty regular file named `/data/poords4/verbose`. Remove it
+While waiting for a DS4, PoorDS4 logs the first scan and periodic reminders.
+Stopping before connecting a DS4 is a normal shutdown. Logs rotate automatically.
+For detailed discovery scans and per-controller summaries, create an empty
+regular file named `/data/poords4/verbose`. Remove it
 to return to normal detail. The setting is checked periodically while the bridge
 is active and does not require a restart. These summaries use cached status;
 they do not generate controller input or change controller assignments.

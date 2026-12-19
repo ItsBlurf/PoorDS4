@@ -2,10 +2,16 @@
 
 ## v0.3.0-beta.1
 
+- Guard held input on menu return when controller reports were missing
+  or reserved for the system. Each player resumes independently.
+- Report normal shutdown if stopped while waiting for the first DS4.
+- Reduce repeated discovery logs while preserving detection speed and
+  optional detailed logging.
+
 This prerelease includes the controller, menu, recovery and launcher
 changes described under RC10 below.
 
-- Verified startup and controller reads in [ten games](docs/FIRMWARE_SUPPORT.md)
+- Verified R50 startup and controller reads in [ten games](docs/FIRMWARE_SUPPORT.md)
   on firmware 11.60 with one DS4, nine game switches and an in-game reset.
   See [test coverage](docs/TESTING.md) for observed limits and modeled tests.
 - Adapt carnagexix's NBA 2K27 workaround for `PPSA35889` in both controller

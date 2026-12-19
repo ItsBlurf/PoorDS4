@@ -56,7 +56,7 @@ which files to share if something goes wrong.
 
 ## What we tested
 
-On PS5 firmware 11.60, one wireless DS4 delivered input to **ten games**
+On PS5 firmware 11.60, the earlier R50 beta delivered input to **ten games**
 across nine switches. These checks covered startup and controller reads.
 Gameplay coverage varies by title.
 
@@ -68,9 +68,10 @@ Gameplay coverage varies by title.
 | Elden Ring, PRAGMATA, Resident Evil Requiem | The bridge followed each game switch and delivered input. |
 | Marvel's Spider-Man 2, Grand Theft Auto VI | Reads continued in both games. Spider-Man 2 recovered from one missed controller snapshot. |
 
-The reset used PoorDS4's diagnostic request. The shoulder shortcut and
-up to four players were tested with simulated controllers. Physical
-multiplayer, guest profiles and live DualSense swaps still need testing.
+The current build (R51) passed PS5 startup and shutdown checks with
+only a DualSense connected. It also passed isolated PS5 tests for menu
+returns and up to four modeled players. Live R51 gameplay, physical
+multiplayer and controller swaps still need testing.
 
 ### Compatibility limits
 

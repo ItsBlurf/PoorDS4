@@ -7,7 +7,8 @@ helpers, guides and checksums. Back up important saves before testing.
 
 - **PS5 menus.** You can navigate Control Center or Home without moving
   your character. Buttons and sticks held in a menu stay inactive in the
-  game until you release or center them.
+  game until you release or center them. When a menu hides controller
+  readings, you may need to release and press again on return.
 - **Controller switching.** Switching from DualSense to DS4 on the same
   profile can now clear a reconnect prompt without restarting the game.
 - **Local multiplayer.** Players keep their assignments when they join
@@ -27,7 +28,9 @@ helpers, guides and checksums. Back up important saves before testing.
   [original fork](https://github.com/carnagexix/nba2k27-fix) reported
   success on 11.60. This beta still needs gameplay confirmation.
 - **Diagnostics.** Reports now retain the game ID after exit, identify
-  controller ports and warn when shutdown is incomplete.
+  controller ports and warn when shutdown is incomplete. Waiting for
+  a DS4 generates fewer logs. Stopping during that wait now reports
+  a normal shutdown.
 
 ## Upgrade
 
@@ -47,7 +50,11 @@ the included usage guide before reloading.
 
 ## Tested on PS5
 
-One physical wireless DS4 delivered input to all ten games on firmware
+The current build (R51) passed live startup and shutdown with only a
+DualSense connected. The ten game layouts below passed replay tests.
+R51 still needs a live DS4 gameplay check.
+
+On the earlier R50 build, one DS4 delivered input to ten games on firmware
 11.60. The same beta stayed active across nine game switches. These
 checks covered startup, controller reads and recovery.
 
@@ -62,10 +69,9 @@ checks covered startup, controller reads and recovery.
 
 ## Automated testing and limits
 
-- Isolated PS5 checks passed 5,280 multiplayer join orders, 4,608 player
-  reorders, 40 controller swaps and 35,840 port checks. The tests also
-  covered both controller information calls and 13 recorded layouts.
-- All 31 tests passed on Windows and Linux. The missed-read test covered
+- Isolated R51 tests on PS5 passed 19,040 menu transitions, two million
+  controller reads, 21,120 join configurations and 69,120 recovery cycles.
+- All 32 tests passed on Windows and Linux. The missed-read test covered
   3,602 cases. See `docs/TESTING.md` in the ZIP for the full results.
 - The shortcut and up to four players were tested with modeled controllers.
   Physical co-op, live DualSense swaps, other firmware and Stellar Blade's

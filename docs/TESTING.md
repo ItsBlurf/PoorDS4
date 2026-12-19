@@ -63,7 +63,29 @@ gameplay testing. Report that remaining scope alongside the test result.
 
 ## v0.3.0-beta.1 coverage
 
-### Live PS5 checks
+### R51 follow-up
+
+On firmware 11.60 with only a DualSense connected, the bridge waited
+for a DS4 and stopped cleanly on request. The status helper confirmed
+shutdown. During 36 scans, candidate log entries fell from 360 to 10.
+Both runs used the same polling delay. A host test covers a late arrival
+after 10,000 unsuccessful scans, verbose logging and failed cleanup.
+
+The isolated PS5 run used modeled controller data. It passed 19,040
+menu transitions, all 65,536 stick coordinate pairs, 942 touch rows,
+100,000 menu cycles with two million reads, 69,120 disconnect and recovery
+cycles, 21,120 join configurations and 18,432 secondary reorders.
+The join tests repeat layouts under both controller information policies.
+Missing, repeated and intercepted samples were tested separately from
+ordinary menu navigation. The PC model also checked 245,760 reads when
+only one of two players lost valid menu input.
+
+All 13 copied reader and game functions matched R50 byte for byte.
+Changes to menu handling run in the supervisor. Recorded layouts
+matched R50 in 160 routing checks and 3,840 controller information
+responses. Live DS4 gameplay was not repeated on R51.
+
+### R50 live PS5 checks
 
 One wireless DS4 on firmware 11.60 served [ten games](FIRMWARE_SUPPORT.md)
 in a single R50 session. The previous build exited cleanly before the
@@ -80,7 +102,8 @@ The input APIs used by each game matched its RC10 observations.
   expired session identifier and no reset was logged. A fresh request
   for the current session triggered one successful reader recovery.
   The game stayed open and the controller handle stayed the same.
-  The shoulder shortcut was exercised in the model only.
+  A later GTA VI log recorded a reset triggered by the physical reader
+  and successful recovery in one attempt.
 - **Game switches.** All nine departures sent neutral input and completed
   bridge cleanup. None of the ten saved intervals, including the reset,
   reported stale frames. The 138 periodic health reports showed no write
@@ -97,7 +120,7 @@ The input APIs used by each game matched its RC10 observations.
 
 ### Reproducibility and automated checks
 
-All 31 tests passed on Windows and Linux. Ten compiled checks passed under
+All 32 R51 tests passed on Windows and Linux. Ten compiled checks passed under
 AddressSanitizer and UndefinedBehaviorSanitizer. Two clean builds with
 PS5 Payload SDK 0.43 and LLVM 23.1.3 produced identical release ELFs.
 ELF layout checks and both copied-code audits passed. The reader and

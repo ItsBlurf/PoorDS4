@@ -29,7 +29,11 @@ in [issue #52](https://github.com/ItsBlurf/PoorDS4/issues/52). The
 reports working digital controls on 11.60. Neither NBA 2K27 nor Stellar
 Blade was available for the live beta run.
 
-### Live beta results on firmware 11.60
+R51 passed live startup and shutdown with a DualSense only. The ten
+recorded game layouts passed replay checks. A physical DS4 was unavailable
+for new gameplay checks with R51.
+
+### Earlier R50 beta results on firmware 11.60
 
 The same beta process delivered input to ten games across nine switches.
 One physical DS4 was connected. Both reports for each game showed the same
