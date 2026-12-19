@@ -764,6 +764,11 @@ update_game_focus(GameInputFocus *focus, pid_t game_pid, unsigned tick)
         focus->blocked = blocked;
         if (blocked) {
             focus->neutral_packets = focus->menu_buttons = 0;
+            /* An entire overlay can pass between two real samples. Only
+             * arm players already in this game, never a future joiner. */
+            for (unsigned i = 0; i < POORDS4_MAX_SLOTS; ++i)
+                if (focus->slots[i].fed)
+                    focus->slots[i].await_menu_sample = 1;
             poords4_log("[PoorDS4] game input neutral game=0x%08x focus=0x%08x overlay=%d\n",
                         focus->app_id, (uint32_t)g_app_focus_pattern, focus->overlay);
         } else {
@@ -783,11 +788,19 @@ publish_game_pad(GameInputFocus *focus, pid_t game_pid, intptr_t bridge_args,
     /* Intercepted packets are system-owned even if the app ID has not
      * changed. Their control values are not suitable for release tracking. */
     int intercepted = (source->buttons & POORDS4_PAD_INTERCEPTED) != 0;
-    if (!intercepted) {
+    /* A system-owned tail can hide the last press even when the menu
+     * opened on a neutral sample. If the last state is unknown, use the
+     * first usable report to seed only this player's held controls. */
+    int seed = !intercepted && slot->await_menu_sample;
+    if (intercepted) {
+        if (focus->blocked)
+            slot->await_menu_sample = 1;
+    } else {
         slot->reset_held = !simulated && poords4_reset_held(source);
-        filter_returning_controls(slot, &output, focus->blocked);
+        filter_returning_controls(slot, &output, focus->blocked || seed);
+        slot->await_menu_sample = 0;
     }
-    if (focus->blocked || intercepted) {
+    if (focus->blocked || intercepted || seed) {
         make_neutral_connected_pad(&output);
         output.timestamp = source->timestamp;
         output.count = source->count;
@@ -2006,6 +2019,13 @@ rumble_qualification(pid_t pid,intptr_t args)
 #endif
 
 static int
+reader_wait_cancelled(void)
+{
+    return g_shutdown_requested && g_lifecycle_reason == LIFECYCLE_REASON_STOP_FILE &&
+           !g_reader_stop_uncertain;
+}
+
+static int
 start_wireless_reader(PoorDS4PadSource *source, pid_t *reader_pid,
                       intptr_t *reader_args, unsigned sessions,
                       unsigned long long output_frames)
@@ -2018,8 +2038,13 @@ start_wireless_reader(PoorDS4PadSource *source, pid_t *reader_pid,
         int32_t user_ids[POORDS4_MAX_USER_CANDIDATES];
         memset(user_ids, 0xff, sizeof(user_ids));
         uint32_t user_count = collect_user_candidates(user_ids);
+        /* Preserve full first-scan evidence, without repeating candidate
+         * dumps while a player is still connecting a controller. */
+        wireless_ds4_quiet_discovery(retry_count != 0 &&
+            !poords4_diagnostic_logging(&g_diagnostic_logging, monotonic_milliseconds()));
         int started = wireless_ds4_remote_reader_start(
             user_ids, user_count, source, reader_pid, reader_args);
+        wireless_ds4_quiet_discovery(0);
         if (started == POORDS4_READER_STOP_UNCERTAIN) {
             g_reader_stop_uncertain = 1;
             return -1;
@@ -2193,7 +2218,7 @@ main(void)
     }
 
     poords4_log_reset();
-    poords4_log("[PoorDS4] version=" POORDS4_VERSION " build=r50-connection "
+    poords4_log("[PoorDS4] version=" POORDS4_VERSION " build=r51-menu "
                 "imports=plt+nonplt transport=source-reader ps4=native trigger-state=neutral-compat rumble=game-relay\n");
     (void)unlink(GAME_BRIDGE_STOP_FILE);
     (void)unlink(GAME_BRIDGE_RESET_FILE);
@@ -2212,7 +2237,12 @@ main(void)
     if (start_wireless_reader(
             &g_pad_source, &reader_pid, &reader_args,
             sessions, total_output_frames) != 0) {
-        poords4_log("[PoorDS4] wireless reader start failed\n");
+        if (reader_wait_cancelled()) {
+            exit_code = 0;
+            poords4_log("[PoorDS4] stopped while waiting for a wireless DS4\n");
+        } else {
+            poords4_log("[PoorDS4] wireless reader start failed\n");
+        }
         goto cleanup;
     }
 #if defined(POORDS4_RUMBLE_QUALIFY)
@@ -2308,8 +2338,8 @@ main(void)
             if (start_wireless_reader(
                     &recovered_source, &reader_pid, &reader_args,
                     sessions, total_output_frames) != 0) {
-                poords4_log(
-                    "[PoorDS4] wireless reader restore failed\n");
+                if (!reader_wait_cancelled())
+                    poords4_log("[PoorDS4] wireless reader restore failed\n");
                 break;
             }
             reader_restart_required = 0;

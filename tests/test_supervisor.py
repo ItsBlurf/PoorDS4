@@ -197,3 +197,69 @@ int main(void){
             subprocess.run([os.environ.get("POORDS4_HOST_CC", "gcc"), "-std=c11", "-O2",
                             str(c), "-o", str(exe)], check=True)
             subprocess.run([str(exe)], check=True, timeout=10)
+
+    def test_waiting_for_controller(self):
+        """A quiet retry must still detect a late DS4 and preserve failures."""
+        root = Path(os.environ.get("POORDS4_TEST_ROOT", Path(__file__).resolve().parents[1]))
+        payload = root / "payload"
+        main = (payload / "game_pad_bridge_main.c").read_text()
+        reader = (payload / "wireless_ds4.c").read_text()
+        control = reader[reader.index("static int g_quiet_discovery;"):
+                         reader.index("#define POORDS4_REMOTE_PAD_CAPACITY")]
+        program = r'''
+#include <assert.h>
+#include <string.h>
+#include "wireless_ds4.h"
+#define POORDS4_AUTO_WATCH 1
+#define SOURCE_DISCOVERY_RETRY_US 500000
+#define LIFECYCLE_REASON_STOP_FILE 2
+#define klog_printf(...) (++details)
+#define poords4_log(...) ((void)0)
+#define write_supervisor_state(...) ((void)0)
+#define record_source_user_candidates(...) ((void)0)
+#define collect_user_candidates(users) 1
+#define poords4_diagnostic_logging(...) (verbose)
+#define wireless_ds4_game_bridge_find_target(pid) (-1)
+static int g_shutdown_requested,g_reader_stop_uncertain,g_lifecycle_reason;
+static int details,verbose,calls,stop_at,arrive_at,fail_at;
+static pid_t g_reader_pid;
+static intptr_t g_reader_args;
+static PoorDS4PadSource g_pad_source;
+''' + control + r'''
+static int lifecycle_should_stop(void){return g_shutdown_requested;}
+static int sleep_interruptible(unsigned delay){
+    assert(!g_quiet_discovery && delay==SOURCE_DISCOVERY_RETRY_US);
+    if(calls==stop_at){g_shutdown_requested=1;g_lifecycle_reason=2;}
+    return g_shutdown_requested;
+}
+int wireless_ds4_remote_reader_start(const int32_t *users,uint32_t count,
+    PoorDS4PadSource *source,pid_t *pid,intptr_t *args){
+    discovery_detail("candidate");
+    ++calls;
+    if(calls==fail_at)return POORDS4_READER_STOP_UNCERTAIN;
+    if(calls!=arrive_at)return -1;
+    *source=(PoorDS4PadSource){11,0,1,1};*pid=42;*args=77;return 0;
+}
+''' + 'static int '+function(main,'reader_wait_cancelled')+'\nstatic int '+function(main,'start_wireless_reader')+r'''
+int main(void){
+    PoorDS4PadSource source={0};pid_t pid=-1;intptr_t args=0;
+    arrive_at=10001;
+    assert(!start_wireless_reader(&source,&pid,&args,0,0));
+    assert(calls==10001 && details==1 && !g_quiet_discovery && pid==42);
+    calls=details=0;verbose=1;stop_at=50;
+    assert(start_wireless_reader(&source,&pid,&args,0,0)<0);
+    assert(calls==50 && details==50 && reader_wait_cancelled() && !g_quiet_discovery);
+    g_lifecycle_reason=4;assert(!reader_wait_cancelled());
+    g_shutdown_requested=verbose=calls=details=0;fail_at=2;
+    assert(start_wireless_reader(&source,&pid,&args,0,0)<0);
+    g_shutdown_requested=1;g_lifecycle_reason=2;
+    assert(g_reader_stop_uncertain && !reader_wait_cancelled() && !g_quiet_discovery);
+    return 0;
+}
+'''
+        with tempfile.TemporaryDirectory() as tmp:
+            c, exe = Path(tmp) / "wait.c", Path(tmp) / "wait.exe"
+            c.write_text(program)
+            subprocess.run([os.environ.get("POORDS4_HOST_CC", "gcc"), "-std=c11", "-O2",
+                            "-I", str(payload), str(c), "-o", str(exe)], check=True)
+            subprocess.run([str(exe)], check=True, timeout=10)

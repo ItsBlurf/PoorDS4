@@ -13,7 +13,7 @@
 typedef struct {
     uint32_t buttons;
     uint8_t left, right, l2, r2, touch, reset_held;
-    uint8_t needs_release, simulated, count, fed;
+    uint8_t needs_release, simulated, count, fed, await_menu_sample;
     uint32_t last_sequence;
     unsigned missed, write_failures;
     uint64_t timestamp;
@@ -73,7 +73,8 @@ static inline GameFocusSlot
 game_focus_release_mask(const GameFocusSlot *s, int shortcut)
 {
     GameFocusSlot mask = {.buttons=s->buttons, .left=s->left, .right=s->right,
-                          .l2=s->l2, .r2=s->r2, .touch=s->touch};
+                          .l2=s->l2, .r2=s->r2, .touch=s->touch,
+                          .await_menu_sample=s->await_menu_sample};
     if (shortcut && s->reset_held) {
         mask.buttons |= 0xf00u;
         mask.l2 = mask.r2 = 1;

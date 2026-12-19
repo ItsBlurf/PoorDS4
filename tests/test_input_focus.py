@@ -130,11 +130,25 @@ int main(void) {
     tick(7,0); CHECK(neutral() && writes==before+1);
     tick(7,0); CHECK(writes==before+1);
     tick(app,0); CHECK(neutral());
-    tick(app,1); CHECK(!memcmp(&input,&packet,sizeof(input)));
+    /* No new sample during the entire menu. Keep held controls masked. */
+    tick(app,1); CHECK(neutral());
+    tick(app,1); CHECK(!packet.buttons && packet.leftStick.y==128 &&
+                       !packet.analogButtons.l2 && !packet.touchData.fingers);
+    make_neutral_connected_pad(&input); tick(app,1);
+    input=held; tick(app,1); CHECK(!memcmp(&input,&packet,sizeof(input)));
     reader_error=-1; write_error=-1;
     tick(7,0); CHECK(!memcmp(&input,&packet,sizeof(input)));
     write_error=0; tick(7,0); CHECK(neutral());
-    reader_error=0; tick(app,1); CHECK(!memcmp(&input,&packet,sizeof(input)));
+    reader_error=0; tick(app,1); CHECK(neutral());
+    make_neutral_connected_pad(&input); tick(app,1);
+    input=held; tick(app,1); CHECK(!memcmp(&input,&packet,sizeof(input)));
+    /* The system hides the last menu press. Later buttons stay independent. */
+    make_neutral_connected_pad(&input); tick(7,1);
+    input.buttons=0x80000000u; tick(7,1); CHECK(neutral());
+    input.buttons=0x4000; tick(app,1); CHECK(neutral());
+    input.buttons|=0x20; tick(app,1); CHECK(packet.buttons==0x20);
+    input.buttons=0; tick(app,1);
+    input=held; tick(app,1); CHECK(!memcmp(&input,&packet,sizeof(input)));
     input.buttons|=0x80000000u; tick(app,1); CHECK(neutral());
     input.buttons&=0x7fffffffu; tick(app,1); CHECK(!memcmp(&input,&packet,sizeof(input)));
     CHECK(lookups==1 && polls==loop_count);

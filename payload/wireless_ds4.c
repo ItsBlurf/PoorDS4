@@ -48,6 +48,17 @@
 
 extern void poords4_log(const char *format, ...);
 #define klog_printf poords4_log
+
+/* Only the single supervisor thread scans for controllers. Keep errors,
+ * source selection and regular status messages independent of this flag. */
+static int g_quiet_discovery;
+void
+wireless_ds4_quiet_discovery(int quiet)
+{
+    g_quiet_discovery = quiet;
+}
+#define discovery_detail(...) do { if (!g_quiet_discovery) klog_printf(__VA_ARGS__); } while (0)
+
 #define POORDS4_REMOTE_PAD_CAPACITY 256u
 #define POORDS4_GAME_BRIDGE_FW_0602 UINT32_C(0x06020004)
 #define POORDS4_GAME_BRIDGE_FW_0860 UINT32_C(0x08600004)
@@ -425,7 +436,7 @@ get_lib(pid_t pid, const char *name, uint32_t *handle)
         snprintf(sprx, sizeof(sprx), "%s.sprx", name);
         ret = kernel_dynlib_handle(pid, sprx, handle);
     }
-    klog_printf("[WirelessDS4] dynlib_handle(%s) -> ret=%d handle=0x%x\n",
+    discovery_detail("[WirelessDS4] dynlib_handle(%s) -> ret=%d handle=0x%x\n",
                 name, ret, *handle);
     return (*handle != 0) ? 0 : -1;
 }
@@ -556,7 +567,7 @@ pt_call(pid_t pid, intptr_t fn, intptr_t trap_rip,
         return -1;
     }
     int64_t retval = (int64_t)regs.r_rax;
-    klog_printf("[WirelessDS4] pt_call: fn=0x%lx rip=0x%lx rax=0x%lx\n",
+    discovery_detail("[WirelessDS4] pt_call: fn=0x%lx rip=0x%lx rax=0x%lx\n",
                 fn, (uint64_t)regs.r_rip, (uint64_t)retval);
 
     sys_ptrace(PT_SETREGS, pid, (caddr_t)&saved, 0);
@@ -3174,11 +3185,11 @@ wireless_ds4_remote_reader_start(
     }
     target = pids[0];
 
-    klog_printf(
+    discovery_detail(
         "[PoorDS4] reader start: PT_ATTACH pid=%d users=%u "
         "process_matches=%zu\n", target, user_count, count);
     for (size_t process_index = 0; process_index < count; ++process_index)
-        klog_printf("[PoorDS4] reader process[%zu]=%d\n",
+        discovery_detail("[PoorDS4] reader process[%zu]=%d\n",
                     process_index, pids[process_index]);
     if (sys_ptrace(PT_ATTACH, target, 0, 0) != 0) {
         klog_printf("[PoorDS4] reader start: attach failed errno=%d\n",
@@ -3268,7 +3279,7 @@ wireless_ds4_remote_reader_start(
     intptr_t libpad_base = libpad_h
         ? kernel_dynlib_mapbase_addr(target, libpad_h) : 0;
 
-    klog_printf("[PoorDS4] reader symbols: get=0x%lx open=0x%lx "
+    discovery_detail("[PoorDS4] reader symbols: get=0x%lx open=0x%lx "
                 "close=0x%lx isds4=0x%lx deviceid=0x%lx "
                 "deviceinfo=0x%lx "
                 "read=0x%lx sleep=0x%lx pthread=0x%lx detach=0x%lx "
@@ -3323,7 +3334,7 @@ wireless_ds4_remote_reader_start(
         }
         if (source_report_fd >= 0)
             close(source_report_fd);
-        klog_printf(
+        discovery_detail(
             "[PoorDS4] source firmware report=%s open=%d "
             "fingerprint_mask=0x%02x\n",
             source_report_path, source_report_fd >= 0,
@@ -3372,7 +3383,7 @@ wireless_ds4_remote_reader_start(
     if (fn_setfocus)
         setfocus_result = pt_call(target, fn_setfocus, trap_mem,
                                   1, 0, 0, 0, 0, 0);
-    klog_printf(
+    discovery_detail(
         "[PoorDS4] reader context fw=0x%08x privilege=0x%llx "
         "login_user=0x%llx focus=0x%llx\n",
         firmware,
@@ -3407,7 +3418,7 @@ wireless_ds4_remote_reader_start(
     pid_t owner_pid = getpid();
     int64_t owner_probe = pt_call(
         target, fn_kill, trap_mem, (uint32_t)owner_pid, 0, 0, 0, 0, 0);
-    klog_printf(
+    discovery_detail(
         "[PoorDS4] reader owner liveness pid=%d probe=0x%llx\n",
         owner_pid, (unsigned long long)(uint64_t)owner_probe);
     if (owner_probe != 0)
@@ -3553,7 +3564,7 @@ wireless_ds4_remote_reader_start(
             /* On retail 11.60 this API returns a positive handle-derived
              * value (for example 0x030d0301), not the literal boolean 1. */
             int api_identity = is_ds4 > 0;
-            klog_printf(
+            discovery_detail(
                 "[PoorDS4] source candidate user=0x%08x index=%d "
                 "handle=0x%08x is_ds4=0x%08x opened=%d "
                 "connected=%d vid=0x%04x pid=0x%04x "
@@ -3580,11 +3591,11 @@ wireless_ds4_remote_reader_start(
                 (uint32_t)device_id_result, (uint32_t)device_id,
                 (uint32_t)device_info_result, device_info_copy,
                 device_vendor, device_product);
-            if (device_info_copy == 0) {
+            if (!g_quiet_discovery && device_info_copy == 0) {
                 for (unsigned byte = 0; byte < 64; ++byte)
-                    klog_printf("%02x", device_info[byte]);
+                    discovery_detail("%02x", device_info[byte]);
             }
-            klog_printf("\n");
+            discovery_detail("\n");
             /* A connected ScePadData sample proves that a handle is live, not
              * that it belongs to a DS4. RC22 treated every live 12.40 handle
              * as a DS4, so a DualSense connected first won enumeration. Only
@@ -3669,7 +3680,7 @@ wireless_ds4_remote_reader_start(
         source_controller_probe[10] <= 8u &&
         source_connected > 0 && source_device_class >= 0 &&
         source_device_class <= 32;
-    klog_printf(
+    discovery_detail(
         "[PoorDS4] source controller-info ABI=%d call=0x%08x "
         "copy=%d touch=%ux%u connection=%u connected=%d class=%d\n",
         g_source_controller_info_runtime_abi,

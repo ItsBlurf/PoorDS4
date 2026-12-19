@@ -24,6 +24,7 @@ typedef struct {
     int32_t ds4_connected;
 } PoorDS4PadSource;
 
+void wireless_ds4_quiet_discovery(int quiet);
 int wireless_ds4_remote_reader_start(
     const int32_t *user_ids, uint32_t user_count,
     PoorDS4PadSource *out_source, pid_t *out_pid,
