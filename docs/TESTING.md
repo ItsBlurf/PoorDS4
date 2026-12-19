@@ -63,6 +63,33 @@ gameplay testing. Report that remaining scope alongside the test result.
 
 ## v0.3.0-beta.1 coverage
 
+### R52 launch timing
+
+R52 waits 10 seconds after detecting Risk of Rain 2 (`PPSA06516`) before
+its first setup attempt. The original 1.5-second wait remains for all
+other titles. Discovery, stop requests and the existing retry limits
+remain in effect.
+
+On 11.60, the game received DS4 input when started before PoorDS4 and
+after switches from FC 26, Silksong and Spider-Man 2. Both the ordinary
+pad and the disconnected accessory were checked. Earlier builds sometimes
+succeeded with the original timing too. These checks support a timing
+workaround and do not establish the underlying cause of the allocation
+failure. A cold boot after a full console restart was not tested.
+
+One DS4 supplied input to all ten games listed in the
+[compatibility guide](FIRMWARE_SUPPORT.md). The live reset used a
+diagnostic request. Physical co-op remains unverified. All 33 tests
+passed on Windows and Linux. All 13 compiled controller functions
+matched R51. No stick thresholds changed.
+
+All twelve game switches completed cleanup. Spider-Man 2 reported one
+cumulative read miss. The counter stayed at one through 2,400 accepted
+and forwarded frames. No sampled health report showed a stale frame,
+failed write or lease expiration. An isolated PS5 model tested 500,000
+startup decisions, including interruption and unrelated title IDs.
+The PC stress run also covered 50,000 randomized menu sequences.
+
 ### R51 follow-up
 
 On firmware 11.60 with only a DualSense connected, the bridge waited
@@ -83,7 +110,8 @@ only one of two players lost valid menu input.
 All 13 copied reader and game functions matched R50 byte for byte.
 Changes to menu handling run in the supervisor. Recorded layouts
 matched R50 in 160 routing checks and 3,840 controller information
-responses. Live DS4 gameplay was not repeated on R51.
+responses. Later live DS4 checks on R51 showed that Risk of Rain 2
+occasionally needed to be open before starting the bridge.
 
 ### R50 live PS5 checks
 

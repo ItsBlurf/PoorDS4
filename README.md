@@ -68,10 +68,11 @@ Gameplay coverage varies by title.
 | Elden Ring, PRAGMATA, Resident Evil Requiem | The bridge followed each game switch and delivered input. |
 | Marvel's Spider-Man 2, Grand Theft Auto VI | Reads continued in both games. Spider-Man 2 recovered from one missed controller snapshot. |
 
-The current build (R51) passed PS5 startup and shutdown checks with
-only a DualSense connected. It also passed isolated PS5 tests for menu
-returns and up to four modeled players. Live R51 gameplay, physical
-multiplayer and controller swaps still need testing.
+R52 repeated the ten-game input checks with one wireless DS4. For
+Risk of Rain 2 (`PPSA06516`), allow extra time at launch. PoorDS4 waits
+10 seconds after detecting this title before setting up the controller.
+Other games keep the usual 1.5-second wait. Physical multiplayer and
+live DualSense swaps still need testing.
 
 ### Compatibility limits
 

@@ -50,9 +50,11 @@ the included usage guide before reloading.
 
 ## Tested on PS5
 
-The current build (R51) passed live startup and shutdown with only a
-DualSense connected. The ten game layouts below passed replay tests.
-R51 still needs a live DS4 gameplay check.
+On firmware 11.60, R52 delivered input to all ten titles below with one
+wireless DS4. Risk of Rain 2 (`PPSA06516`) now gets more time to start.
+It received input when already open and after switches from FC 26,
+Silksong and Spider-Man 2. Startup times vary and polling can take a few
+extra seconds. Other games keep their previous startup timing.
 
 On the earlier R50 build, one DS4 delivered input to ten games on firmware
 11.60. The same beta stayed active across nine game switches. These
@@ -69,9 +71,9 @@ checks covered startup, controller reads and recovery.
 
 ## Automated testing and limits
 
-- Isolated R51 tests on PS5 passed 19,040 menu transitions, two million
+- Isolated R52 tests on PS5 passed 19,040 menu transitions, two million
   controller reads, 21,120 join configurations and 69,120 recovery cycles.
-- All 32 tests passed on Windows and Linux. The missed-read test covered
+- All 33 tests passed on Windows and Linux. The missed-read test covered
   3,602 cases. See `docs/TESTING.md` in the ZIP for the full results.
 - The shortcut and up to four players were tested with modeled controllers.
   Physical co-op, live DualSense swaps, other firmware and Stellar Blade's

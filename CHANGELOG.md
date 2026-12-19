@@ -2,6 +2,9 @@
 
 ## v0.3.0-beta.1
 
+- Give Risk of Rain 2 (`PPSA06516`) 10 seconds after detection before
+  controller setup. This addresses an intermittent startup problem.
+  The wait remains interruptible during game changes or shutdown.
 - Guard held input on menu return when controller reports were missing
   or reserved for the system. Each player resumes independently.
 - Report normal shutdown if stopped while waiting for the first DS4.

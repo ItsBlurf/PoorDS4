@@ -29,9 +29,11 @@ in [issue #52](https://github.com/ItsBlurf/PoorDS4/issues/52). The
 reports working digital controls on 11.60. Neither NBA 2K27 nor Stellar
 Blade was available for the live beta run.
 
-R51 passed live startup and shutdown with a DualSense only. The ten
-recorded game layouts passed replay checks. A physical DS4 was unavailable
-for new gameplay checks with R51.
+R52 repeated the ten game checks below on firmware 11.60 using one
+wireless DS4. Earlier builds sometimes missed Risk of Rain 2 at launch.
+Only `PPSA06516` now gets a longer startup wait. A different edition or
+an unknown title ID retains the usual timing. See [R52 test coverage](TESTING.md)
+for the launch orders and limitations.
 
 ### Earlier R50 beta results on firmware 11.60
 
