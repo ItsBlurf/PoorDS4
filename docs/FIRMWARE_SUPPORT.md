@@ -21,13 +21,13 @@ match. Structural discovery can recognize other compatible layouts, but a
 firmware number alone does not establish support. Unknown or inconsistent
 layouts are reported rather than assumed compatible.
 
-## v0.3.0-beta.1
+## v0.3.0
 
 The NBA 2K27 workaround is limited to `PPSA35889`, the edition identified
 in [issue #52](https://github.com/ItsBlurf/PoorDS4/issues/52). The
 [original fork](https://github.com/carnagexix/nba2k27-fix/blob/c124508a3b6e1e61058a3c0186583da56dd467e6/README.md)
 reports working digital controls on 11.60. Neither NBA 2K27 nor Stellar
-Blade was available for the live beta run.
+Blade was available for the R52 run.
 
 R52 repeated the ten game checks below on firmware 11.60 using one
 wireless DS4. Earlier builds sometimes missed Risk of Rain 2 at launch.
@@ -35,9 +35,9 @@ Only `PPSA06516` now gets a longer startup wait. A different edition or
 an unknown title ID retains the usual timing. See [R52 test coverage](TESTING.md)
 for the launch orders and limitations.
 
-### Earlier R50 beta results on firmware 11.60
+### Earlier R50 results on firmware 11.60
 
-The same beta process delivered input to ten games across nine switches.
+A single R50 process delivered input to ten games across nine switches.
 One physical DS4 was connected. Both reports for each game showed the same
 title, controller handle and an active reader. All ten titles used the
 default connection policy. The first two counts include all sampled
@@ -66,17 +66,17 @@ paired checks.
 
 RC10 had previously passed startup checks on the same ten titles. A player
 also confirmed Silksong gameplay on RC10. See [testing](TESTING.md) for
-the beta's menu, recovery and controller checks.
+the menu, recovery and controller checks.
 
 ### Still needs testing
 
 - NBA 2K27 gameplay, including stick clicks, and the Stellar Blade button
   remapping screen. The NBA workaround is limited to the ID shown above.
 - Physical co-op with multiple DS4s or guest profiles, different orders
-  of connection and live DualSense-to-DS4 swaps on this beta. Automated checks
+  of connection and live DualSense-to-DS4 swaps on this release. Automated checks
   use up to four modeled controllers.
 - Need for Speed Unbound. Two earlier captures showed the accessory
-  opening before the standard pad. The beta passed both replays, but the
+  opening before the standard pad. R52 passed both replays, but the
   original records did not identify the game.
 - PC5, Playden, individual Wine titles and games that replace their
   launcher with a different executable. The layout tests cover specific

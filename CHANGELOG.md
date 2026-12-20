@@ -1,6 +1,8 @@
 # Changelog
 
-## v0.3.0-beta.1
+## v0.3.0
+
+Changes since [v0.2.0](https://github.com/ItsBlurf/PoorDS4/releases/tag/v0.2.0).
 
 - Give Risk of Rain 2 (`PPSA06516`) 10 seconds after detection before
   controller setup. This addresses an intermittent startup problem.
@@ -11,12 +13,6 @@
 - Reduce repeated discovery logs while preserving detection speed and
   optional detailed logging.
 
-This prerelease includes the controller, menu, recovery and launcher
-changes described under RC10 below.
-
-- Verified R50 startup and controller reads in [ten games](docs/FIRMWARE_SUPPORT.md)
-  on firmware 11.60 with one DS4, nine game switches and an in-game reset.
-  See [test coverage](docs/TESTING.md) for observed limits and modeled tests.
 - Adapt carnagexix's NBA 2K27 workaround for `PPSA35889` in both controller
   information calls. Retain RC10 behavior elsewhere and for unknown native
   connection types on otherwise valid responses.
@@ -24,11 +20,6 @@ changes described under RC10 below.
   Add regression checks for both players, native input and error responses.
 - Expand the bug form with menu timing, return behavior and runtime details.
   See [attribution](NOTICE.md) and [release notes](RELEASE_NOTES.md).
-
-## v0.2.1-rc10 (local candidate)
-
-Changes since [v0.2.0](https://github.com/ItsBlurf/PoorDS4/releases/tag/v0.2.0).
-See the [release notes](RELEASE_NOTES.md) for upgrade instructions and limits.
 
 ### Controller selection and recovery
 
@@ -61,8 +52,7 @@ See the [release notes](RELEASE_NOTES.md) for upgrade instructions and limits.
 - Reject stale status data and warn about incomplete shutdown. Rotate
   session summaries and distinguish reader counters from game counters.
 - Earlier candidates added forwarding and diagnostics for ordinary
-  vibration commands. Physical DS4 rumble remains unresolved. RC10
-  leaves the RC9 vibration implementation unchanged.
+  vibration commands. Physical DS4 rumble remains unresolved.
 
 ## v0.2.0 — 21 October 2026
 

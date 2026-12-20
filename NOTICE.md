@@ -47,7 +47,7 @@ to PoorDS4 by [leolobato](https://github.com/ItsBlurf/PoorDS4/pull/60)
 ### Compatibility reports
 
 These reports informed the test cases and open compatibility questions.
-A report here does not imply the reporter tested this beta.
+A report here does not imply the reporter tested this release.
 
 - [sammy00007, #62](https://github.com/ItsBlurf/PoorDS4/issues/62)
   and [yayo1702, #12](https://github.com/ItsBlurf/PoorDS4/issues/12#issuecomment-5775029011)

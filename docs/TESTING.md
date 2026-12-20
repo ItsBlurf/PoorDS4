@@ -61,7 +61,11 @@ and motor delivery require their own field evidence.
 Changes with those software/runtime checks complete can still need broader
 gameplay testing. Report that remaining scope alongside the test result.
 
-## v0.3.0-beta.1 coverage
+## v0.3.0 coverage
+
+The live observations below identify the test build used for each run.
+The stable version changes the version string from R52 and keeps the
+same controller implementation.
 
 ### R52 launch timing
 
@@ -117,7 +121,7 @@ occasionally needed to be open before starting the bridge.
 
 One wireless DS4 on firmware 11.60 served [ten games](FIRMWARE_SUPPORT.md)
 in a single R50 session. The previous build exited cleanly before the
-beta started. Paired status reports confirmed a stable bridge, advancing
+R50 build started. Paired status reports confirmed a stable bridge, advancing
 reader timestamps, published packets and matching calls for every game.
 The input APIs used by each game matched its RC10 observations.
 
@@ -138,7 +142,7 @@ The input APIs used by each game matched its RC10 observations.
   failures, bridge health failures or input lease expirations. A feedback
   cleanup code of `-3` after exit means the old game mapping was gone.
 - **Early samples.** Disconnected counts in FC 26 (16), TEKKEN 8 (3) and
-  Spider-Man 2 (6) stayed flat between reports. Both RC10 and the beta
+  Spider-Man 2 (6) stayed flat between reports. Both RC10 and R50
   reproduced this pattern when queried before the first DS4 packet.
   The live counters cannot pinpoint when those early samples occurred.
 - **Missed read.** Spider-Man 2 recorded one cumulative miss at 3,000
@@ -155,9 +159,9 @@ ELF layout checks and both copied-code audits passed. The reader and
 ten of the twelve game callbacks matched RC10 byte for byte. Only the
 two controller information callbacks changed among those functions.
 
-The packaged RC10 and beta callbacks ran on Linux with modeled system
+The packaged RC10 and R50 callbacks ran on Linux with modeled system
 calls. Both passed 160 routing checks and returned the same metadata
-digest over 3,840 responses from the ten RC10 layouts and the beta Risk
+digest over 3,840 responses from the ten RC10 layouts and the R50 Risk
 of Rain 2 layout. Elden Ring used the later handle observed after startup.
 A separate comparison covered 4,960 steady samples after varying the
 number of early reads from zero to 30 across five input APIs. The reader
@@ -187,7 +191,7 @@ native value. The two branches have not been isolated in gameplay.
 [RC47](https://github.com/ItsBlurf/PoorDS4/commit/c2919702086b4c36ef927762f07c33183fb8fb0f)
 introduced the forced value alongside extended controller information
 and other changes. The [Stellar Blade report](https://github.com/ItsBlurf/PoorDS4/issues/14)
-does not isolate which change prevented the remapping crash. The beta
+does not isolate which change prevented the remapping crash. PoorDS4
 keeps that game's metadata intact. Before broadening the policy, verify
 the following with physical controllers.
 

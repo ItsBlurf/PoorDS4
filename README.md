@@ -4,7 +4,7 @@ Play native PS5 games and homebrew with a wireless DualShock 4 (DS4).
 Start PoorDS4 once on your PS5. It follows you between games and keeps
 each player's input separate, including when a DualSense is connected.
 
-**New in v0.3.0-beta.1** — Browse Control Center without moving your
+**New in v0.3.0** — Browse Control Center without moving your
 character, switch from DualSense to DS4 on the same profile and refresh
 controller detection without closing the game.
 
@@ -18,9 +18,9 @@ controller detection without closing the game.
 
 You need a PS5 set up for homebrew with a working ELF loader and the
 [required runtime support](docs/FIRMWARE_SUPPORT.md). Back up important
-saves before testing a prerelease.
+saves before switching versions.
 
-1. Download `PoorDS4-v0.3.0-beta.1.zip` and extract it. If PoorDS4 is already
+1. Download `PoorDS4-v0.3.0.zip` and extract it. If PoorDS4 is already
    running, save your progress, close the game and use the previous
    build's stop helper. Verify shutdown before continuing.
 2. Connect the DS4 to the PS5 and choose the profile that will play.
@@ -54,34 +54,27 @@ Run one bridge at a time. Use the matching helpers from the same build.
 [Usage and recovery](docs/USAGE.md) explains how to check shutdown and
 which files to share if something goes wrong.
 
-## What we tested
+## Compatibility
 
-On PS5 firmware 11.60, the earlier R50 beta delivered input to **ten games**
-across nine switches. These checks covered startup and controller reads.
-Gameplay coverage varies by title.
+On firmware 11.60, one wireless DS4 delivered input to all ten games
+below across 12 game switches. These checks used the R52 test build.
+The stable release uses the same controller code.
 
-| Games | Observed with the beta |
-| --- | --- |
-| Risk of Rain 2 | Input resumed after Control Center. An in-game reset kept the controller assigned. |
-| Hollow Knight: Silksong | The standard gamepad received input and the accessory port stayed neutral. |
-| EA SPORTS FC 26, TEKKEN 8, Split Fiction | The DS4 stayed assigned and the games kept reading input. |
-| Elden Ring, PRAGMATA, Resident Evil Requiem | The bridge followed each game switch and delivered input. |
-| Marvel's Spider-Man 2, Grand Theft Auto VI | Reads continued in both games. Spider-Man 2 recovered from one missed controller snapshot. |
+- Risk of Rain 2, Hollow Knight: Silksong, EA SPORTS FC 26 and TEKKEN 8
+- Split Fiction, Elden Ring and PRAGMATA
+- Resident Evil Requiem, Marvel's Spider-Man 2 and Grand Theft Auto VI
 
-R52 repeated the ten-game input checks with one wireless DS4. For
-Risk of Rain 2 (`PPSA06516`), allow extra time at launch. PoorDS4 waits
-10 seconds after detecting this title before setting up the controller.
-Other games keep the usual 1.5-second wait. Physical multiplayer and
-live DualSense swaps still need testing.
+**Risk of Rain 2** (`PPSA06516`) now gets 10 seconds to load after detection
+before controller setup begins. Other games keep the 1.5-second wait.
 
-### Compatibility limits
+**DS4 vibration remains unavailable.** Physical multiplayer and live
+DualSense swaps need more testing. Automated tests cover up to four players.
 
-- **NBA 2K27** uses the workaround automatically on `PPSA35889` only.
-  Other titles keep the previous behavior. NBA gameplay, Stellar Blade's
-  remapping menu and Need for Speed Unbound still need live beta checks.
+- **NBA 2K27** includes an experimental fix for unresponsive buttons on
+  `PPSA35889` only. NBA gameplay, Stellar Blade's
+  remapping menu and Need for Speed Unbound still need live checks.
 - PC5, Playden, individual Wine games and collections that change
   executables can behave differently after the launcher closes.
-- Expect no DS4 rumble. The DS4 lacks DualSense haptics and adaptive triggers.
 
 See [game IDs and firmware support](docs/FIRMWARE_SUPPORT.md) and
 [the test results](docs/TESTING.md) for details.
