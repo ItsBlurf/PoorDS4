@@ -5,7 +5,7 @@ stop helpers, guides and checksums.
 
 ## What's new since v0.2.0
 
-- **PS5 menus.** Browse Control Center or Home without moving your character.
+- **PS5 menus.** Browse Control Center or Home without controlling your game.
   Release held buttons and center the sticks before returning to play.
 - **Switching controllers.** Switch from DualSense to DS4 on the same
   profile. PoorDS4 can now clear a reconnect prompt without closing the game.
@@ -20,7 +20,7 @@ stop helpers, guides and checksums.
   a second executable and more apps using PC5, Playden or Wine.
 - **NBA 2K27.** An experimental workaround targets `PPSA35889` when sticks
   respond but buttons do nothing. The [original fork](https://github.com/carnagexix/nba2k27-fix)
-  reported success on 11.60. This version still needs gameplay confirmation.
+  reported success on 11.60.
 - **Diagnostics.** Reports retain the game ID and controller port details.
   Waiting for a DS4 produces fewer logs. Stopping during that wait now
   reports a normal shutdown.
@@ -52,6 +52,16 @@ include the game ID and version, firmware, controller order and last working
 PoorDS4 build. Run `PoorDS4-status.elf` while the problem is visible. Remove
 account IDs, console addresses and other private details before sharing
 the report and relevant log excerpt.
+
+## Contributors
+
+Thanks to everyone who helped shape v0.3.0.
+
+- [jazscale (PR #50)](https://github.com/ItsBlurf/PoorDS4/pull/50) for improving controller detection when a launcher starts a second executable.
+- [leolobato (PR #60)](https://github.com/ItsBlurf/PoorDS4/pull/60) for improving compatibility with PC5, Playden and Wine apps.
+- [carnagexix](https://github.com/carnagexix/nba2k27-fix) for finding and testing the NBA 2K27 button workaround.
+- [bornaradusin](https://github.com/bornaradusin/PoorDS4) for showing how to test both ways games request controller information.
+- [bobrass (PR #51)](https://github.com/ItsBlurf/PoorDS4/pull/51) for improving bug reports about input problems after switching apps.
 
 ## Special thanks
 
