@@ -154,6 +154,18 @@ if '\ngame_rumble_routes_open(' in main:
 if 'GameInputFocus' in session:
     program += '\n#include "game_input_focus.h"\n'
     program += 'static void release_stale_game_inputs(GameInputFocus *f,pid_t pid,intptr_t a){(void)f;(void)pid;(void)a;}\n'
+# DualShock 4 rumble: a session that ends must stop the motors, once.
+rumble_stop = 'ds4_rumble_feed(' in session
+program += 'static int ds4_rumble_stops;\n'
+if rumble_stop:
+    program += ('static void ds4_rumble_feed(const PoorDS4GameRumbleRelay *routes,'
+                'const PoorDS4GameBridgeStatus *status,uint64_t now)'
+                '{(void)status;(void)now;ds4_rumble_stops+=!routes;}\n')
+program += '#define DS4_RUMBLE_STOPS %d\n' % rumble_stop
+if 'release_ended_input(' in session:
+    program += 'static void release_ended_input(unsigned slot,ScePadData *pad){(void)slot;(void)pad;}\n'
+if 'ds4_rumble_holds_relay(' in session:
+    program += 'static int ds4_rumble_holds_relay(uint64_t now){(void)now;return 0;}\n'
 program += 'static unsigned '+session
 program += r'''
 static void setup(void){
@@ -231,6 +243,7 @@ static int exec_session(void){
  CHECK(title_saved);
  CHECK(!strcmp(game_session_end_reason_name(reason),"game_image_changed"));
  CHECK(!rumble_close_calls && !update_calls && !remove_calls && !quiesce_calls && close_calls==1);
+ CHECK(ds4_rumble_stops==DS4_RUMBLE_STOPS);
  return 0;
 }
 static int refresh_cleanup(void){

@@ -26,6 +26,18 @@ transfers. It covers the following behavior.
   shutdown and close-failure handling, plus bounded V1/V2 discovery status reads.
 - Trigger request/query guards and concurrent per-player cache publication.
 - Active DS4 vibration routing, menu suppression and old requests during recovery.
+- Optional [rumble](RUMBLE.md) against a modeled Bluetooth chip: report layout and
+  CRC, finding the pad's link and control channel, two pads, reconnects, a
+  DualSense in the DS4's place, the microphone turned on and off at any moment,
+  stuck, missing or unknown hardware, and motors stopped on menus, session end and
+  shutdown. Every case fails if a transfer is cancelled or the chip is closed while
+  one is pending. The model does not show how a real chip or the system's driver
+  reacts.
+- Optional haptics against a modeled game whose blocks end at a page that cannot be
+  read: block lengths, other audio formats, the question whether the pad has
+  haptics, the strength file, the motor test, and proportion on modeled motors.
+  `check_ds4_haptics.py --elf payload/PoorDS4.elf` runs the machine code of a built
+  payload instead of a host build of the hook.
 - Incomplete joins, player reassignment, secondary withdrawal and lost writes.
 - Reset rearming, stale supervisor identities and malformed development settings.
 - Partial setup failures, ownership changes and interrupted report replacement.

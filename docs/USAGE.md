@@ -76,6 +76,13 @@ log, `nonzero_ack` counts acknowledged commands with motor strength and
 `short_pulses` counts short requests recovered between polls. A native
 acknowledgment cannot confirm physical movement.
 
+### Experimental rumble
+
+Off by default. PoorDS4 can write a game's vibration to the DS4 over Bluetooth,
+and turn the haptic effects that many games play for a DualSense into ordinary
+rumble. This can stop every controller until the console is restarted. See
+[DS4 rumble](RUMBLE.md) for the risks and how to turn it on.
+
 ## Diagnostics
 
 Send the matching build of `PoorDS4-status.elf` to export a bounded report.
