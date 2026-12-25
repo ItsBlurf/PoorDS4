@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased
+
+Everything here is experimental and off by default. It was tested on one
+console (13.60, chip `1286:2059`, first model DS4) with GTA VI. See
+[usage](docs/USAGE.md#experimental-bluetooth-rumble) for the risks and limits.
+
+- DS4 vibration. With an empty file `/data/poords4/ds4-rumble`, PoorDS4 writes
+  the game's ordinary two-motor vibration to the DS4 over the console's own
+  Bluetooth link. The pad is asked which channel takes its commands, and its
+  microphone setting, light bar and input rate stay as they are. When the pad
+  stops answering during the test at the start, rumble turns itself off.
+- DualSense haptics as DS4 vibration. With a file `/data/poords4/ds4-haptics` as
+  well, the haptic audio that a game plays for a DualSense is turned into the
+  DS4's two motor speeds. Lasting effects fade, so that hits stand out. A game
+  that asks whether its pad has haptics, as GTA VI does, is told that it has,
+  while the DS4 is its only pad.
+- The haptics file may hold a strength from 0 to 100; without a number it is 25.
+  It can be changed while a game runs, and the screen confirms it. The word
+  `test` starts a test of both motors.
+- While this is on, a DS4 that stops sending input gives the game a pad with
+  nothing pressed, instead of its last input for as long as the system repeats
+  it.
+
 ## v0.3.0
 
 Changes since [v0.2.0](https://github.com/ItsBlurf/PoorDS4/releases/tag/v0.2.0).

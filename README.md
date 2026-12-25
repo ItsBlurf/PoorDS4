@@ -67,8 +67,11 @@ The stable release uses the same controller code.
 **Risk of Rain 2** (`PPSA06516`) now gets 10 seconds to load after detection
 before controller setup begins. Other games keep the 1.5-second wait.
 
-**DS4 vibration remains unavailable.** Physical multiplayer and live
-DualSense swaps need more testing. Automated tests cover up to four players.
+**DS4 vibration is off by default.** An experimental option turns it on. It was
+tested on one console only and can stop all controllers until a restart, so read
+[its risks](docs/USAGE.md#experimental-bluetooth-rumble) first.
+Physical multiplayer and live DualSense swaps need more testing. Automated
+tests cover up to four players.
 
 - **NBA 2K27** includes an experimental fix for unresponsive buttons on
   `PPSA35889` only. NBA gameplay, Stellar Blade's

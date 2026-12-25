@@ -343,6 +343,10 @@ poll_system_state_status(void)
     }
 }
 
+/* Optional DualShock 4 rumble, ds4_rumble.h */
+static void ds4_rumble_quit(void);
+static void ds4_rumble_idle(void);
+
 static int
 lifecycle_should_stop(void)
 {
@@ -389,6 +393,8 @@ lifecycle_should_stop(void)
         g_lifecycle_reason = LIFECYCLE_REASON_STOP_FILE;
         g_shutdown_requested = 1;
     }
+    if (g_shutdown_requested)
+        ds4_rumble_quit();
     return g_shutdown_requested != 0;
 }
 
@@ -399,6 +405,7 @@ sleep_interruptible(unsigned microseconds)
         if (lifecycle_should_stop())
             return -1;
         unsigned slice = microseconds > 100000u ? 100000u : microseconds;
+        ds4_rumble_idle();
         usleep(slice);
         microseconds -= slice;
     }
@@ -614,6 +621,14 @@ game_bridge_notify(const char *message)
         (uint32_t)result, message ? message : "");
 }
 
+#include "ds4_rumble.h"
+
+static void
+ds4_rumble_idle(void)
+{
+    ds4_rumble_service(g_reader_pid, g_reader_args, monotonic_milliseconds());
+}
+
 typedef enum {
     SESSION_END_STOP_REQUESTED = 0,
     SESSION_END_GAME_EXITED = 1,
@@ -791,6 +806,18 @@ update_game_focus(GameInputFocus *focus, pid_t game_pid, unsigned tick)
                         focus->app_id, focus->neutral_packets, focus->menu_buttons);
         }
     }
+}
+
+/* Only while DualShock 4 rumble is on, which watches that pad's input. */
+static void
+release_ended_input(unsigned reader_slot, ScePadData *pad)
+{
+    if (!ds4_rumble_input_ended(reader_slot))
+        return;
+    ScePadData last = *pad;
+    make_neutral_connected_pad(pad);
+    pad->timestamp = last.timestamp;
+    pad->count = last.count;
 }
 
 static int
@@ -1388,8 +1415,8 @@ run_game_session(pid_t reader_pid, intptr_t reader_args,
         /* Stop effects while the system UI owns input. A fresh game command
          * is required after the menu closes, even across an outstanding ACK. */
         uint64_t rumble_now=monotonic_milliseconds()*UINT64_C(1000000);
-        if (!last_rumble_tick || rumble_now-last_rumble_tick>=UINT64_C(33000000) ||
-            rumbles[0].muted != (unsigned)focus.blocked) {
+        if ((!last_rumble_tick || rumble_now-last_rumble_tick>=UINT64_C(33000000) ||
+             rumbles[0].muted != (unsigned)focus.blocked) && !ds4_rumble_holds_relay(rumble_now)) {
             for (unsigned i=0; i<POORDS4_MAX_SLOTS; i++) {
                 if (rumbles[i].muted && !focus.blocked)
                     rumbles[i].resume_after = rumble_now + UINT64_C(999999);
@@ -1398,6 +1425,7 @@ run_game_session(pid_t reader_pid, intptr_t reader_args,
             game_rumble_routes_tick(rumbles,rumble_now,game_alive);
             last_rumble_tick=rumble_now;
         }
+        ds4_rumble_feed(rumbles,&last_bridge_status,rumble_now);
         GameFocusSlot *primary = &focus.slots[primary_slot];
         if (read_result != 0 || seq == last_seq)
             primary->missed++;
@@ -1430,6 +1458,8 @@ run_game_session(pid_t reader_pid, intptr_t reader_args,
                 input_frames++;
                 int neutral_for_disconnect = !pad.connected;
                 normalize_ds4_sample(&pad);
+                if (pad.connected && !sim_on_primary)
+                    release_ended_input(0, &pad);
                 int input_changed = have_previous_input &&
                     (pad.buttons != previous_buttons ||
                      pad.leftStick.x > previous_lx + 4 ||
@@ -1823,6 +1853,7 @@ run_game_session(pid_t reader_pid, intptr_t reader_args,
             break;
         }
     }
+    ds4_rumble_feed(NULL,NULL,monotonic_milliseconds()*UINT64_C(1000000));
     if (g_shutdown_requested && end_reason == SESSION_END_STOP_REQUESTED)
         end_reason = SESSION_END_LIFECYCLE;
     int final_image_state = wireless_ds4_game_bridge_image_state(game_pid);
@@ -2278,6 +2309,7 @@ main(void)
     write_supervisor_state("waiting_for_game", -1, 0, 0, 1);
     game_bridge_notify(
         "PoorDS4: wireless DS4 ready; waiting for a PS5 game");
+    ds4_rumble_start();
 
     pid_t launch_candidate_pid = -1;
     uint64_t launch_candidate_since_ms = 0;
@@ -2842,6 +2874,7 @@ main(void)
     }
 
 cleanup:
+    ds4_rumble_stop();
     if (!g_reader_stop_uncertain && !g_skip_remote_cleanup && reader_pid >= 0 && reader_args != 0 &&
         process_alive(reader_pid)) {
         int reader_stop =

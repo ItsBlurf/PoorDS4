@@ -30,6 +30,10 @@ flowchart LR
 | `payload/pad_feedback.h` | Feedback command and status layouts. |
 | `payload/reader_rumble_channel.h` | Source-side feedback transport and handle ownership. |
 | `payload/game_rumble_relay.h` | Per-controller feedback routing. |
+| `payload/ds4_rumble.h` | Optional rumble: picks the DS4 to serve and reads the game's vibration requests while the relay's route is good. |
+| `payload/ds4_bt_writer.h` | Optional rumble: writes them to the pad through the Bluetooth chip. |
+| `payload/haptic_tap_game.h` | Optional haptics, copied into the game: measures the haptic audio, block by block. |
+| `payload/ds4_haptics.h` | Optional haptics: finds the length of a block and turns the measurements into two motor values. |
 | `payload/trigger_effect_state.h` | Validated trigger requests and per-controller cached state. |
 | `payload/game_pad_bridge_status_main.c` | Finite diagnostic export. |
 | `payload/stop_game_pad_bridge_main.c` | Normal owned shutdown request. |

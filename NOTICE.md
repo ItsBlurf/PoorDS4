@@ -92,4 +92,37 @@ Ghostcontrol's history also credits ItsDeidara, da-chemizt, Fsociety,
 Adailton Silva and sonik-br for earlier controller work.
 Ghostcontrol's USB implementations and binaries are outside this release.
 
+The experimental Bluetooth rumble writer (`payload/ds4_bt_writer.h`) is adapted
+from [Raid-evel's ds4-rumble-0.3.0 branch](https://github.com/Raid-evel/PoorDS4/tree/ds4-rumble-0.3.0)
+(1034ddf, GPL-3.0-or-later), including its console findings. That work credits
+AnyPad PS5 by elmonomalvad0 (GPL-3.0-or-later) for the way to the console's
+Bluetooth chip, without including its source, and the PS Developer Wiki
+("DS4-BT") for the output report. That pending transfers must not be cancelled
+was learned from BossQuickDock by ramalhoboss (GPL-3.0), and the Marvell/NXP
+chip's descriptor from an AnyPad fork by brunocdasilva79-dev. The longer input
+reports, and the byte that keeps the microphone on, are described in
+[hbashton's DS4Windows fork](https://github.com/hbashton/DS4Windows),
+[PadForge](https://github.com/hifihedgehog/PadForge) by hifihedgehog and
+[ds4mac](https://github.com/khallmark/ds4mac) by khallmark. The report with every
+setting follows the PS4 traffic that
+[SensePost](https://sensepost.com/blog/2020/dual-pod-shock-emotional-abuse-of-a-dualshock/)
+published, and that the pad's channel numbers differ was seen in a
+[linux-bluetooth trace](https://www.spinics.net/lists/linux-bluetooth/msg42771.html).
+No code of any of these is included, but the check models that descriptor.
+
+That GTA VI plays its haptics only when `sceAudioOut2PortGetState` reports a
+controller on the haptic port is known from the notes of
+[FruityMusic](https://github.com/hadobedo/FruityMusic) by hadobedo
+(GPL-3.0-or-later). No code of it is included.
+
+The experimental haptics (`payload/haptic_tap_game.h`, `payload/ds4_haptics.h`
+and their part of `payload/wireless_ds4.c`) are adapted from the same branch
+(696b2ea and 1034ddf, GPL-3.0-or-later): the hook on
+`sceAudioOut2PortSetAttributes` with its gateway and the handling of an optional
+import, the integer sample conversion, the split into lows for the large motor
+and highs for the small one, the threshold of 9 %, and the rule for effects on
+one side. That work credits
+[KytyPS5 pull request 1397](https://github.com/KytyPS5/KytyPS5/pull/1397) by
+HamsterCL for the idea of splitting the audio into two bands.
+
 PoorDS4 is distributed under GPL-3.0-or-later. See [LICENSE](LICENSE).
