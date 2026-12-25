@@ -26,37 +26,18 @@ transfers. It covers the following behavior.
   shutdown and close-failure handling, plus bounded V1/V2 discovery status reads.
 - Trigger request/query guards and concurrent per-player cache publication.
 - Active DS4 vibration routing, menu suppression and old requests during recovery.
-- Optional Bluetooth rumble against a modeled chip: report layout and CRC, link
-  detection, two pads, reconnects, pads that drop off, a stuck reader, stuck,
-  missing or unknown hardware, motors stopped on menus, session end and
-  shutdown, the pad's own input interval kept, short pulses, and the time to the
-  first report. The longer input reports of a DS4 with its microphone on, and
-  that the microphone stays on. The search for the pad's control channel: other
-  channel numbers, a pad that refuses a report, answers nothing or falls silent
-  meanwhile, and the start-up test. A DualSense that takes the DS4's place, and a
-  microphone that the console turns on or off at rest, in a vibration, after a
-  connection or during the search. One session is replayed with the numbers of a
-  console's log. The system's own reads get their share of the packets.
-  Every case fails if a report turns the microphone off more than a moment after
-  the console turned it on, if the light bar is set, if a transfer is cancelled,
-  or if the chip is closed while one is pending. The model does not show how a
-  real chip or the system's driver reacts.
-- Optional haptics against a modeled game whose blocks end at a page that cannot
-  be read: arguments passed on, block lengths of 256 to 2048 frames, games that
-  send with gaps, audio in another format, hits, sides, and the end of an
-  effect. The question whether the pad has haptics: every answer of the console,
-  errors, other ports, and a modeled game that plays silence until the answer is
-  yes, as GTA VI does, with a second player, a DualSense in the DS4's place and
-  the end of a session. The strength: hits from 8 to 150 ms, low and high, on
-  one side and on both, are played on 18 modeled motors and must stay in
-  proportion. On a modeled drive, with the audio levels of a console's log, the
-  motors must be on for less than 60 % of the time at 25 and less than 33 % at 5,
-  and a hit must be more than twice as fast as the road. The number's file
-  changes during a game, is half written, empty, gone, in another encoding, or
-  there twice. The motor test with a pad that leaves, and a game that ends
-  meanwhile.
-  `check_ds4_haptics.py --elf payload/PoorDS4.elf` runs the machine code of a
-  built payload instead of a host build of the hook.
+- Optional [rumble](RUMBLE.md) against a modeled Bluetooth chip: report layout and
+  CRC, finding the pad's link and control channel, two pads, reconnects, a
+  DualSense in the DS4's place, the microphone turned on and off at any moment,
+  stuck, missing or unknown hardware, and motors stopped on menus, session end and
+  shutdown. Every case fails if a transfer is cancelled or the chip is closed while
+  one is pending. The model does not show how a real chip or the system's driver
+  reacts.
+- Optional haptics against a modeled game whose blocks end at a page that cannot be
+  read: block lengths, other audio formats, the question whether the pad has
+  haptics, the strength file, the motor test, and proportion on modeled motors.
+  `check_ds4_haptics.py --elf payload/PoorDS4.elf` runs the machine code of a built
+  payload instead of a host build of the hook.
 - Incomplete joins, player reassignment, secondary withdrawal and lost writes.
 - Reset rearming, stale supervisor identities and malformed development settings.
 - Partial setup failures, ownership changes and interrupted report replacement.

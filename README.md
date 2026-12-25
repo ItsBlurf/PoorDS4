@@ -69,7 +69,7 @@ before controller setup begins. Other games keep the 1.5-second wait.
 
 **DS4 vibration is off by default.** An experimental option turns it on. It was
 tested on one console only and can stop all controllers until a restart, so read
-[its risks](docs/USAGE.md#experimental-bluetooth-rumble) first.
+[DS4 rumble](docs/RUMBLE.md) first.
 Physical multiplayer and live DualSense swaps need more testing. Automated
 tests cover up to four players.
 

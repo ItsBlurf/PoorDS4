@@ -4,7 +4,7 @@
 
 Everything here is experimental and off by default. It was tested on one
 console (13.60, chip `1286:2059`, first model DS4) with GTA VI. See
-[usage](docs/USAGE.md#experimental-bluetooth-rumble) for the risks and limits.
+[DS4 rumble](docs/RUMBLE.md) for the risks and limits.
 
 - DS4 vibration. With an empty file `/data/poords4/ds4-rumble`, PoorDS4 writes
   the game's ordinary two-motor vibration to the DS4 over the console's own

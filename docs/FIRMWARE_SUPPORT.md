@@ -81,8 +81,9 @@ the menu, recovery and controller checks.
 - PC5, Playden, individual Wine titles and games that replace their
   launcher with a different executable. The layout tests cover specific
   cases. Check actual input after the transition.
-- Other firmware and controller combinations. DS4 rumble remains unresolved.
-  DualSense haptics and adaptive trigger effects require different hardware.
+- Other firmware and controller combinations. [DS4 rumble](RUMBLE.md) is
+  experimental and was tested on one console. DualSense haptics and adaptive
+  trigger effects require different hardware.
 
 ## Earlier builds
 
