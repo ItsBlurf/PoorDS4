@@ -32,9 +32,9 @@ For distributable binaries, keep the same environment and run
 make -C payload release
 ```
 
-The release target checks the startup object, rebuilds all three payloads
-and removes debug information. For development, `make -C payload all status stop`
-builds unstripped ELFs. Clean before changing SDKs when using those targets.
+The release target checks the startup object and rebuilds all three payloads
+without including local debug paths in their build IDs. For development,
+`make -B -C payload all status stop` rebuilds with debug information.
 Set `LLVM_CONFIG` explicitly when several LLVM versions are installed; the SDK
 can otherwise select an older version even when Clang 23 is on PATH.
 Outputs are written to `payload/` and ignored by Git.

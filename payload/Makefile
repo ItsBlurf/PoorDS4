@@ -16,8 +16,9 @@ CC := ps5-clang.cmd
 STRIP := llvm-strip
 endif
 
+DEBUG_FLAGS ?= -g
 CFLAGS  += -D__PROSPERO__ -Wall -Wextra -Wshadow -Wunreachable-code \
-	-Werror -Wno-unused-but-set-global -g -O2 -fPIC \
+	-Werror -Wno-unused-but-set-global $(DEBUG_FLAGS) -O2 -fPIC \
 	-fno-stack-protector -fno-jump-tables -ffunction-sections -fdata-sections \
 	-fdebug-compilation-dir=.
 LDFLAGS      += -Wl,--gc-sections,--build-id=sha1
@@ -54,9 +55,10 @@ $(STOP_TARGET): stop_game_pad_bridge_main.c $(SDK_STARTUP)
 
 # An older SDK can have earlier timestamps than existing ELFs. Rebuild the
 # whole set together so the helpers cannot retain a different firmware list.
+# Exclude debug paths before the linker computes each release build ID.
 release:
 	$(PYTHON) ../tools/check_sdk.py "$(PS5_PAYLOAD_SDK)"
-	$(MAKE) -B all status stop
+	$(MAKE) -B DEBUG_FLAGS=-g0 all status stop
 	$(STRIP) --strip-debug $(TARGET) $(STATUS_TARGET) $(STOP_TARGET)
 
 audit:
