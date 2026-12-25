@@ -49,6 +49,10 @@ to PoorDS4 by [leolobato](https://github.com/ItsBlurf/PoorDS4/pull/60)
 These reports informed the test cases and open compatibility questions.
 A report here does not imply the reporter tested this release.
 
+- [yungmyrx, #66](https://github.com/ItsBlurf/PoorDS4/issues/66),
+  [poelleke](https://github.com/ItsBlurf/PoorDS4/issues/66#issuecomment-8028196047)
+  and [owen18991085-ops, #67](https://github.com/ItsBlurf/PoorDS4/issues/67)
+  for reporting startup failures on 14.23, 14.00 and 14.10.
 - [sammy00007, #62](https://github.com/ItsBlurf/PoorDS4/issues/62)
   and [yayo1702, #12](https://github.com/ItsBlurf/PoorDS4/issues/12#issuecomment-5775029011)
   for Need for Speed Unbound reports and controller diagnostics.
@@ -65,6 +69,11 @@ A report here does not imply the reporter tested this release.
   for trigger and multiplayer reports.
 
 ## Dependencies and research
+
+The firmware beta builds the unmodified startup object from
+[ps5-payload-dev/sdk at dfcd88c](https://github.com/ps5-payload-dev/sdk/commit/dfcd88c5b30c6afd60a8ee771e46fef23e6a6aa0).
+Thanks to Aleksei Kulaev, Gezine, EchoStretch and the SDK contributors
+for the 14.x updates.
 
 PoorDS4 also depends on and gratefully acknowledges:
 

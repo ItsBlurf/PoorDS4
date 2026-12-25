@@ -4,9 +4,10 @@ Play native PS5 games and homebrew with a wireless DualShock 4 (DS4).
 Start PoorDS4 once on your PS5. It follows you between games and keeps
 each player's input separate, including when a DualSense is connected.
 
-**New in v0.3.0** — Browse Control Center without moving your
-character, switch from DualSense to DS4 on the same profile and refresh
-controller detection without closing the game.
+**v0.3.1-beta.1** adds startup recognition for PS5 firmware 14.00 through
+14.42. It targets the missing startup notification reported on 14.x.
+Game input on these versions still needs console testing. If v0.3.0 works
+for you, you can stay on it.
 
 [Downloads](https://github.com/ItsBlurf/PoorDS4/releases) |
 [Release notes](RELEASE_NOTES.md) |
@@ -20,7 +21,7 @@ You need a PS5 set up for homebrew with a working ELF loader and the
 [required runtime support](docs/FIRMWARE_SUPPORT.md). Back up important
 saves before switching versions.
 
-1. Download `PoorDS4-v0.3.0.zip` and extract it. If PoorDS4 is already
+1. Extract `PoorDS4-v0.3.1-beta.1.zip`. If PoorDS4 is already
    running, save your progress, close the game and use the previous
    build's stop helper. Verify shutdown before continuing.
 2. Connect the DS4 to the PS5 and choose the profile that will play.
@@ -56,9 +57,9 @@ which files to share if something goes wrong.
 
 ## Compatibility
 
-On firmware 11.60, one wireless DS4 delivered input to all ten games
-below across 12 game switches. These checks used the R52 test build.
-The stable release uses the same controller code.
+Your loader and runtime must support your firmware. The beta keeps
+v0.3.0's controller code. The following results are from the earlier
+R52 build on firmware 11.60 with one wireless DS4 and 12 game switches.
 
 - Risk of Rain 2, Hollow Knight: Silksong, EA SPORTS FC 26 and TEKKEN 8
 - Split Fiction, Elden Ring and PRAGMATA
@@ -81,7 +82,7 @@ See [game IDs and firmware support](docs/FIRMWARE_SUPPORT.md) and
 
 ## Development
 
-- [Build with ps5-payload-sdk v0.43](docs/BUILD.md)
+- [Build with the pinned PS5 payload SDK](docs/BUILD.md)
 - [Run tests and review coverage](docs/TESTING.md)
 - [Architecture and source map](docs/ARCHITECTURE.md)
 - [Version history](CHANGELOG.md) and [contribution guide](CONTRIBUTING.md)

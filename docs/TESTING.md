@@ -61,6 +61,24 @@ and motor delivery require their own field evidence.
 Changes with those software/runtime checks complete can still need broader
 gameplay testing. Report that remaining scope alongside the test result.
 
+## Firmware beta checks
+
+For v0.3.1-beta.1, record each stage separately for each firmware
+and runtime combination. Use the three files from the same build.
+
+1. Confirm a fresh bridge log with the beta version and a startup notification.
+2. Check that the status helper creates a new report. Confirm the DS4
+   is detected and that input counters advance.
+3. Verify physical buttons and sticks in a game. Check Control Center,
+   Home, the four-button reset and switching games.
+4. With more than one controller, verify each profile controls its own
+   player. Disconnect and reconnect one pad while the other stays active.
+5. After saving and exiting the game, check that the matching stop helper
+   shuts down the bridge. Verify it stopped before starting it again.
+
+Earlier console results below apply to their named builds. The SDK list,
+host tests and ELF checks cannot establish beta gameplay on any firmware.
+
 ## v0.3.0 coverage
 
 The live observations below identify the test build used for each run.

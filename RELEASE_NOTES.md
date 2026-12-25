@@ -1,31 +1,24 @@
-# PoorDS4 v0.3.0
+# PoorDS4 v0.3.1-beta.1
 
-**Download `PoorDS4-v0.3.0.zip`** for the controller bridge, status and
-stop helpers, guides and checksums.
+**This beta is for players who get no PoorDS4 startup notification on PS5
+firmware 14.x.** If v0.3.0 already works for you, you can stay on it.
 
-## What's new since v0.2.0
+## What's new
 
-- **PS5 menus.** Browse Control Center or Home without controlling your game.
-  Release held buttons and center the sticks before returning to play.
-- **Switching controllers.** Switch from DualSense to DS4 on the same
-  profile. PoorDS4 can now clear a reconnect prompt without closing the game.
-- **Local multiplayer.** Players keep their assignments when joining out
-  of order. Disconnecting a controller clears its last input.
-- **In-game reset.** Hold **L1 + R1 + L2 + R2** together to refresh controller
-  detection. A notification confirms success. Release all four before repeating.
-- **Risk of Rain 2.** PoorDS4 waits 10 seconds after detecting `PPSA06516`
-  to give the game more time to load. Other games keep their previous timing.
-- **Game compatibility.** PoorDS4 prioritizes the gamepad when a game opens
-  an accessory port first. It also recognizes more collections that launch
-  a second executable and more apps using PC5, Playden or Wine.
-- **NBA 2K27.** An experimental workaround targets `PPSA35889` when sticks
-  respond but buttons do nothing. The [original fork](https://github.com/carnagexix/nba2k27-fix)
-  reported success on 11.60.
-- **Diagnostics.** Reports retain the game ID and controller port details.
-  Waiting for a DS4 produces fewer logs. Stopping during that wait now
-  reports a normal shutdown.
+- The bridge, status helper and stop helper now recognize **14.00, 14.10,
+  14.20, 14.22, 14.23, 14.40 and 14.42** at startup.
+- All earlier SDK firmware entries are still present. Controller handling,
+  game compatibility settings and multiplayer routing are unchanged.
 
-## Upgrade
+The older SDK could exit before PoorDS4 displayed a notification. That may
+explain [#66](https://github.com/ItsBlurf/PoorDS4/issues/66) and
+[#67](https://github.com/ItsBlurf/PoorDS4/issues/67). **Gameplay on 14.x
+has not been verified.** Your loader and runtime must support your firmware.
+Do not update your PS5 just to try this beta.
+
+## Try the beta
+
+Extract `PoorDS4-v0.3.1-beta.1.zip` and keep the three files together.
 
 1. If PoorDS4 is running, save your progress and close the game. Send
    the previous version's `PoorDS4-stop.elf` and confirm shutdown.
@@ -34,34 +27,24 @@ stop helpers, guides and checksums.
 3. Send `PoorDS4.elf` once through your ELF loader, then launch a game.
    Leave PoorDS4 running when switching games.
 
-## Testing and known limits
+## What to check
 
-On PS5 firmware 11.60, the R52 test build delivered input to ten games
-across 12 switches with one wireless DS4. Risk of Rain 2 passed four
-launch checks and an in-game reset. The stable release keeps R52's
-controller code. These checks covered startup, input and recovery.
+Look for the startup notification, then try buttons and sticks in a game.
+Open Control Center, return to the game and try switching games.
+DS4 vibration remains unavailable.
 
-- DS4 vibration remains unavailable.
-- Physical co-op, live DualSense swaps, other firmware, Need for Speed
-  Unbound and Stellar Blade's remapping screen need further testing.
-- Isolated PS5 tests covered two million reads and 21,120 multiplayer
-  configurations. See `docs/TESTING.md` in the ZIP for details.
-
-When [reporting an issue](https://github.com/ItsBlurf/PoorDS4/issues/new?template=bug_report.yml),
-include the game ID and version, firmware, controller order and last working
-PoorDS4 build. Run `PoorDS4-status.elf` while the problem is visible. Remove
-account IDs, console addresses and other private details before sharing
-the report and relevant log excerpt.
+When [reporting a problem](https://github.com/ItsBlurf/PoorDS4/issues/new?template=bug_report.yml),
+include the firmware, loader and runtime versions and whether the notification
+appeared. Check for a fresh log marked `version=0.3.1-beta.1 build=fw-dfcd88c`.
+If PoorDS4 started, run the matching status helper while the problem is visible.
+Remove account details and console addresses before sharing logs.
 
 ## Contributors
 
-Thanks to everyone who helped shape v0.3.0.
-
-- [jazscale (PR #50)](https://github.com/ItsBlurf/PoorDS4/pull/50) for improving controller detection when a launcher starts a second executable.
-- [leolobato (PR #60)](https://github.com/ItsBlurf/PoorDS4/pull/60) for improving compatibility with PC5, Playden and Wine apps.
-- [carnagexix](https://github.com/carnagexix/nba2k27-fix) for finding and testing the NBA 2K27 button workaround.
-- [bornaradusin](https://github.com/bornaradusin/PoorDS4) for showing how to test both ways games request controller information.
-- [bobrass (PR #51)](https://github.com/ItsBlurf/PoorDS4/pull/51) for improving bug reports about input problems after switching apps.
+Thanks to Aleksei Kulaev, Gezine, EchoStretch and the
+[PS5 payload SDK contributors](https://github.com/ps5-payload-dev/sdk)
+for the firmware updates, and to yungmyrx, poelleke and owen18991085-ops
+for the 14.x reports.
 
 ## Special thanks
 

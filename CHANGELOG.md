@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.3.1-beta.1
+
+- Update the bridge, status and stop helpers to recognize 14.00, 14.10,
+  14.20, 14.22, 14.23, 14.40 and 14.42 at startup.
+- Verify the release SDK and rebuild all three files together to avoid
+  packaging helpers left over from a previous build.
+- Keep v0.3.0 controller handling, game workarounds and layout checks.
+  See [firmware compatibility](docs/FIRMWARE_SUPPORT.md) for test limits.
+
 ## v0.3.0
 
 Changes since [v0.2.0](https://github.com/ItsBlurf/PoorDS4/releases/tag/v0.2.0).

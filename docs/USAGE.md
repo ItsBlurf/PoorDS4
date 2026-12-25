@@ -78,6 +78,14 @@ acknowledgment cannot confirm physical movement.
 
 ## Diagnostics
 
+**No startup notification on 14.x?** Check for a fresh
+`/data/poords4/game-pad-bridge.log` with
+`version=0.3.1-beta.1 build=fw-dfcd88c`. An older log may belong to a
+previous session. If there is no new log, record the exact firmware,
+loader and runtime versions and any loader message. The status helper
+also needs a compatible runtime. Avoid sending a second copy while
+the first may still be running.
+
 Send the matching build of `PoorDS4-status.elf` to export a bounded report.
 Check `supervisor_live=1` and `bridge_snapshot_stable=1` before using
 the controller counters. A changing snapshot gives a best-effort reading. The status payload is

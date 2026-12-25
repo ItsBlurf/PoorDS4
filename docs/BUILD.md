@@ -2,31 +2,39 @@
 
 ## Requirements
 
-- ps5-payload-sdk **v0.43**.
-- LLVM/Clang and LLD compatible with that SDK; current Linux and Windows builds use **23.1.3**.
-- GNU Make.
+- [PS5 payload SDK v0.50](https://github.com/ps5-payload-dev/sdk/releases/tag/v0.50)
+  with the upstream startup object from [dfcd88c](https://github.com/ps5-payload-dev/sdk/commit/dfcd88c5b30c6afd60a8ee771e46fef23e6a6aa0).
+- LLVM **23.1.3** with LLD, GNU Make and Python 3.
+- For SDK preparation, use Ubuntu 24.04 with the distribution's
+  `clang-18` (18.1.3), Bash, curl, sha256sum, tar and unzip.
 - Python 3.10 or newer and GCC/Clang for host tests.
 
-Download the SDK from its [official release](https://github.com/ps5-payload-dev/sdk/releases/tag/v0.43).
-Keep the SDK outside the repository. The SDK's `toolchain/prospero.mk` selects
-the PS5 compiler and linker on Linux/WSL.
+The v0.50 ZIP alone recognizes firmware through 14.22. Only `crt/`
+changed between v0.50 and the pinned revision. The preparation script
+checks both downloads, builds the upstream startup object without patches
+and verifies its SHA-256. SDK v0.43 remains the baseline for v0.3.0.
 
 ## Linux or WSL
 
+Run from the repository root. Choose a new directory outside the checkout
+with no spaces in its path. Preparation runs once per SDK installation.
+
 ```sh
-export PS5_PAYLOAD_SDK=/absolute/path/to/ps5-payload-sdk
 export LLVM_CONFIG=/absolute/path/to/llvm-23.1.3/bin/llvm-config
-make -C payload
-make -C payload status stop
+export PATH="$(dirname "$LLVM_CONFIG"):$PATH"
+bash tools/prepare_sdk.sh "$HOME/poords4-sdk-dfcd88c"
+export PS5_PAYLOAD_SDK="$HOME/poords4-sdk-dfcd88c/ps5-payload-sdk"
 ```
 
-For distributable binaries:
+For distributable binaries, keep the same environment and run
 
 ```sh
 make -C payload release
 ```
 
-The release target removes debug information from all three payloads.
+The release target checks the startup object, rebuilds all three payloads
+and removes debug information. For development, `make -C payload all status stop`
+builds unstripped ELFs. Clean before changing SDKs when using those targets.
 Set `LLVM_CONFIG` explicitly when several LLVM versions are installed; the SDK
 can otherwise select an older version even when Clang 23 is on PATH.
 Outputs are written to `payload/` and ignored by Git.
@@ -63,7 +71,8 @@ Native Windows requires a working PS5 SDK adapter providing `ps5-clang.cmd`
 and `llvm-strip` on PATH. It must target `x86_64-sie-ps5`, use the SDK sysroot
 and linker script, and supply emulated TLS and the PS5 CRT. The upstream SDK's
 shell scripts cannot be run directly by `cmd.exe`; use WSL for an upstream-only
-setup.
+setup. Point the adapter at the prepared SDK, including the verified
+`target/lib/crt1.o`. The release check requires `python3` or `PYTHON=python`.
 
 ```powershell
 $env:PS5_PAYLOAD_SDK = 'C:\ps5-payload-sdk'

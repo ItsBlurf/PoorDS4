@@ -4,6 +4,28 @@ PoorDS4 requires a jailbroken PS5 environment with the SDK services and remote
 syscall support used by the bridge. Firmware recognition and successful game
 input are separate checks.
 
+## v0.3.1-beta.1
+
+The bridge and both helpers use the same [SDK startup code](https://github.com/ps5-payload-dev/sdk/commit/dfcd88c5b30c6afd60a8ee771e46fef23e6a6aa0).
+The table describes which firmware versions the SDK recognizes at startup.
+
+| Firmware | Change from v0.3.0 | Console evidence |
+| --- | --- | --- |
+| Earlier releases through 13.60 | All 67 previous SDK entries retained | Earlier 11.60 results below. This beta needs a fresh check. |
+| 14.00, 14.10, 14.20, 14.22 | Added with SDK updates through v0.50 | Unverified |
+| 14.23, 14.40, 14.42 | Added upstream after v0.50 | Unverified |
+
+On an unrecognized version, the older SDK could exit before PoorDS4
+displayed its first notification. That fits the symptoms in
+[#66](https://github.com/ItsBlurf/PoorDS4/issues/66) and
+[#67](https://github.com/ItsBlurf/PoorDS4/issues/67). Those reports do
+not establish that the SDK was the only cause.
+
+The loader, runtime services and controller layout must also work on
+that firmware. Do not update your console just to try the beta.
+See [startup troubleshooting](USAGE.md#diagnostics) and
+[the beta test checklist](TESTING.md#firmware-beta-checks).
+
 ## Layout profiles
 
 The current source contains exact profile candidates for:
