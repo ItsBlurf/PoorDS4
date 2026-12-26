@@ -61,6 +61,99 @@ and motor delivery require their own field evidence.
 Changes with those software/runtime checks complete can still need broader
 gameplay testing. Report that remaining scope alongside the test result.
 
+## Firmware beta results
+
+**v0.3.1-beta.1 on PS5 firmware 11.60.** The packaged bridge started,
+the status helper produced fresh reports and one wireless DS4 delivered
+input to [ten installed games](FIRMWARE_SUPPORT.md#tested-games). The
+same bridge stayed running across 12 launches and 11 game switches.
+Every switch sent neutral input and completed cleanup. No virtual input
+was sent to a game.
+
+### Live controller checks
+
+We compared 14 pairs of status reports. Each pair had the same game
+process and controller handle, advancing reader timestamps and game
+samples, one active DS4 assigned to its profile and three inactive slots.
+The games used the same controller read functions as in R52.
+
+The counts below cover two snapshots per row. Samples include accessory
+responses. Matching calls include controller queries as well as reads.
+The intervals varied, so compare the two counts within each row.
+
+| Launch | Game or check | Samples | Added matching calls |
+| ---: | --- | ---: | ---: |
+| 1 | Risk of Rain 2 | 178 to 645 | 235 |
+| 2 | EA SPORTS FC 26 | 1,597 to 3,023 | 3,699 |
+| 3 | Hollow Knight: Silksong | 2,848 to 4,309 | 784 |
+| 4 | Risk of Rain 2 | 396 to 1,219 | 413 |
+| 5 | TEKKEN 8 | 163 to 666 | 503 |
+| 6 | Split Fiction | 636 to 1,083 | 447 |
+| 7 | Elden Ring | 725 to 1,830 | 1,105 |
+| 8 | PRAGMATA | 1,771 to 2,743 | 972 |
+| 9 | Resident Evil Requiem | 1,852 to 2,894 | 1,042 |
+| 10 | Marvel's Spider-Man 2 | 3,855 to 4,512 | 1,095 |
+| 10 | Same session after reset | 6,615 to 7,353 | 1,230 |
+| 11 | Risk of Rain 2 | 966 to 2,170 | 706 |
+| 11 | Same session, later check | 3,538 to 4,266 | 366 |
+| 12 | Grand Theft Auto VI | 395 to 511 | 232 |
+
+- **System menu.** During the first Risk of Rain 2 session the game
+  retained focus while a PS5 overlay was open. PoorDS4 sent 117 neutral
+  packets, suppressed four button samples and resumed input afterward.
+- **Startup.** Risk of Rain 2 connected after two, zero and four automatic
+  retries. The last launch took five seconds of scheduled retry delays
+  after the usual ten-second wait for this edition. One retry remained.
+  Elden Ring needed one retry. No game exhausted its startup attempts.
+- **Accessory ports.** Risk of Rain 2 and Silksong queried an extra
+  disconnected port. The ordinary controller still received fresh input.
+- **In-game reset.** A diagnostic request in Spider-Man 2 restarted the
+  reader on its first attempt. The game kept the same controller handle
+  and session. The reset notification succeeded and input continued.
+- **Game exit.** The feedback cleanup code `-3` appeared when the previous
+  game was gone. Controller cleanup succeeded. Physical vibration remains
+  unconfirmed and should be treated as unavailable.
+
+### GTA VI follow-up
+
+The game's controller reads showed stick movement and both trigger inputs.
+One primary-controller read was rejected between 3,600 and 4,200 accepted
+updates. The counter stayed at one through 39,000. All 65 periodic reports
+had equal input and output counts, zero stale frames, zero write failures
+and no expired input leases. Earlier GTA VI sessions also had isolated
+misses, including five by 124,200 accepted updates on R50 and two by 28,200
+on R51. The exact cause and whether a brief tap was missed are unknown.
+
+After a system overlay took control, input stayed neutral through exit.
+The final summary recorded 39,580 inputs and 39,569 outputs. The gap of
+11 occurred after the last equal checkpoint, separately from the earlier
+rejected read. RC10 and R51 each had a gap of ten on GTA VI exit under
+similar conditions. The final summary showed zero handle mismatches
+and zero expired leases. PoorDS4 returned to waiting for a game.
+
+### Automated coverage
+
+| Environment | Checks that passed |
+| --- | --- |
+| Isolated controller model running on PS5 | Two million reads over 100,000 focus cycles, 19,040 menu histories and 500,000 startup decisions |
+| Modeled multiplayer on PS5 | 21,120 join configurations, 18,432 reorders, 69,120 disconnect and rejoin cycles, 354,240 handle checks and 141,696 metadata checks |
+| Windows and Linux | 33 tests on each platform, with ten additional sanitizer checks on Linux |
+| Local controller models | 245,760 mixed-player checks, 14,408 single-miss scenarios across four primary positions and 2,048 trigger and release scenarios |
+| Captured layouts | v0.3.0 and the beta returned identical results across 20 saved layouts, 280 client checks and 6,720 metadata checks |
+| Release builds | Two clean Linux builds produced identical ELFs. All three passed layout checks. The compiled reader and game input code matched v0.3.0 byte for byte. |
+
+The release build also rejected SDK v0.43 and the unmodified v0.50 ZIP,
+then replaced all three older ELFs when rebuilt with the pinned SDK.
+See [build instructions](BUILD.md) for the exact toolchain.
+
+### Remaining checks
+
+The tests establish startup and input delivery for the listed game versions.
+Physical co-op, live DualSense handoff, the physical shoulder-button
+gesture, standby recovery, the stop helper and other firmware versions
+still need checks on this beta. In particular, 14.x startup and gameplay
+have not been verified. The multiplayer figures above use modeled players.
+
 ## Firmware beta checks
 
 For v0.3.1-beta.1, record each stage separately for each firmware
@@ -76,8 +169,7 @@ and runtime combination. Use the three files from the same build.
 5. After saving and exiting the game, check that the matching stop helper
    shuts down the bridge. Verify it stopped before starting it again.
 
-Earlier console results below apply to their named builds. The SDK list,
-host tests and ELF checks cannot establish beta gameplay on any firmware.
+Earlier console results below apply to their named builds.
 
 ## v0.3.0 coverage
 

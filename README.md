@@ -4,10 +4,13 @@ Play native PS5 games and homebrew with a wireless DualShock 4 (DS4).
 Start PoorDS4 once on your PS5. It follows you between games and keeps
 each player's input separate, including when a DualSense is connected.
 
-**v0.3.1-beta.1** adds startup recognition for PS5 firmware 14.00 through
-14.42. It targets the missing startup notification reported on 14.x.
-Game input on these versions still needs console testing. If v0.3.0 works
-for you, you can stay on it.
+**v0.3.1-beta.1** is for players who get no startup notification on PS5
+firmware 14.x. The bridge and both helpers now recognize **14.00, 14.10,
+14.20, 14.22, 14.23, 14.40 and 14.42** at startup.
+
+We tested this beta on **11.60** with one wireless DS4. Startup and game
+input on 14.x still need confirmation. If [v0.3.0](https://github.com/ItsBlurf/PoorDS4/releases/tag/v0.3.0)
+works for you, you can stay on it.
 
 [Downloads](https://github.com/ItsBlurf/PoorDS4/releases) |
 [Release notes](RELEASE_NOTES.md) |
@@ -21,7 +24,7 @@ You need a PS5 set up for homebrew with a working ELF loader and the
 [required runtime support](docs/FIRMWARE_SUPPORT.md). Back up important
 saves before switching versions.
 
-1. Extract `PoorDS4-v0.3.1-beta.1.zip`. If PoorDS4 is already
+1. Download and extract `PoorDS4-v0.3.1-beta.1.zip`. If PoorDS4 is already
    running, save your progress, close the game and use the previous
    build's stop helper. Verify shutdown before continuing.
 2. Connect the DS4 to the PS5 and choose the profile that will play.
@@ -55,30 +58,41 @@ Run one bridge at a time. Use the matching helpers from the same build.
 [Usage and recovery](docs/USAGE.md) explains how to check shutdown and
 which files to share if something goes wrong.
 
-## Compatibility
+## Tested on PS5
 
-Your loader and runtime must support your firmware. The beta keeps
-v0.3.0's controller code. The following results are from the earlier
-R52 build on firmware 11.60 with one wireless DS4 and 12 game switches.
+On firmware 11.60, all **10 games** below received DS4 input across
+**12 launches and 11 game switches**. These were startup and input checks.
 
-- Risk of Rain 2, Hollow Knight: Silksong, EA SPORTS FC 26 and TEKKEN 8
-- Split Fiction, Elden Ring and PRAGMATA
-- Resident Evil Requiem, Marvel's Spider-Man 2 and Grand Theft Auto VI
+- **Risk of Rain 2** connected on all three launches. The slowest took
+  four automatic retries. Input paused while a PS5 overlay was open and
+  resumed after it closed.
+- **Marvel's Spider-Man 2** kept its controller connection during a diagnostic
+  reader reset.
+- **Grand Theft Auto VI** received stick and trigger input. PoorDS4
+  logged one missed read by the 39,000-update checkpoint.
+- **Hollow Knight: Silksong** received DS4 input while the separate
+  accessory port stayed disconnected.
 
-**Risk of Rain 2** (`PPSA06516`) now gets 10 seconds to load after detection
-before controller setup begins. Other games keep the 1.5-second wait.
+EA SPORTS FC 26, TEKKEN 8, Split Fiction, Elden Ring, PRAGMATA and
+Resident Evil Requiem also received input after switching games.
 
-**DS4 vibration remains unavailable.** Physical multiplayer and live
-DualSense swaps need more testing. Automated tests cover up to four players.
+See [tested editions and game versions](docs/FIRMWARE_SUPPORT.md#tested-games)
+and [all beta results](docs/TESTING.md#firmware-beta-results).
 
+## Known limits
+
+- **DS4 vibration remains unavailable.**
+- The beta keeps v0.3.0's controller routing. Isolated tests covered
+  21,120 join configurations with up to four modeled players. Physical
+  co-op and live DualSense swaps still need testing on this build.
 - **NBA 2K27** includes an experimental fix for unresponsive buttons on
   `PPSA35889` only. NBA gameplay, Stellar Blade's
   remapping menu and Need for Speed Unbound still need live checks.
 - PC5, Playden, individual Wine games and collections that change
   executables can behave differently after the launcher closes.
 
-See [game IDs and firmware support](docs/FIRMWARE_SUPPORT.md) and
-[the test results](docs/TESTING.md) for details.
+If nothing happens at startup, check the [diagnostic guide](docs/USAGE.md#diagnostics)
+before sending the bridge again.
 
 ## Development
 

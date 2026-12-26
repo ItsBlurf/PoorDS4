@@ -7,7 +7,9 @@
 - Verify the release SDK and rebuild all three files together to avoid
   packaging helpers left over from a previous build.
 - Keep v0.3.0 controller handling, game workarounds and layout checks.
-  See [firmware compatibility](docs/FIRMWARE_SUPPORT.md) for test limits.
+
+One wireless DS4 delivered input to ten games on 11.60. Startup and
+gameplay on 14.x still need verification. See the [beta results](docs/TESTING.md#firmware-beta-results).
 
 ## v0.3.0
 

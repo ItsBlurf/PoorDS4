@@ -11,7 +11,7 @@ The table describes which firmware versions the SDK recognizes at startup.
 
 | Firmware | Change from v0.3.0 | Console evidence |
 | --- | --- | --- |
-| Earlier releases through 13.60 | All 67 previous SDK entries retained | Earlier 11.60 results below. This beta needs a fresh check. |
+| Earlier releases through 13.60 | All 67 previous SDK entries retained | Tested the beta on 11.60 only, with one wireless DS4 |
 | 14.00, 14.10, 14.20, 14.22 | Added with SDK updates through v0.50 | Unverified |
 | 14.23, 14.40, 14.42 | Added upstream after v0.50 | Unverified |
 
@@ -25,6 +25,31 @@ The loader, runtime services and controller layout must also work on
 that firmware. Do not update your console just to try the beta.
 See [startup troubleshooting](USAGE.md#diagnostics) and
 [the beta test checklist](TESTING.md#firmware-beta-checks).
+
+### Tested games
+
+These are the installed PS5 versions checked with v0.3.1-beta.1 on
+firmware 11.60. Each game received DS4 input. Other editions, modes and
+game updates can behave differently.
+
+| Game | Title ID | Game version | Launches |
+| --- | --- | --- | ---: |
+| Risk of Rain 2 | `PPSA06516` | 01.004.100 | 3 |
+| EA SPORTS FC 26 | `PPSA27360` | 01.000.018 | 1 |
+| Hollow Knight: Silksong | `PPSA12544` | 01.000.010 | 1 |
+| TEKKEN 8 | `PPSA10595` | 03.000.001 | 1 |
+| Split Fiction | `PPSA08560` | 01.500.000 | 1 |
+| Elden Ring | `PPSA04609` | 01.018.001 | 1 |
+| PRAGMATA | `PPSA02530` | 01.300.000 | 1 |
+| Resident Evil Requiem | `PPSA31246` | 01.310.000 | 1 |
+| Marvel's Spider-Man 2 | `PPSA08338` | 01.005.001 | 1 |
+| Grand Theft Auto VI | `PPSA38500` | 01.002.001 | 1 |
+
+The gamepad and disconnected accessory were tracked separately in
+Risk of Rain 2 and Silksong. A disconnected accessory in a report is
+expected while the ordinary gamepad continues receiving input.
+See [beta test results](TESTING.md#firmware-beta-results) for the
+launch order, reset, menu and multiplayer checks.
 
 ## Layout profiles
 
