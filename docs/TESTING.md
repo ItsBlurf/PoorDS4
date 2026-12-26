@@ -283,7 +283,7 @@ See [build instructions](BUILD.md) for the exact toolchain.
 
 ### Community report on 14.42
 
-[ReLyf47â€™s beta logs](https://github.com/ItsBlurf/PoorDS4/issues/66#issuecomment-8080613907)
+[ReLyf47’s beta logs](https://github.com/ItsBlurf/PoorDS4/issues/66#issuecomment-8080613907)
 show the startup notification and a connected DS4. The status report
 recorded 7,419 successful queued reads, zero queued read errors, zero game
 sessions and zero output frames. The status helper did produce a report
