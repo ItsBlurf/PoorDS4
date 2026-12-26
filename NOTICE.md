@@ -90,6 +90,20 @@ PoorDS4 also depends on and gratefully acknowledges:
   EchoStretch and based on the original kstuff research, for the remote-syscall
   ABI used to allocate the game-owned bridge mapping.
 
+On firmware 14.x the runtime no longer skips the kernel's `max_protection`
+check, so a remote `mprotect` to make the bridge code executable is refused.
+The idea of widening a `vm_map_entry`'s `max_protection` field (a `uint16_t`
+at offset `0x66`) before the `mprotect` originates with
+[mja00](https://github.com/mja00/kstuff-ng/commit/b2c2a058) for kstuff-ng on
+14.00 and was extended to later 14.x by
+[Fenix46](https://github.com/Fenix46/kstuff-ng-14.xx) (ElKerninoStuff).
+[311budz](https://github.com/ItsBlurf/PoorDS4/issues/71#issuecomment-8099517834)
+reported that the same approach makes PoorDS4 work on 14.42. PoorDS4's
+`payload/protection_limit.h` is an independent implementation of that idea:
+it reads and validates the whole range first, rechecks each entry immediately
+before writing, reads the two bytes back, and only runs after a 14.x console
+refuses the request. The GPL-3.0 kstuff sources were studied but not copied.
+
 The first-failure report and runtime diagnostic-logging options were inspired by
 the community work of [RustedByte93](https://github.com/RustedByte93/PoorDS4-Homebrew)
 and [Paliddo86](https://github.com/Paliddo86/PoorDS4), respectively.

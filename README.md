@@ -4,15 +4,16 @@ Play native PS5 games and homebrew with a wireless DualShock 4 (DS4).
 Start PoorDS4 once on your PS5. It follows you between games and keeps
 each player's input separate, including when a DualSense is connected.
 
-**[Download PoorDS4.elf](https://github.com/ItsBlurf/PoorDS4/releases/download/v0.3.1-beta.5/PoorDS4.elf)** · v0.3.1-beta.5 (prerelease)
+**[Download PoorDS4.elf](https://github.com/ItsBlurf/PoorDS4/releases/download/v0.3.1-beta.6/PoorDS4.elf)** · v0.3.1-beta.6 (prerelease)
 
 That’s the only file you need. The built-in dashboard lets you check
 controller activity, download reports and stop PoorDS4 from your phone or PC.
 
-**Firmware 14.x** still needs testing. Beta 5 makes it easier to report
-where setup stops. The 14.42 permission issue remains open. The reported
-[ProsperoEden success](https://github.com/ItsBlurf/PoorDS4/issues/71#issuecomment-8099517834)
-used a modified beta 4. If [v0.3.0](https://github.com/ItsBlurf/PoorDS4/releases/tag/v0.3.0)
+**Firmware 14.x** should now reach game setup: beta 6 fixes the memory
+permission failure that blocked it, the same fix a
+[14.42 report](https://github.com/ItsBlurf/PoorDS4/issues/71#issuecomment-8099517834)
+found. Earlier firmware is unchanged. In-game input on 14.x still needs a
+tester to confirm. If [v0.3.0](https://github.com/ItsBlurf/PoorDS4/releases/tag/v0.3.0)
 works for you, you can stay on the stable release.
 
 [All releases](https://github.com/ItsBlurf/PoorDS4/releases) |
@@ -27,7 +28,7 @@ You need a PS5 set up for homebrew with a working ELF loader and the
 [required runtime support](docs/FIRMWARE_SUPPORT.md). Back up important
 saves before switching versions.
 
-1. [Download PoorDS4.elf](https://github.com/ItsBlurf/PoorDS4/releases/download/v0.3.1-beta.5/PoorDS4.elf).
+1. [Download PoorDS4.elf](https://github.com/ItsBlurf/PoorDS4/releases/download/v0.3.1-beta.6/PoorDS4.elf).
 2. Connect your DS4 and choose your PS5 profile. Use a separate profile for each player.
 3. Send `PoorDS4.elf` to your ELF loader once. Open a game and play.
 

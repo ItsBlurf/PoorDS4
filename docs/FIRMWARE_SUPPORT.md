@@ -4,6 +4,36 @@ PoorDS4 requires a jailbroken PS5 environment with the SDK services and remote
 syscall support used by the bridge. Firmware recognition and successful game
 input are separate checks.
 
+## v0.3.1-beta.6
+
+Beta 6 addresses the memory-permission failure that stopped game setup on
+firmware 14.x. On 14.x the system no longer skips the kernel's maximum
+protection check, so the request to make PoorDS4's in-game code executable
+(`error=code_mprotect_rx`) was refused. PoorDS4 now widens the game mapping's
+maximum protection and retries, the same cause and approach a
+[14.42 report](https://github.com/ItsBlurf/PoorDS4/issues/71#issuecomment-8099517834)
+identified. Credit for the approach is in [NOTICE](NOTICE.md).
+
+This is gated tightly so nothing else changes:
+
+- The original request is always made first. Only a refusal on a firmware
+  whose major version is 14 triggers the recovery; 13.60 and earlier reach
+  identical code and make identical calls.
+- The recovery changes only a two-byte maximum-protection field, and only
+  after it has read the whole target range, confirmed it is PoorDS4's own
+  mapping with the expected bounds and access, and rechecked the entry
+  immediately before the write. Any surprise aborts without writing.
+- The in-game controller and reader code is byte-for-byte identical to
+  beta 5.
+
+**Verified:** builds reproducibly with the pinned SDK; 54 host tests on
+Windows and Linux; the widen path exercised on a real 11.60 console against
+its own process, where it raised a mapping's limit by exactly the execute
+bit and the page then ran; and beta 6 itself started on 11.60, detected a
+wireless DS4 and ran its reader with no regression. **In-game input on
+14.x is not yet confirmed** and needs a tester on that firmware; on 11.60
+the new path never runs.
+
 ## v0.3.1-beta.5
 
 One `PoorDS4.elf` starts the controller and [web panel](USAGE.md#poords4-web).

@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.3.1-beta.6 (prerelease)
+
+- Recover from the memory-permission failure (`error=code_mprotect_rx`) that
+  blocked game setup on firmware 14.x. When a console refuses the request to
+  make the bridge code executable, PoorDS4 widens the mapping's maximum
+  protection and retries once. Earlier firmware is unaffected: the original
+  request is always tried first, and the recovery runs only on 14.x and only
+  after a refusal.
+- Credit the origin of this approach (mja00's kstuff-ng work, extended by
+  Fenix46) and the 14.42 report from 311budz. See [NOTICE](NOTICE.md).
+- Give 14.x testers an on-screen notice and a failure file if setup is still
+  refused at the import-import stage, instead of a silent wait.
+- Record how many mapping entries were changed in the setup report
+  (`code_mprotect_widen` / `slot_mprotect_widen`) for diagnosis.
+
+Controller routing, multiplayer, menu behavior and vibration are unchanged.
+In-game input on 14.x still needs confirmation from a tester on that firmware.
+
 ## v0.3.1-beta.5 (prerelease)
 
 - Start the controller bridge and dashboard with one `PoorDS4.elf`.

@@ -1,6 +1,6 @@
-# PoorDS4 v0.3.1-beta.5
+# PoorDS4 v0.3.1-beta.6
 
-**[Download PoorDS4.elf](https://github.com/ItsBlurf/PoorDS4/releases/download/v0.3.1-beta.5/PoorDS4.elf)**
+**[Download PoorDS4.elf](https://github.com/ItsBlurf/PoorDS4/releases/download/v0.3.1-beta.6/PoorDS4.elf)**
 
 This one file includes the controller bridge and dashboard.
 
@@ -10,8 +10,11 @@ This one file includes the controller bridge and dashboard.
 
 **Upgrading?** Save and close your game and stop the old version first.
 
-**14.x gameplay is still unverified.** Beta 5 reports where setup stopped.
-The 14.42 permission issue remains open. Please don’t update just to test.
+**14.x: please test.** Beta 6 fixes the memory-permission failure that
+stopped game setup on 14.x (`error=code_mprotect_rx`), using the approach a
+[14.42 report](https://github.com/ItsBlurf/PoorDS4/issues/71#issuecomment-8099517834)
+found. Earlier firmware is unchanged. In-game input on 14.x is not yet
+confirmed, so if you are on 14.x please try a game and send the reports below.
 
 ## How to send logs on GitHub
 
@@ -32,6 +35,9 @@ wireless DS4. Physical co-op is unverified. DS4 vibration remains unavailable.
 
 Thanks to ReLyf47, SomeoneWithoutAname, Nessim69 and 311budz for the
 14.x reports, and to the [PS5 payload SDK contributors](https://github.com/ps5-payload-dev/sdk).
+The 14.x memory-permission fix follows the `max_protection` approach from
+mja00's kstuff-ng work, extended by Fenix46, which 311budz confirmed for
+PoorDS4; see [NOTICE](NOTICE.md).
 
 A huge shoutout to [reyzinhoplayoliver-design](https://github.com/reyzinhoplayoliver-design)
 / `ElCauaRey` on Discord for helping with a lot of testing and finding bugs!
