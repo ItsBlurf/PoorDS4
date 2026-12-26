@@ -109,12 +109,14 @@ int main(void) {
     assert(!strcmp(support_recent_setup(LAST_RECORD("42"),1,122,0x14420001,waiting,"PPSA99058"),"unconfirmed"));
     assert(!strcmp(support_recent_setup(LAST_RECORD("42"),1,121,0x14220001,waiting,"PPSA99058"),"unconfirmed"));
     assert(!strcmp(support_recent_setup(LAST_RECORD("42"),1,121,0x14420001,waiting,"PPSA00001"),"unconfirmed"));
-    const char *multi=SNAP("waiting_for_unique_game\nwait_reason=multiple_games\nwait_reports=5","-1","0");
+    const char *multi=SNAP("waiting_for_unique_game\nwait_reason=multiple_games\nwait_reports=5\nwait_checks=23\nwait_observed_ms=20100","-1","0");
     const char *badlist=SNAP("waiting_for_unique_game\nwait_reason=incomplete_list","-1","0");
     assert(!support_same_capture(multi,badlist,20,121));
     assert(FORMAT(multi,20,1,"PPSA99058",42)>0 && strstr(buf,"wait_reason=multiple_games\n"));
     assert(!strstr(buf,"PPSA99058") && !strstr(buf,"recent_setup="));
     assert(strstr(buf,"wait_reports=5\n") && strstr(buf,"sessions=0\noutput_frames=0\n"));
+    assert(strstr(buf,"wait_checks=23\nwait_observed_ms=20100\nheartbeat_epoch=120\n"));
+    assert(strstr(buf,"captured_epoch=121\n"));
     assert(strstr(buf,"reader_seq=2\n") && strstr(buf,"reader_last_result=0\n"));
     unsigned long long value;
     assert(support_count("n=0\n","n=",&value) && value==0);
@@ -124,6 +126,7 @@ int main(void) {
     assert(FORMAT(badlist,20,1,NULL,-1)>0 && strstr(buf,"wait_reason=incomplete_list\n"));
     assert(FORMAT(multi,20,0,NULL,-1)>0 && !strstr(buf,"wait_reason="));
     assert(!strstr(buf,"sessions=") && !strstr(buf,"reader_seq="));
+    assert(!strstr(buf,"heartbeat_epoch=") && !strstr(buf,"wait_checks="));
     assert(!strcmp(support_wait_reason("\nwait_reason=SECRET\n"), "unknown"));
     assert(!strcmp(support_wait_reason("\nwait_reason=multiple_apps\nwait_reason=list_limit\n"), "unknown"));
     assert(FORMAT(waiting,20,1,"PPSA99058",42)>0);

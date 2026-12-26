@@ -73,6 +73,10 @@ int wireless_ds4_game_bridge_update(pid_t pid, intptr_t args, const void *buf, u
     program += 'static void ' + function(src, 'make_neutral_connected_pad') + '\n'
     if new:
         program += '#include "game_input_focus.h"\nstatic GameInputFocus focus;\n'
+        if '} GameWaitHistory;' in src:
+            program += src[src.rindex('typedef struct {', 0, src.index('} GameWaitHistory;')):
+                           src.index('static void\nobserve_game_wait(')]
+            program += '#define TEST_WAIT_HISTORY\n'
         for result, name in [('void', 'poll_app_focus'), ('void', 'update_game_focus'),
                              ('int', 'publish_game_pad'), ('void', 'release_stale_game_inputs')]:
             program += 'static ' + result + ' ' + function(src, name) + '\n'
@@ -111,7 +115,13 @@ int main(void) {
     CHECK(!memcmp(&input,&packet,sizeof(input)));
     tick(app,0); CHECK(neutral());
     tick(app,1); CHECK(!memcmp(&input,&packet,sizeof(input)));
+#ifdef TEST_WAIT_HISTORY
+    g_game_wait=(GameWaitHistory){ .reason="multiple_games", .checks=11 };
+#endif
     tick(7,1); CHECK(neutral());
+#ifdef TEST_WAIT_HISTORY
+    CHECK(!g_game_wait.reason && !g_game_wait.checks);
+#endif
     unsigned before=writes;
     tick(7,0); CHECK(writes==before);
     poll_error=-1; tick(app,1); CHECK(neutral());

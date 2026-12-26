@@ -118,8 +118,11 @@ same game. An empty queue alone does not mean the DS4 disconnected.
 
 ### When PoorDS4 cannot identify one game
 
-On 14.x, beta 4 checks again sooner if two apps overlap during launch.
-If PoorDS4 keeps seeing multiple apps for ten seconds, it prompts once.
+On 14.x, PoorDS4 checks again sooner if two apps overlap during launch.
+The development build also checks once more after a switch during a
+long wait if there is time before the next check. The usual startup
+delay still applies. If multiple apps remain visible for ten seconds,
+PoorDS4 prompts once per session.
 Save your progress, close other games or launchers and return to the
 game you want to play. Leave PoorDS4 running. It checks again on its own.
 
@@ -128,11 +131,18 @@ report and a second copy ten seconds later. Include the game name and
 version, any launcher used and your firmware and runtime versions.
 The DS4 can be connected even though no game has received input.
 
-Beta 3 adds `wait_reason` to this state. Earlier reports do not say
-which check prevented the session from starting. The `wait_reports`
-counter counts consecutive supervisor reports with this reason. It
-normally advances about once every five seconds. Check `sessions` and
+Beta 3 and later show `wait_reason` and `wait_reports`. PoorDS4 saves an
+update about once every five seconds. Two matching updates can miss
+a switch or a different reason in between.
+
+In the development build, compare `heartbeat_epoch` first. The same value
+means both files can describe the same check, even if `captured_epoch`
+changed. `wait_checks` counts checks with the current reason and
+`wait_observed_ms` measures the time between the first and last of those
+checks. Changing apps, restarting the reader, seeing another result or
+missing five seconds of checks starts a new count. Check `sessions` and
 `output_frames` to see whether PoorDS4 had already served a game.
+
 The reader sequence, last result, queue and fallback counters help
 distinguish an empty queue from repeated failures.
 

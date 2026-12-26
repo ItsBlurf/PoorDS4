@@ -178,9 +178,13 @@ support_format(char *out, size_t size, time_t when, uint32_t firmware,
             support_wait_reason(supervisor));
         if (n < 0 || (size_t)n >= size-used) return -1;
         used += (size_t)n;
-        unsigned long long count = 0;
-        if (support_count(supervisor, "wait_reports=", &count)) {
-            n = snprintf(out+used, size-used, "wait_reports=%llu\n", count);
+        /* Two status captures can reuse the same five-second sample. */
+        const char *keys[] = {"wait_reports=", "wait_checks=", "wait_observed_ms=",
+                              "heartbeat_epoch="};
+        for (size_t i = 0; i < sizeof(keys)/sizeof(keys[0]); ++i) {
+            unsigned long long count = 0;
+            if (!support_count(supervisor, keys[i], &count)) continue;
+            n = snprintf(out+used, size-used, "%s%llu\n", keys[i], count);
             if (n < 0 || (size_t)n >= size-used) return -1;
             used += (size_t)n;
         }

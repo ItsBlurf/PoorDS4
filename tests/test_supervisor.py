@@ -126,10 +126,8 @@ static int exercise(void) {
 typedef int model_count;
 #define ssize_t model_count
 static int replaced,removed;
-static const char *previous_wait;
-static unsigned wait_reports;
+static struct { unsigned reports; } g_game_wait;
 static void save(void) {
-    const char *reason="multiple_games";
     unsigned next_count=5;
     int length=4;
 ''' + publish + r'''
@@ -148,12 +146,10 @@ int main(void) {
     }
     for(fault=0;fault<=3;fault++){
         replaced=removed=0;
-        previous_wait=0;
-        wait_reports=4;
+        g_game_wait.reports=4;
         save();
         assert(replaced==!fault && removed==!!fault);
-        assert(wait_reports==(fault ? 4u : 5u));
-        assert(!!previous_wait==!fault);
+        assert(g_game_wait.reports==(fault ? 4u : 5u));
     }
     return 0;
 }
@@ -297,7 +293,10 @@ static int sleep_interruptible(unsigned delay){
     assert(delay==250000);++waits;return interrupted;
 }
 ''' + src[src.index('#define GAME_BRIDGE_LAUNCH_GRACE_MS'):src.index('#define SOURCE_DISCONNECT_GRACE_MS')] + r'''
+static uint64_t monotonic_milliseconds(void){return 0;}
+''' + 'static int ' + function(src,'finish_wait_tick') + r'''
 static int step(pid_t observed_game_pid,uint64_t now_ms){
+    const uint64_t extra_start_ms=0;
     static pid_t launch_candidate_pid=-1;
     static uint64_t launch_candidate_since_ms,launch_grace_ms;
     for(int i=0;i<1;i++){

@@ -224,6 +224,39 @@ open_system_state_monitor(void)
     }
 }
 
+/* Track every observed check, even between the five-second file writes.
+ * An app switch, reader restart or a different result starts a new run. */
+typedef struct {
+    const char *reason;
+    unsigned checks;
+    unsigned reports;
+    uint64_t since_ms;
+    uint64_t last_ms;
+} GameWaitHistory;
+
+static GameWaitHistory g_game_wait;
+
+static void
+observe_game_wait(const char *state)
+{
+    const char *reason = state && !strcmp(state, "waiting_for_unique_game")
+        ? wireless_ds4_wait_reason() : NULL;
+    if (!reason) {
+        if (g_game_wait.reason)
+            g_game_wait = (GameWaitHistory){0};
+        return;
+    }
+    uint64_t now = monotonic_milliseconds();
+    if (!g_game_wait.reason || strcmp(g_game_wait.reason, reason) ||
+        !g_game_wait.since_ms || now < g_game_wait.last_ms ||
+        now - g_game_wait.last_ms >= 5000) {
+        g_game_wait = (GameWaitHistory){ .reason = reason, .since_ms = now };
+    }
+    g_game_wait.last_ms = now;
+    if (g_game_wait.checks != UINT32_MAX)
+        ++g_game_wait.checks;
+}
+
 static void
 poll_app_focus(void)
 {
@@ -247,6 +280,8 @@ poll_app_focus(void)
             "app_id=0x%08x high=0x%08x\n",
             (unsigned long long)pattern, (uint32_t)pattern,
             (uint32_t)(pattern >> 32));
+        if (!g_app_focus_pattern_known || (uint32_t)pattern != (uint32_t)g_app_focus_pattern)
+            g_game_wait = (GameWaitHistory){0};
         g_app_focus_pattern = pattern;
         g_app_focus_pattern_known = 1;
     }
@@ -444,24 +479,20 @@ write_supervisor_state(const char *state, pid_t game_pid,
                        unsigned sessions,
                        unsigned long long output_frames, int force)
 {
+    observe_game_wait(state);
     time_t now = time(NULL);
-    if (!force && g_last_supervisor_write != 0 &&
+    if (!force && g_last_supervisor_write != 0 && now >= g_last_supervisor_write &&
         now - g_last_supervisor_write < 5)
         return;
 
-    /* Count published observations, not frames. Sample only on the normal
-     * status cadence and reset on a change of reason or supervisor state. */
-    static const char *previous_wait;
-    static unsigned wait_reports;
-    const char *reason = state && !strcmp(state, "waiting_for_unique_game")
-        ? wireless_ds4_wait_reason() : NULL;
     unsigned next_count = 0;
-    char wait_detail[128] = {0};
-    if (reason) {
-        next_count = previous_wait && !strcmp(previous_wait, reason)
-            ? wait_reports + (wait_reports != UINT32_MAX) : 1;
+    char wait_detail[160] = {0};
+    if (g_game_wait.reason) {
+        next_count = g_game_wait.reports + (g_game_wait.reports != UINT32_MAX);
         snprintf(wait_detail, sizeof(wait_detail),
-            "wait_reason=%s\nwait_reports=%u\n", reason, next_count);
+            "wait_reason=%s\nwait_reports=%u\nwait_checks=%u\nwait_observed_ms=%llu\n",
+            g_game_wait.reason, next_count, g_game_wait.checks,
+            (unsigned long long)(g_game_wait.last_ms - g_game_wait.since_ms));
     }
     char report[1536];
     int length = snprintf(
@@ -526,8 +557,7 @@ write_supervisor_state(const char *state, pid_t game_pid,
         return;
     }
 
-    previous_wait = reason;
-    wait_reports = next_count;
+    g_game_wait.reports = next_count;
     char lock[128];
     int lock_length = snprintf(lock, sizeof(lock), "pid=%d\nheartbeat_epoch=%lld\n",
                                getpid(), (long long)now);
@@ -638,34 +668,53 @@ game_bridge_notify(const char *message)
 typedef struct {
     unsigned retries;
     unsigned remaining_ticks;
+    unsigned after_focus;
+    uint64_t extra_start_ms;
     unsigned notified;
-    uint64_t multiple_since;
 } GameConflictWait;
+
+/* Charge the work of an extra observation to its 250 ms slot. Otherwise
+ * repeated slow checks can push the regular poll past a launch window. */
+static int
+finish_wait_tick(uint64_t extra_start_ms)
+{
+    if (extra_start_ms) {
+        uint64_t now = monotonic_milliseconds();
+        if (now >= extra_start_ms) {
+            uint64_t spent = now - extra_start_ms;
+            return sleep_interruptible(spent >= 250 ? 0 : (250u - (unsigned)spent) * 1000u);
+        }
+    }
+    return sleep_interruptible(250000);
+}
 
 static int
 wait_after_game_check(GameConflictWait *wait, int result, uint32_t firmware)
 {
+    /* An extra check is always exactly one tick before the regular one.
+     * If the brief observation ends, keep that deadline and retry phase. */
+    if (wait->extra_start_ms) {
+        uint64_t start = wait->extra_start_ms;
+        wait->extra_start_ms = 0;
+        wait->remaining_ticks = 0;
+        return finish_wait_tick(start);
+    }
     if (result != -3 || (firmware >> 24) != 0x14) {
+        wait->after_focus = 0;
         wait->retries = 0;
         wait->remaining_ticks = 0;
-        wait->multiple_since = 0;
         return sleep_interruptible(1000000);
     }
 
     /* Prompt once per session and only for a sustained, explicit conflict.
      * A missing or truncated list does not establish multiple open apps. */
-    const char *reason = wireless_ds4_wait_reason();
-    if (!strcmp(reason, "multiple_games") || !strcmp(reason, "multiple_apps")) {
-        uint64_t now = monotonic_milliseconds();
-        if (!wait->multiple_since || now < wait->multiple_since)
-            wait->multiple_since = now;
-        if (!wait->notified && now - wait->multiple_since >= 10000) {
-            wait->notified = 1;
-            game_bridge_notify("PoorDS4: Multiple apps detected. Save progress and "
-                "close other games or launchers. PoorDS4 will retry automatically.");
-        }
-    } else {
-        wait->multiple_since = 0;
+    const char *reason = g_game_wait.reason;
+    if (reason && !wait->notified &&
+        g_game_wait.last_ms - g_game_wait.since_ms >= 10000 &&
+        (!strcmp(reason, "multiple_games") || !strcmp(reason, "multiple_apps"))) {
+        wait->notified = 1;
+        game_bridge_notify("PoorDS4: Multiple apps detected. Save progress and "
+            "close other games or launchers. PoorDS4 will retry automatically.");
     }
 
     /* Check at 250, 500 and 1000 ms. A persistent conflict keeps the
@@ -685,8 +734,18 @@ wait_after_game_check(GameConflictWait *wait, int result, uint32_t firmware)
             return -1;
         --wait->remaining_ticks;
         if (g_app_focus_pattern_known && g_app_focus_poll_result == 0 &&
-            (!known || before != (uint32_t)g_app_focus_pattern))
+            (!known || before != (uint32_t)g_app_focus_pattern)) {
+            /* A switch can land just before the new app settles. If we
+             * are already on the slow cadence and there is room, check
+             * once more before the next deadline. Never move it. */
+            wait->after_focus = wait->retries == 3 && wait->remaining_ticks != 1;
             break;
+        }
+        if (wait->after_focus && wait->remaining_ticks == 1) {
+            wait->after_focus = 0;
+            wait->extra_start_ms = monotonic_milliseconds();
+            if (wait->extra_start_ms) break;
+        }
     }
     return 0;
 }
@@ -2394,6 +2453,7 @@ main(void)
         }
         uncertain_preflights = 0;
         if (reader_restart_required || !reader_ready) {
+            g_game_wait = (GameWaitHistory){0};
             poords4_log(
                 "[PoorDS4] restoring wireless reader before game scan "
                 "pid=%d args=0x%lx snapshot=%d ready=%d stop=%d "
@@ -2437,9 +2497,7 @@ main(void)
                 break;
             }
             reader_restart_required = 0;
-            conflict_wait.retries = 0;
-            conflict_wait.remaining_ticks = 0;
-            conflict_wait.multiple_since = 0;
+            conflict_wait = (GameConflictWait){ .notified = conflict_wait.notified };
             launch_candidate_pid = -1;
             launch_candidate_since_ms = 0;
             retry_pid = -1;
@@ -2517,10 +2575,19 @@ main(void)
                 break;
             continue;
         }
-        conflict_wait.retries = 0;
-        conflict_wait.remaining_ticks = 0;
-        conflict_wait.multiple_since = 0;
+        /* The first grace tick after an extra observation coincides with
+         * the regular check. A one-tick false start must not rephase it. */
+        uint64_t extra_start_ms = conflict_wait.extra_start_ms;
         uint64_t now_ms = monotonic_milliseconds();
+        conflict_wait = (GameConflictWait){
+            .notified = conflict_wait.notified,
+            .retries = extra_start_ms ? conflict_wait.retries : 0
+        };
+        g_game_wait = (GameWaitHistory){0};
+        if (extra_start_ms && now_ms < extra_start_ms) {
+            if (finish_wait_tick(extra_start_ms) != 0) break;
+            continue;
+        }
         if (launch_candidate_pid != observed_game_pid) {
             launch_grace_ms = game_launch_grace_ms(observed_game_pid);
             launch_candidate_pid = observed_game_pid;
@@ -2536,7 +2603,7 @@ main(void)
             write_supervisor_state(
                 "waiting_game_launch_grace", observed_game_pid,
                 sessions, total_output_frames, 0);
-            if (sleep_interruptible(250000) != 0)
+            if (finish_wait_tick(extra_start_ms) != 0)
                 break;
             continue;
         }
