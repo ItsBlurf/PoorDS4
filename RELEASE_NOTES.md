@@ -41,14 +41,26 @@ Your loader and runtime must also support your firmware.
   firmware, game and process before reporting it.
 - All 40 tests passed on both Windows and Linux, including checks for
   mismatched launches, stale reports and game switches during capture.
-  **Beta 2 has yet to be tested on a PS5.**
+- The report shows gamepad calls separately from other controller
+  handles. Missing measurements no longer appear as zero.
 
-## Previous beta 1 tests on firmware 11.60
+## Beta 2 tests on PS5 firmware 11.60
 
 One wireless DS4 delivered input to **10 games across 12 launches and
-11 switches**. PoorDS4 cleared input and completed cleanup on every switch.
+11 switches**. We checked 28 short reports against the detailed readings.
+All four player slots matched in every comparison. Spider-Man 2 kept its
+game connection through a diagnostic reader reset.
 
-| Game | What we observed |
+Risk of Rain 2 and Silksong kept receiving DS4 input while a separate
+accessory port stayed disconnected. Risk of Rain 2 and Spider-Man 2
+logged isolated missed reads. Both continued receiving input.
+See `docs/TESTING.md` for the counts and what we could verify.
+
+## Games tested on 11.60 in both betas
+
+Both builds cleared input and completed cleanup on every switch.
+
+| Game | Additional observations from beta 1 |
 | --- | --- |
 | Risk of Rain 2 | Connected on all three launches, once after four automatic retries. Game input paused during a PS5 overlay and resumed afterward. |
 | Marvel's Spider-Man 2 | A diagnostic reset restarted the reader on the first try. The game kept its controller connection. |
@@ -58,10 +70,9 @@ One wireless DS4 delivered input to **10 games across 12 launches and
 EA SPORTS FC 26, TEKKEN 8, Split Fiction, Elden Ring, PRAGMATA and
 Resident Evil Requiem also received input after switching games.
 
-An isolated test on the PS5 passed two million simulated controller reads,
+In each beta, an isolated PS5 test passed two million simulated reads,
 21,120 player join configurations and 69,120 disconnect and rejoin cycles.
-The Windows and Linux test suites each passed all 33 tests. Beta 1 and
-v0.3.0 gave identical results on 20 recorded game layouts.
+Beta 1 and v0.3.0 also gave identical results on 20 recorded game layouts.
 
 **Known limits.** DS4 vibration remains unavailable. Physical co-op,
 live DualSense swaps, the four-button reset gesture, standby recovery and

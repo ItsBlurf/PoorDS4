@@ -63,18 +63,43 @@ gameplay testing. Report that remaining scope alongside the test result.
 
 ## Firmware beta results
 
+**v0.3.1-beta.2 on PS5 firmware 11.60.** One wireless DS4 delivered input
+across [ten installed games](FIRMWARE_SUPPORT.md#tested-games), 12 launches
+and 11 switches. Each switch showed neutral input and successful game
+cleanup. The game input APIs matched beta 1 for all ten titles.
+
+We compared 14 pairs of short reports with the detailed captures. In all
+28 active captures the title, input counts and four player slots matched.
+Only player one was active. Two more captures showed the wait between
+games and the pending title while Risk of Rain 2 was starting. The saved
+files were read back from the PS5. The notification was not verified on TV.
+
+| Check | Observation |
+| --- | --- |
+| Risk of Rain 2 | The three launches needed one, one and four retries. The first session recorded one missed read by 19,800 accepted updates. Input continued. |
+| Silksong | 774 new gamepad calls and 774 other-handle calls. The disconnected-sample count also increased by 774. |
+| Spider-Man 2 | Two missed reads were recorded by 1,200 accepted updates before the diagnostic reset. Recovery took one attempt and preserved the game session. |
+| GTA VI | In one comparison the reader moved from a fallback sample back to queued input. Three empty queue polls matched three fallbacks. Queued reads increased by 1,052 with zero queue errors. |
+| Isolated PS5 checks | Two million simulated reads, 21,120 joins, 69,120 rejoin cycles and 500,000 launch decisions passed. |
+
+The periodic health records showed no write or bridge health failures.
+The game exit feedback errors remain a separate vibration limitation.
+Short reports can identify a waiting title or a disconnected reader.
+Investigating an intermittent miss may still require a local log excerpt.
+Physical co-op and 14.x gameplay remain unverified.
+
 **v0.3.1-beta.2 on PC.** All 40 tests passed on Windows and Linux.
 The report tests cover connected and waiting
 states, mismatched launches, changes during capture, stale data, partial
 files, save failures and removal of private fields. The game and reader
-implementations are unchanged from beta 1. The new helper and its
-notification still need console testing. No 14.x game has been verified.
+implementations are unchanged from beta 1. An offline replay rejected the
+mixed beta 1 files from issue 66. A separate synthetic match identified
+the setup failure category.
 
 The PC simulation completed two million reads across 100,000 focus changes
 with no errors. It also covered 21,120 player join configurations, 69,120
 disconnect and rejoin cycles and 190 checks across 13 recorded layouts.
 These results do not establish physical multiplayer support on 14.x.
-
 
 **v0.3.1-beta.1 on PS5 firmware 11.60.** The packaged bridge started,
 the status helper produced fresh reports and one wireless DS4 delivered

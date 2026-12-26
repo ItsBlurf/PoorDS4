@@ -6,6 +6,10 @@
   diagnosing missing in-game input on 14.x.
 - Identify a waiting or skipped title separately from an active game.
   Flag captures that change during collection.
+- Separate gamepad calls from other handles, omit unavailable counts
+  and flag resets during capture.
+- Verify input and short reports on 11.60 across ten PS5 games using
+  one wireless DS4.
 - Add an offline comparison tool for detailed files from both betas.
 - Keep beta 1’s firmware list, controller behavior and multiplayer routing.
 

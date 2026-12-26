@@ -8,7 +8,9 @@ input are separate checks.
 
 Beta 2 adds a [shareable status report](USAGE.md#diagnostics) to help
 diagnose 14.x. The firmware list and controller behavior are unchanged.
-All console results below refer to earlier builds.
+On 11.60 we confirmed input with one wireless DS4 in the same ten games
+as beta 1. See [beta 2 results](TESTING.md#firmware-beta-results).
+No 14.x gameplay has been verified.
 
 ## v0.3.1-beta.1
 
@@ -40,11 +42,11 @@ See [startup troubleshooting](USAGE.md#diagnostics) and
 
 ### Tested games
 
-These are the installed PS5 versions checked with v0.3.1-beta.1 on
+These are the installed PS5 versions checked with beta 1 and beta 2 on
 firmware 11.60. Each game received DS4 input. Other editions, modes and
 game updates can behave differently.
 
-| Game | Title ID | Game version | Launches |
+| Game | Title ID | Game version | Launches per beta |
 | --- | --- | --- | ---: |
 | Risk of Rain 2 | `PPSA06516` | 01.004.100 | 3 |
 | EA SPORTS FC 26 | `PPSA27360` | 01.000.018 | 1 |

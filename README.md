@@ -8,10 +8,10 @@ each player's input separate, including when a DualSense is connected.
 when a game ignores the controller. It keeps beta 1’s startup support for
 **14.00, 14.10, 14.20, 14.22, 14.23, 14.40 and 14.42**.
 
-Beta 2 has been tested on PC only. We tested beta 1 on **11.60** with
-one wireless DS4. A
+We tested beta 2 on **11.60** with one wireless DS4 and ten PS5 games.
+A
 [14.42 tester](https://github.com/ItsBlurf/PoorDS4/issues/66#issuecomment-8080613907)
-confirmed startup and DS4 detection but reported no in-game input.
+confirmed startup and DS4 detection in beta 1 but reported no in-game input.
 Gameplay on 14.x remains unconfirmed. If [v0.3.0](https://github.com/ItsBlurf/PoorDS4/releases/tag/v0.3.0)
 works for you, you can stay on it.
 
@@ -27,9 +27,9 @@ You need a PS5 set up for homebrew with a working ELF loader and the
 [required runtime support](docs/FIRMWARE_SUPPORT.md). Back up important
 saves before switching versions.
 
-1. Download and extract `PoorDS4-v0.3.1-beta.2.zip`. If PoorDS4 is already
-   running, save your progress, close the game and use the previous
-   build's stop helper. Verify shutdown before continuing.
+1. Extract the matching ZIP from [Releases](https://github.com/ItsBlurf/PoorDS4/releases) or [build from source](docs/BUILD.md).
+   If PoorDS4 is already running, save your progress, close the game and
+   use the previous build's stop helper. Verify shutdown before continuing.
 2. Connect the DS4 to the PS5 and choose the profile that will play.
    For local multiplayer, assign a separate profile to each player.
 3. Send `PoorDS4.elf` to your loader once. Start the game or homebrew app.
@@ -62,20 +62,21 @@ If input fails, send `PoorDS4-status.elf` while the game is open.
 When the notification names `PoorDS4-report.txt`, copy it from
 `/data/poords4/` before switching apps. Each capture replaces the last one.
 
-## Tested on PS5 with beta 1
+## Tested on PS5 with beta 2
 
 On firmware 11.60, all **10 games** below received DS4 input across
-**12 launches and 11 game switches**. These were startup and input checks.
+**12 launches and 11 game switches**. We compared 28 short reports with
+the detailed files from the same game sessions.
 
-- **Risk of Rain 2** connected on all three launches. The slowest took
-  four automatic retries. Input paused while a PS5 overlay was open and
-  resumed after it closed.
-- **Marvel's Spider-Man 2** kept its controller connection during a diagnostic
-  reader reset.
-- **Grand Theft Auto VI** received stick and trigger input. PoorDS4
-  logged one missed read by the 39,000-update checkpoint.
-- **Hollow Knight: Silksong** received DS4 input while the separate
-  accessory port stayed disconnected.
+- **Risk of Rain 2** connected on all three launches, once after four
+  automatic retries. The report identified the game while it was loading.
+- **Hollow Knight: Silksong** and **Risk of Rain 2** kept receiving input
+  while a separate accessory port stayed disconnected. The report now
+  counts calls to other handles separately.
+- **Marvel’s Spider-Man 2** kept the same game connection when we reset
+  the DS4 reader through the diagnostic request.
+- **Grand Theft Auto VI** continued receiving input when the reader
+  switched between queued input and the fallback state check.
 
 EA SPORTS FC 26, TEKKEN 8, Split Fiction, Elden Ring, PRAGMATA and
 Resident Evil Requiem also received input after switching games.
