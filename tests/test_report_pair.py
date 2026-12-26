@@ -194,6 +194,21 @@ int main(void) {
         self.assertIn("Cannot confirm", self.compare(pending, "pid=42\n" + LAST))
         self.assertIn("do not match", self.compare("status_helper_version=0.3.0\n" + pending))
 
+    def test_skipped_app_is_not_an_identification_or_controller_failure(self):
+        skipped = ("pending_title_id=PPSA34015\n" + STATUS).replace(
+            "waiting_game_ready", "game_skipped").replace(
+            "reader_snapshot_result=0", "reader_snapshot_result=-1")
+        matching = LAST.replace("PPSA00001", "PPSA34015")
+        result = self.compare(skipped, matching)
+        for part in ("skipped title PPSA34015", "Setup retries ended", "skips the controller",
+                     "app was identified", "memory permission", "cannot establish player routing"):
+            self.assertIn(part, result)
+        self.assertNotIn("No valid controller snapshot", result)
+        self.assertNotIn("DS4 connected", result)
+        self.assertNotIn("app was identified", self.compare(skipped, LAST))
+        self.assertNotIn("memory permission", self.compare(skipped, matching.replace("result=-1", "result=1")))
+        self.assertNotIn("app was identified", self.compare(skipped, matching.replace("pid=42", "pid=45")))
+
     def test_active_and_missing_reports(self):
         self.assertIn("missing", summary.summarize(self.folder)[0])
         active = STATUS.replace("UNKNOWN", "PPSA00001").replace("stable=0", "stable=1")

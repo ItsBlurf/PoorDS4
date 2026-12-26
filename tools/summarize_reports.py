@@ -79,6 +79,8 @@ def summarize(folder):
         return ["Inconsistent pending and active app evidence. Capture again."]
     app = active_title or pending
     label = "pending title" if waiting else "app"
+    if state == "game_skipped":
+        label = "skipped title"
     answer = [f"Status build {build}, {label} {app or 'unknown'}."]
     if "status_helper_version=" in report and field(report, "status_helper_version", version) != build:
         return ["Status helper and running build do not match. Capture with matching files."]
@@ -88,7 +90,9 @@ def summarize(folder):
     if wait:
         answer.append(wait)
     seq = field(report, "reader_seq")
-    if field(report, "reader_snapshot_result") != "0":
+    if state == "game_skipped":
+        answer.append("Setup retries ended for this launch. The status helper skips the controller check in this state.")
+    elif field(report, "reader_snapshot_result") != "0":
         answer.append("No valid controller snapshot.")
     elif (field(report, "reader_ready") != "1" or field(report, "reader_stop") != "0"
           or field(report, "reader_last_result") != "0" or not seq
@@ -134,8 +138,11 @@ def summarize(folder):
         return answer + ["Cannot confirm that the reports describe the same launch."]
     else:
         answer.append("Build, app and process agree. Separate attempts in one launch are still possible.")
-    if field(last, "error", r"[a-z_]+") == "code_mprotect_rx":
+    if (field(last, "error", r"[a-z_]+") == "code_mprotect_rx"
+            and field(last, "result", r"-?[0-9]+") == "-1"):
         answer.append("A memory permission request failed in the last setup report.")
+        if state in {"waiting_game_ready", "game_skipped"} and pending:
+            answer.append("The app was identified before the failure. This capture cannot establish player routing.")
     elif field(last, "result", r"-?[0-9]+") == "1":
         answer.append("Last setup completed. This alone does not confirm gameplay.")
     else:

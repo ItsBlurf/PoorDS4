@@ -106,6 +106,13 @@ firmware, build, process and title. Another attempt in the same launch is
 possible. `unconfirmed` means there is no matching evidence of failure.
 An active connection alone cannot tell us whether the game responded.
 
+If a report names the pending title and shows
+`recent_setup=memory_permission_failed`, PoorDS4 identified the app
+and a recent setup attempt failed. `game_skipped` means retries ended
+for that launch. The status helper skips the controller check in this
+state, so `reader=unverified` tells you nothing about a disconnect.
+With zero sessions you cannot judge player assignments from this run.
+
 Compare `matched_calls` and each active slot's read counts between
 captures. `other_handle_calls` can include a separate accessory port.
 When available, `disconnected_samples` covers all handles. It can rise
