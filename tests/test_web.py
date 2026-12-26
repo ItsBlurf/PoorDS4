@@ -13,11 +13,23 @@ import unittest
 ROOT = Path(os.environ.get("POORDS4_TEST_ROOT", Path(__file__).resolve().parents[1]))
 MOCK = r'''
 #include <stdio.h>
+#include <unistd.h>
+#include <signal.h>
+#include "report_web.h"
+static volatile sig_atomic_t stop;
+static void finish(int s) { (void)s; stop=1; }
+int main(void) {
+    if (poords4_web_start() != 0 || poords4_web_start() == 0) return 1;
+    signal(SIGTERM, finish);
+    while (!stop && !poords4_web_stop_requested()) usleep(1000);
+    poords4_web_shutdown();
+    return 0;
+}
 static int reads;
-int poords4_web_sample(char *out, size_t size) {
+int poords4_web_sample(char *out, size_t size, int save) {
     ++reads;
-    if (reads == 2) return -1;
-    return snprintf(out,size,"PoorDS4 support report 1\nversion=0.3.1-dev.7\n"
+    if (reads == 2 || (save && reads == 5)) return -1;
+    return snprintf(out,size,"PoorDS4 support report 1\nversion=0.3.1-dev.8\n"
         "firmware=0x11600005\ncaptured_epoch=170000000%d\nstate=waiting_for_game\n"
         "game_title_id=UNKNOWN\nreader=connected\nbridge=unconfirmed\n",reads);
 }
@@ -39,7 +51,8 @@ class WebCompanion(unittest.TestCase):
                 port = sock.getsockname()[1]
             app = folder / "dashboard"
             subprocess.run([os.environ.get("POORDS4_HOST_CC", "gcc"), "-O2", "-Wall",
-                            "-Wextra", "-Werror", "-DPOORDS4_WEB_HOST_TEST",
+                            "-Wextra", "-Werror", "-DPOORDS4_WEB_HOST_TEST", "-pthread",
+                            "-I", str(ROOT / "payload"),
                             f"-DWEB_PORT={port}", str(ROOT / "payload/report_web.c"),
                             str(fixture), str(page), "-o", str(app)], check=True)
             proc = subprocess.Popen([str(app)], stdout=subprocess.PIPE, text=True)
@@ -71,6 +84,15 @@ class WebCompanion(unittest.TestCase):
                 self.assertEqual(request(Origin="http://example.invalid")[0], 403)
                 self.assertEqual(request(method="POST")[0], 404)
                 self.assertEqual(request("/api/stop")[0], 404)
+                origin = f"http://127.0.0.1:{port}"
+                for action in ("stop", "diagnostics"):
+                    route = "/api/" + action
+                    headers = {"X-PoorDS4-Action": action}
+                    self.assertEqual(request(route, "POST", Origin=origin)[0], 403)
+                    self.assertEqual(request(route, "POST", **headers)[0], 403)
+                    self.assertEqual(request(route, "POST", Origin="http://example.invalid", **headers)[0], 403)
+                    self.assertEqual(request(route, "POST", Origin=origin, **{"Content-Length":"1"}, **headers)[0], 400)
+                    self.assertEqual(request(route, "POST", Origin=origin, **{"X-PoorDS4-Action":"other"})[0], 403)
                 self.assertEqual(request("/api/report?file=raw")[0], 404)
                 first = request()
                 self.assertEqual(first[0], 200)
@@ -81,7 +103,52 @@ class WebCompanion(unittest.TestCase):
                 time.sleep(1.1)
                 self.assertIn(b"captured_epoch=1700000003", request()[1])
                 self.assertEqual(request("/")[0], 200)
+                save = {"X-PoorDS4-Action":"diagnostics", "Origin":origin}
+                self.assertEqual(request("/api/diagnostics", "POST", **save), (200, b"Saved"))
+                self.assertIn(b"captured_epoch=1700000004", request()[1])
+                self.assertEqual(request("/api/diagnostics", "POST", **save)[0], 409)
+                time.sleep(1.6)
+                self.assertEqual(request("/api/diagnostics", "POST", **save)[0], 503)
+                self.assertEqual(request()[0], 503)
+                self.assertEqual(request("/api/stop", "POST", Origin=origin,
+                                         **{"X-PoorDS4-Action":"stop"}), (202, b"Stop requested"))
+                self.assertEqual(proc.wait(timeout=3), 0)
             finally:
-                proc.terminate()
+                if proc.poll() is None:
+                    proc.terminate()
                 proc.wait(timeout=5)
                 proc.stdout.close()
+
+            # A busy network port cannot take down the rest of the payload.
+            with socket.socket() as blocker:
+                blocker.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                blocker.bind(("127.0.0.1", port))
+                blocker.listen()
+                proc = subprocess.Popen([str(app)], stdout=subprocess.PIPE, text=True)
+                time.sleep(0.3)
+            try:
+                self.assertIsNone(proc.poll())
+                self.assertTrue(select.select([proc.stdout], [], [], 7)[0])
+                self.assertIn("POORDS4_WEB_READY", proc.stdout.readline())
+                self.assertEqual(request("/")[0], 200)
+                with socket.create_connection(("127.0.0.1", port), timeout=2) as client:
+                    client.sendall(b"GET /api/report HTTP/1.1\r\nHost:")
+                    time.sleep(.1)
+                    proc.terminate()
+                    self.assertEqual(proc.wait(timeout=1), 0)
+            finally:
+                if proc.poll() is None:
+                    proc.terminate()
+                proc.wait(timeout=5)
+                proc.stdout.close()
+
+
+    def test_controller_snapshot_handoff(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            app = folder / "capture"
+            src = ROOT / "tests/fixtures/web_capture.c"
+            subprocess.run([os.environ.get("POORDS4_HOST_CC", "gcc"), "-O2", "-Wall",
+                            "-Wextra", "-Werror", "-pthread", "-DPOORDS4_WEB",
+                            "-I", str(ROOT / "payload"), str(src), "-o", str(app)], check=True)
+            subprocess.run([str(app)], check=True, timeout=10)

@@ -10,10 +10,19 @@ The bridge remains in the background across application changes. Its source
 reader uses the console's Sony input service. A PC Remote Play stream or virtual
 controller is not required.
 
-To replace or unload the bridge, save your game, close it and send
-`PoorDS4-stop.elf` from the running version. Check the supervisor report
-under `/data/poords4/` for `state=stopped` and verify the old process has
-exited before sending the new build. The stop helper submits a request.
+To replace or unload dev.8, save and close your game. Open the
+[dashboard](#poords4-web), choose **Stop PoorDS4** and confirm. This ends
+the bridge for every player and stops the dashboard. Wait for the shutdown
+message on the TV before sending `PoorDS4.elf` again. A lost connection
+alone does not prove that the bridge stopped.
+
+On an older build, use the stop helper that came with that build. If you
+already have a file manager, creating an empty
+`/data/poords4/stop-game-pad-bridge` file also requests a normal shutdown.
+Check `/data/poords4/game-pad-bridge-supervisor.txt` for `state=stopped`.
+An old standalone dev.7 web helper must have exited before dev.8 can use
+the same port.
+
 If the reported state is
 `reader_stop_uncertain`, avoid reloading while the previous reader may
 still be running. A stop request alone does not confirm shutdown.
@@ -80,31 +89,34 @@ acknowledgment cannot confirm physical movement.
 
 ### PoorDS4 Web
 
-The optional dev.7 companion gives you a live report from the PS5.
-Use the matching build of PoorDS4. The published beta 4 does not include
-the panel.
+The dev.8 test build starts the dashboard when you send `PoorDS4.elf`.
+The published beta 4 has no web panel.
 
-1. With PoorDS4 running, send `PoorDS4-web.elf` once. You can leave your
-   game open. No PKG, tile, FTP server or separate status capture is needed.
-2. On a phone or PC connected to the same trusted home network, open
-   the TV address, such as `http://192.168.1.50:5914/`. The dashboard opens
-   directly. If you miss the notification, use the PS5's IP and port 5914.
-3. Check the game ID, reader and player slots. The page refreshes every
-   five seconds. Select **Download report** for a single text file.
-4. For missing input, choose **Capture 10 seconds**. Keep the tab visible
-   and try the controls in the game. Enter the game, controllers, runtime
-   and what you saw. Review the comment, then copy it into GitHub.
-   If your browser only selects the text, use its Copy command.
+1. Open the address on the TV from a phone or PC on the same network.
+   If you missed it, use the PS5's IPv4 address and port **5914**,
+   for example `http://192.168.1.50:5914/`.
+2. Check the game ID, DS4 reader and player slots. Readings update
+   every five seconds. Choose **Download report** for one text file.
+3. For missing input, keep the game open, choose **Capture 10 seconds**
+   and try a stick or the D-pad. Leave the tab visible. Add the game,
+   controller order, runtime and what you saw on the TV.
+4. Review the comment, then copy and paste it into the relevant issue.
+   If the browser only selects the text, use its Copy command.
 
-If the game changes, take a fresh pair. The PS5 clock may differ from
-your phone. Watch whether the game reads increase between captures.
-Only the player can confirm that the game responded on screen.
+**Optional diagnostics** saves a detailed status file and a shareable
+`PoorDS4-report.txt` in `/data/poords4/` on the console. Keep the detailed
+file private. The browser receives only the shareable report. Notes stay
+in your browser and nothing is posted automatically.
 
-Anyone on the same local network can open this read-only page. It
-serves only the shareable report. Your notes stay in the browser and
-nothing is posted automatically. The companion runs independently of
-the controller bridge. Close the tab to stop refreshing. The panel
-stays available while the web companion is running.
+Anyone on the local subnet can see status, save diagnostics and request
+shutdown. Use a trusted network. The panel retries if the network or port
+is unavailable. Playing does not require the page to be open. Closing the
+tab stops the automatic updates. **Stop PoorDS4** shuts down the whole
+payload. A fresh send starts it again.
+
+If the game changes during a capture, take a new pair. The PS5 clock may
+differ from your phone. Increasing reads show the game is requesting input.
+Only the player can confirm the response on screen.
 
 ### Quick report
 
@@ -113,9 +125,9 @@ stays available while the web companion is running.
    cropped photo and the game name. You can also share
    `/data/poords4/PoorDS4-failure.txt` if the notice names it. Check
    the time and title first. An older file can remain after a failed save.
-3. On beta 4 or if no automatic report appears, keep the game open.
-   Send the matching `PoorDS4-status.elf`. After the save notification,
-   copy `/data/poords4/PoorDS4-report.txt`.
+3. For dev.8, download a report from the dashboard. For beta 4, keep
+   the game open and send the matching `PoorDS4-status.elf`. After the
+   save notification, copy `/data/poords4/PoorDS4-report.txt`.
 4. Open [PoorDS4-report.html](../PoorDS4-report.html) locally in your
    browser. Choose up to four reports or type what the TV showed.
    Add the game, controller order and runtime version. Review the
@@ -129,7 +141,7 @@ describe the DS4 immediately before setup. They cannot confirm gameplay.
 
 ### If the automatic report is missing
 
-On 14.x, dev.7 also records a short `[PoorDS4] TEST` line when setup
+On 14.x, the development build also records a short `[PoorDS4] TEST` line when setup
 exhausts its retries. It goes to the normal PoorDS4 log and the system
 log. A tester can share just that line with the game name. No debugger
 or extra service is needed. Keep full logs private.
@@ -157,9 +169,9 @@ also needs a compatible runtime. Avoid sending a second copy while
 the first may still be running.
 
 **If PoorDS4 starts but a game ignores the controller**, leave the game
-open at its menu. Try a button and a stick. Send the matching
-`PoorDS4-status.elf` and look for a notification naming
-`/data/poords4/PoorDS4-report.txt`. Copy that file before switching apps.
+open at its menu. Try a button and a stick, then download a report
+from the dashboard. On earlier builds, use the matching status helper
+and copy `/data/poords4/PoorDS4-report.txt` before switching apps.
 If saving fails, the old file may still be there. Check its modification
 time. Review it before posting. It includes the time, firmware and title
 ID where available. It omits account IDs, addresses and raw input.

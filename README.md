@@ -4,6 +4,10 @@ Play native PS5 games and homebrew with a wireless DualShock 4 (DS4).
 Start PoorDS4 once on your PS5. It follows you between games and keeps
 each player's input separate, including when a DualSense is connected.
 
+**Testing the new development build?** Send just `PoorDS4.elf`.
+Open the address on the TV from your phone or PC to check controllers,
+download a report or stop PoorDS4. [Using the panel](docs/USAGE.md#poords4-web).
+
 **[v0.3.1-beta.4](https://github.com/ItsBlurf/PoorDS4/releases/tag/v0.3.1-beta.4) is a prerelease for firmware 14.x.** PoorDS4
 now checks again sooner if it temporarily cannot identify one game
 during launch. It also responds to focus changes while waiting.
@@ -34,7 +38,7 @@ saves before switching versions.
 
 1. Extract the matching ZIP from [Releases](https://github.com/ItsBlurf/PoorDS4/releases) or [build from source](docs/BUILD.md).
    If PoorDS4 is already running, save your progress, close the game and
-   use the previous build's stop helper. Verify shutdown before continuing.
+   stop the previous version. Wait for the TV to confirm shutdown.
 2. Connect the DS4 to the PS5 and choose the profile that will play.
    For local multiplayer, assign a separate profile to each player.
 3. Send `PoorDS4.elf` to your loader once. Start the game or homebrew app.
@@ -54,36 +58,34 @@ keep the controller connected throughout. Release all four before repeating.
 | Open a game that also checks accessories | PoorDS4 prefers the ordinary gamepad over a disconnected accessory on the same profile. |
 | Wake from standby | Check status and reload PoorDS4 if it stopped. |
 
-## Files in the download
+## Live status and reports
 
-| File | When to send it |
-| --- | --- |
-| `PoorDS4.elf` | Start the controller bridge. This is the only file needed for normal play. |
-| `PoorDS4-status.elf` | Save a diagnostic report while the issue is happening. |
-| `PoorDS4-web.elf` (dev.7 only) | Open the optional live panel on your phone or PC. |
-| `PoorDS4-stop.elf` | Request shutdown before changing builds. Wait for shutdown to finish. |
+The dev.8 test build includes **play, diagnostics and stop in one ELF**.
+The panel starts automatically. On a phone or PC on the same network,
+open the PS5 address shown on the TV using port **5914**. No code or
+extra download is needed. The controller also works without a network.
 
-Run one bridge at a time. Use the matching helpers from the same build.
-If you’re using the live panel, choose **Download report**. Otherwise,
-send `PoorDS4-status.elf` while the game is open.
-When the notification names `PoorDS4-report.txt`, copy it from
-`/data/poords4/` before switching apps. Each capture replaces the last one.
+- **Capture 10 seconds** records two readings while you try the controls.
+  Review the comment and copy it to GitHub. Nothing posts automatically.
+- **Download report** saves the current reading on your phone or PC.
+- **Stop PoorDS4** ends the bridge for all players and closes the panel.
+  Save and close the game first. Wait for confirmation on the TV.
+
+Anyone on your local subnet can use these controls. Use a trusted network.
+See the [panel guide](docs/USAGE.md#poords4-web) for details.
 
 ## Share a test result
 
-**Live panel for dev.7** — run `PoorDS4-web.elf` once alongside
-`PoorDS4.elf`. On a phone or PC on the same trusted network, open the
-address shown on the TV. Live status opens immediately. Choose
-**Capture 10 seconds** and try the controls. Review the comment, then
-copy it into the relevant issue. You can also download the current
-report directly. No file manager needed.
-[Live panel guide](docs/USAGE.md#poords4-web).
+**Published beta 4 and older builds** still use their matching
+`PoorDS4-status.elf` and `PoorDS4-stop.elf` helpers. To report a problem,
+run the status helper while the game is open, then copy
+`/data/poords4/PoorDS4-report.txt` before switching games.
 
 **Development build only** — if a 14.x setup fails and the TV shows a
 report, send a cropped photo of that message and the game name. You can
 also share `/data/poords4/PoorDS4-failure.txt` if the message names it.
-Dev.7 also saves a [short log summary](docs/USAGE.md#if-the-automatic-report-is-missing)
-when retries end. The published beta 4 still uses the status helper above.
+The development build also saves a [short log summary](docs/USAGE.md#if-the-automatic-report-is-missing)
+when retries end.
 
 Open [PoorDS4-report.html](PoorDS4-report.html) locally in a browser.
 Choose a shareable text report or type the TV message. Add the game and

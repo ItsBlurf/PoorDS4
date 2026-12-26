@@ -23,6 +23,10 @@
 #include "wireless_ds4.h"
 #include "game_input_focus.h"
 #include "game_rumble_relay.h"
+#ifdef POORDS4_WEB
+#include "report_web.h"
+static pid_t g_reporting_game = -1;
+#endif
 
 typedef struct app_info {
     uint32_t app_id;
@@ -423,10 +427,18 @@ lifecycle_should_stop(void)
             poll_system_state_status();
     }
     if (!g_shutdown_requested &&
-        access(GAME_BRIDGE_STOP_FILE, F_OK) == 0) {
+        (
+#ifdef POORDS4_WEB
+         poords4_web_stop_requested() ||
+#endif
+         access(GAME_BRIDGE_STOP_FILE, F_OK) == 0)) {
         g_lifecycle_reason = LIFECYCLE_REASON_STOP_FILE;
         g_shutdown_requested = 1;
     }
+#ifdef POORDS4_WEB
+    if (!g_shutdown_requested)
+        poords4_web_pump(g_reader_pid, g_reader_args, g_reporting_game, g_bridge_args);
+#endif
     return g_shutdown_requested != 0;
 }
 
@@ -1493,6 +1505,9 @@ run_game_session(pid_t reader_pid, intptr_t reader_args,
                 if (initial_status.slots[i].active && !initial_status.slots[i].is_dualsense)
                     focus.slots[i] = carry->slots[i];
         }
+#ifdef POORDS4_WEB
+        g_reporting_game = game_pid;
+#endif
         write_supervisor_state("active", game_pid, session, previous_output_frames, 1);
         game_rumble_routes_open(rumbles,reader_pid,reader_args,game_pid,bridge_args,primary_slot,session);
     } else {
@@ -1962,6 +1977,9 @@ run_game_session(pid_t reader_pid, intptr_t reader_args,
             break;
         }
     }
+#ifdef POORDS4_WEB
+    g_reporting_game = -1;
+#endif
     if (g_shutdown_requested && end_reason == SESSION_END_STOP_REQUESTED)
         end_reason = SESSION_END_LIFECYCLE;
     int final_image_state = wireless_ds4_game_bridge_image_state(game_pid);
@@ -2387,6 +2405,11 @@ main(void)
     game_bridge_notify(
         "PoorDS4: wireless DS4 bridge injected; starting reader");
 
+#ifdef POORDS4_WEB
+    /* A missing network or worker must never prevent controller startup. */
+    if (poords4_web_start() != 0)
+        poords4_log("[PoorDS4] web worker unavailable, continuing without the panel\n");
+#endif
     if (start_wireless_reader(
             &g_pad_source, &reader_pid, &reader_args,
             sessions, total_output_frames) != 0) {
@@ -3010,6 +3033,9 @@ main(void)
     }
 
 cleanup:
+#ifdef POORDS4_WEB
+    poords4_web_shutdown();
+#endif
     if (!g_reader_stop_uncertain && !g_skip_remote_cleanup && reader_pid >= 0 && reader_args != 0 &&
         process_alive(reader_pid)) {
         int reader_stop =

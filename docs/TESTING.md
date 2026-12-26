@@ -29,9 +29,10 @@ transfers. It covers the following behavior.
 - Incomplete joins, player reassignment, secondary withdrawal and lost writes.
 - Reset rearming, stale supervisor identities and malformed development settings.
 - Partial setup failures, ownership changes and interrupted report replacement.
-- On Linux and WSL, the optional web companion serves its embedded page
-  and first report without a sign-in. The socket test also checks a
-  failed capture and recovery on the next refresh.
+- Linux and WSL exercise the embedded dashboard, port recovery, local
+  diagnostic saves, stop requests and slow browser connections.
+- Snapshot handoff tests cover delayed replies, game and reader changes,
+  all four source slots, shutdown and recovery after a failed request.
 
 `tests/checks/` contains the compiled controls. `tests/fixtures/client-layout.json`
 is a small, readable table derived from a reported layout: its users are sample
@@ -40,6 +41,22 @@ identifiers, padding is cleared, and its source provenance is retained.
 The optional `check_trigger_effect_readback.py` accepts `--reference` pointing
 to a separately obtained KytyPS5 `controller.cpp` for a differential comparison.
 The default suite requires no downloaded game files, private logs or console.
+
+## Dev.8 on firmware 11.60
+
+A single `PoorDS4.elf` started the controller and dashboard. A browser saved
+diagnostics while idle, canceled a stop and then confirmed a stop. The
+controller reader stopped and the process exited. Sending the same ELF
+again restored both functions. During the next run all 15 PS5 launches
+across [ten games](FIRMWARE_SUPPORT.md#tested-games) showed advancing
+controller reads, including four launches of Risk of Rain 2. A Way Out
+ran twice with native PS4 input. We used one physical DS4.
+
+All 36 diagnostic saves succeeded. During continuous polling one refresh
+could not get a consistent snapshot as a game started. The next refresh
+showed an active session. The captured game and reader routines matched
+the beta 4 and dev.7 binaries byte for byte. The mixed-controller tests
+used modeled inputs. Real multiplayer and 14.x gameplay are unverified.
 
 ## Native validation
 
@@ -266,7 +283,7 @@ See [build instructions](BUILD.md) for the exact toolchain.
 
 ### Community report on 14.42
 
-[ReLyf47’s beta logs](https://github.com/ItsBlurf/PoorDS4/issues/66#issuecomment-8080613907)
+[ReLyf47â€™s beta logs](https://github.com/ItsBlurf/PoorDS4/issues/66#issuecomment-8080613907)
 show the startup notification and a connected DS4. The status report
 recorded 7,419 successful queued reads, zero queued read errors, zero game
 sessions and zero output frames. The status helper did produce a report

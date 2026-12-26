@@ -49,7 +49,8 @@ body:
       label: Diagnostics
       description: >-
         If the TV shows a failure report, attach a cropped photo or
-        /data/poords4/PoorDS4-failure.txt. Otherwise keep the game open,
-        run the matching PoorDS4-status.elf and attach /data/poords4/PoorDS4-report.txt.
-        You can also paste a comment prepared with PoorDS4-report.html.
+        /data/poords4/PoorDS4-failure.txt. With the built-in dashboard,
+        open the PS5 address on port 5914, select Capture 10 seconds while
+        trying the controls and paste the comment here. On older builds,
+        use the matching status helper and attach PoorDS4-report.txt.
         Keep raw logs and account details private.

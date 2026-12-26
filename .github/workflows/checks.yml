@@ -40,14 +40,12 @@ jobs:
           echo "$RUNNER_TEMP/ps5-tools/LLVM-23.1.3-Linux-X64/bin" >> "$GITHUB_PATH"
       - name: Prepare release SDK
         run: bash tools/prepare_sdk.sh "$RUNNER_TEMP/ps5-tools/release"
-      - name: Build release payloads
+      - name: Build release payload
         run: make -C payload release
       - name: Check ELF layout and copied code
         shell: bash
         run: |
           set -euo pipefail
-          for elf in payload/PoorDS4.elf payload/PoorDS4-status.elf payload/PoorDS4-stop.elf payload/PoorDS4-web.elf; do
-            python3 tools/check_elf.py "$elf"
-          done
+          python3 tools/check_elf.py payload/PoorDS4.elf
           python3 tools/check_copied_code.py payload/PoorDS4.elf --kind reader --output "$RUNNER_TEMP/reader.json"
           python3 tools/check_copied_code.py payload/PoorDS4.elf --kind game --output "$RUNNER_TEMP/game.json"

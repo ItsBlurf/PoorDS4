@@ -32,16 +32,16 @@ For distributable binaries, keep the same environment and run
 make -C payload release
 ```
 
-The release target checks the startup object and rebuilds all four payloads
-without including local debug paths in their build IDs. For development,
-`make -B -C payload all status stop web` rebuilds with debug information.
-The optional `web` target embeds `web/index.html` into `PoorDS4-web.elf`
-using Python. It needs no JavaScript package manager or network assets.
+The release target checks the startup object and builds one distributable
+file, `payload/PoorDS4.elf`. The build embeds `web/index.html` using Python.
+It needs no JavaScript packages or external network assets. Only package
+this ELF for the development beta. Use `make -B -C payload all` for a
+debug build. The explicit `status` and `stop` targets remain available for
+developer checks and are excluded from the release build.
 Set `LLVM_CONFIG` explicitly when several LLVM versions are installed; the SDK
 can otherwise select an older version even when Clang 23 is on PATH.
 Outputs are written to `payload/` and ignored by Git.
-The main payload is `PoorDS4.elf`; its runtime reports identify the release
-version declared in `payload/version.h`.
+Runtime reports identify the version declared in `payload/version.h`.
 
 ### Verify a release build
 
@@ -52,10 +52,7 @@ outside the source tree or under the ignored `build/` directory.
 ```sh
 set -e
 mkdir -p build
-for elf in payload/PoorDS4.elf payload/PoorDS4-status.elf payload/PoorDS4-stop.elf payload/PoorDS4-web.elf
-do
-    python3 tools/check_elf.py "$elf"
-done
+python3 tools/check_elf.py payload/PoorDS4.elf
 for kind in game reader
 do
     python3 tools/check_copied_code.py payload/PoorDS4.elf --kind "$kind" --output "build/$kind.json"

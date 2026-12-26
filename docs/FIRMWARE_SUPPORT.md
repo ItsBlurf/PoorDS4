@@ -4,6 +4,19 @@ PoorDS4 requires a jailbroken PS5 environment with the SDK services and remote
 syscall support used by the bridge. Firmware recognition and successful game
 input are separate checks.
 
+## Development build 0.3.1-dev.8
+
+The controller and [web panel](USAGE.md#poords4-web) start from one ELF.
+This build has been tested on 11.60. The panel can show both a failed
+setup and a later active session, including separate DS4 and DualSense
+slots. Panel tests with 14.x labels do not establish gameplay on 14.x.
+
+[311budz reported DS4 input in ProsperoEden on 14.42](https://github.com/ItsBlurf/PoorDS4/issues/71#issuecomment-8099517834)
+with a modified beta 4. The comment does not include an attached report
+or identify a test of the official build. That result applies to the
+modified build and app only. Dev.8 retains the existing game setup
+requirements. The 14.42 issue remains open.
+
 ## Development build 0.3.1-dev.7
 
 Two setup outcomes have been reported with beta 4.

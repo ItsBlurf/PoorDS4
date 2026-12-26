@@ -4,7 +4,6 @@ TARGET        := PoorDS4.elf
 EXP_TARGET    := PoorDS4exp.elf
 STATUS_TARGET := PoorDS4-status.elf
 STOP_TARGET   := PoorDS4-stop.elf
-WEB_TARGET    := PoorDS4-web.elf
 WEB_PAGE      := .deps/report_page.c
 
 ifndef PS5_PAYLOAD_SDK
@@ -32,14 +31,15 @@ SDK_STARTUP := $(PS5_PAYLOAD_SDK)/target/lib/crt1.o
 HOST_CC ?= gcc
 PYTHON ?= python3
 
-.PHONY: all audit clean deploy release status stop web
+.PHONY: all audit clean deploy release status stop
 
 all: $(TARGET)
 
-$(TARGET): game_pad_bridge_main.c wireless_ds4.c $(COMMON_HEADERS) $(SDK_STARTUP)
-	$(CC) $(CFLAGS) -DPOORDS4_AUTO_WATCH=1 \
+BRIDGE_SOURCES := game_pad_bridge_main.c wireless_ds4.c report_web.c game_pad_bridge_status_main.c
+$(TARGET): $(BRIDGE_SOURCES) $(WEB_PAGE) $(COMMON_HEADERS) $(SDK_STARTUP)
+	$(CC) $(CFLAGS) -DPOORDS4_AUTO_WATCH=1 -DPOORDS4_WEB \
 		-o $@ \
-		game_pad_bridge_main.c wireless_ds4.c $(LDFLAGS) $(BRIDGE_LIBS)
+		$(BRIDGE_SOURCES) $(WEB_PAGE) $(LDFLAGS) $(BRIDGE_LIBS)
 
 $(EXP_TARGET): $(TARGET)
 	cp -f $(TARGET) $(EXP_TARGET)
@@ -50,27 +50,21 @@ $(STATUS_TARGET): game_pad_bridge_status_main.c wireless_ds4.c $(COMMON_HEADERS)
 	$(CC) $(CFLAGS) -o $@ game_pad_bridge_status_main.c wireless_ds4.c \
 		$(LDFLAGS) $(RUNTIME_LIBS)
 
-web: $(WEB_TARGET)
-
 $(WEB_PAGE): ../web/index.html ../tools/embed_report_page.py
 	$(PYTHON) ../tools/embed_report_page.py $< $@
-
-$(WEB_TARGET): report_web.c game_pad_bridge_status_main.c wireless_ds4.c $(WEB_PAGE) $(COMMON_HEADERS) $(SDK_STARTUP)
-	$(CC) $(CFLAGS) -DPOORDS4_WEB -o $@ report_web.c game_pad_bridge_status_main.c \
-		wireless_ds4.c $(WEB_PAGE) $(LDFLAGS) $(RUNTIME_LIBS)
 
 stop: $(STOP_TARGET)
 
 $(STOP_TARGET): stop_game_pad_bridge_main.c $(SDK_STARTUP)
 	$(CC) $(CFLAGS) -o $@ $< $(LDFLAGS) $(RUNTIME_LIBS)
 
-# An older SDK can have earlier timestamps than existing ELFs. Rebuild the
-# whole set together so the helpers cannot retain a different firmware list.
+# The beta ships one ELF. The status and stop targets are retained only
+# for explicit developer checks and older workflows.
 # Exclude debug paths before the linker computes each release build ID.
 release:
 	$(PYTHON) ../tools/check_sdk.py "$(PS5_PAYLOAD_SDK)"
-	$(MAKE) -B DEBUG_FLAGS=-g0 all status stop web
-	$(STRIP) --strip-debug $(TARGET) $(STATUS_TARGET) $(STOP_TARGET) $(WEB_TARGET)
+	$(MAKE) -B DEBUG_FLAGS=-g0 all
+	$(STRIP) --strip-debug $(TARGET)
 
 audit:
 ifeq ($(OS),Windows_NT)
@@ -80,7 +74,7 @@ else
 endif
 
 clean:
-	rm -f $(TARGET) $(EXP_TARGET) $(STATUS_TARGET) $(STOP_TARGET) $(WEB_TARGET) $(WEB_PAGE)
+	rm -f $(TARGET) $(EXP_TARGET) $(STATUS_TARGET) $(STOP_TARGET) PoorDS4-web.elf $(WEB_PAGE)
 
 deploy: $(TARGET)
 ifndef PS5_HOST

@@ -22,12 +22,16 @@ header{padding:16px 0;border-bottom:1px solid var(--line);margin-bottom:20px}
 .brand{font-size:1.35rem;font-weight:800;letter-spacing:-.04em}
 #linkState,.muted,dt,summary,.message,footer{font-size:.89rem;color:var(--muted)}
 #linkState{font-weight:650}#linkState::before{content:"";width:9px;height:9px;border-radius:50%;background:currentColor}
-#linkState[data-state=ok],.good{color:var(--ok)}#linkState[data-state=bad],#error{color:var(--error)}
+#linkState[data-state=ok],.good{color:var(--ok)}#linkState[data-state=bad],#error,.message[data-state=bad]{color:var(--error)}
 a,button,input,textarea,summary{touch-action:manipulation;-webkit-tap-highlight-color:#394ac822}
 input,button,textarea{font:inherit}a,summary{color:#293db9;font-weight:650;cursor:pointer;text-underline-offset:3px;padding:11px 0;min-height:44px}
 summary:hover,a:hover{color:#122472;text-decoration:underline}
 button{font-weight:650;cursor:pointer;min-height:46px;border:0;padding:10px 16px;border-radius:10px;justify-content:center;background:var(--blue);color:white}
 button:hover{background:#2534b4}.light{background:#e5ebff;color:#2536ae}.light:hover{background:#d5deff}
+#stop{border:1px solid currentColor;background:transparent;color:var(--error)}
+#stop:hover:enabled{background:#ffe5df}
+#stop:disabled{color:var(--muted);border-color:var(--line)}
+#confirmStop{background:var(--error)}#confirmStop:hover{background:#752318}
 button:disabled{cursor:default;background:#e6eaf5;color:#566280}
 :focus-visible{outline:3px solid #ce5300;outline-offset:4px}
 .skip{position:absolute;left:12px;top:-200px;z-index:2;padding:12px;background:white}.skip:focus{top:12px}
@@ -56,6 +60,10 @@ pre,#draft{background:#f6f8fe;border:1px solid #dbe1f1;border-radius:9px;font:.8
 #draft{margin-bottom:10px}#copy{width:100%;margin-top:10px}
 #actions{gap:8px;margin-top:16px}#actions button{flex:auto}
 #links a{font-size:.9rem}footer{margin-top:22px;border-top:1px solid var(--line);padding-top:14px}
+#diagnostics{margin-top:12px}footer .muted{flex:1 1 230px}
+dialog{width:min(27rem,92vw);color:inherit;overscroll-behavior:contain}
+dialog::backdrop{background:#101c46a8}
+dialog .row{justify-content:flex-end;margin-top:20px}
 @media(max-width:480px){.fields{display:block}header{gap:6px}.brand{font-size:1.2rem}.hero{padding:18px 15px}.hero p{font-size:.89rem}#linkState{font-size:.8rem}}
 @media(min-width:780px){header{padding:21px 0;margin-bottom:28px}.grid{grid-template-columns:1.1fr 1fr;gap:32px}.hero{min-height:180px;padding:24px}.hero>*:not(svg){max-width:63%}.pad{width:40%;right:-3%}section+section{margin-top:0}}
 @media(min-width:550px) and (max-width:779px){body{max-width:600px}}
@@ -111,10 +119,16 @@ PoorDS4</div>
 </details>
 <button class="light" id="download">Download report</button>
 </div>
+<details id="diagnosticsPanel">
+<summary>Optional diagnostics</summary>
+<p class="muted">Save detailed status files to <code translate="no">/data/poords4/</code> on your PS5. Keep these files private. Share only <strong translate="no">PoorDS4-report.txt</strong>.</p>
+<button class="light" id="diagnostics" disabled>Save diagnostics on PS5</button>
+<p id="diagnosticsResult" class="message" role="status"></p>
+</details>
 </section>
 <section class="paper" id="share" aria-labelledby="shareTitle">
 <h2 id="shareTitle">Report a test</h2>
-<p class="muted">Keep the game open. Capture two reports 10 seconds apart while you try the D-pad and a stick.</p>
+<p class="muted" id="captureHint">Keep the game open. Capture two reports 10 seconds apart while you try the D-pad and a stick.</p>
 <div class="row" id="actions"><button id="capture" disabled>Capture 10 seconds</button><button class="light" id="single" disabled>Use latest only</button></div>
 <p class="message" id="progress" role="status"></p>
 <div class="fields">
@@ -134,7 +148,22 @@ PoorDS4</div>
 </section>
 </div>
 <noscript>Enable JavaScript to read the PS5 status.</noscript>
-<footer>This page reads PoorDS4 status every 5 seconds. You can share your test without copying files from the PS5.</footer>
+<footer>
+<div class="row">
+<p class="muted" id="pollHint">This page reads PoorDS4 status every 5 seconds.</p>
+<button id="stop" aria-haspopup="dialog" disabled>Stop PoorDS4</button>
+</div>
+<p id="stopResult" class="message" role="status" tabindex="-1"></p>
+</footer>
+<dialog class="paper" id="stopDialog" aria-labelledby="stopTitle" aria-describedby="stopWarning restartHint">
+<h2 id="stopTitle">Stop PoorDS4?</h2>
+<p id="stopWarning"><strong>Save your progress and close the game first.</strong> This stops PoorDS4 for all controllers and shuts down the dashboard.</p>
+<p id="restartHint">To start again, send <strong translate="no">PoorDS4.elf</strong> to your PS5.</p>
+<div class="row">
+<button class="light" id="cancelStop" autofocus>Cancel</button>
+<button id="confirmStop">Confirm stop</button>
+</div>
+</dialog>
 </main>
 <script>
 'use strict';
@@ -265,8 +294,9 @@ function render(r,previous) {
   show('report',r.text);
 }
 
-let latest=null, pair=null, selected=[], busy=false;
+let latest=null, pair=null, selected=[], poll=null;
 let timer, received=0, running=false;
+let action=null, stopRequested=false;
 const notes=['game','pads','system','notes'].map($);
 function draft() {
   const fields=notes.map(el=>el.value.trim().replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'));
@@ -312,12 +342,14 @@ $('download').onclick=()=>{
   setTimeout(()=>URL.revokeObjectURL(a.href),30000);
 };
 function controls() {
-  $('refresh').disabled=busy || !!pair;
-  $('capture').disabled=!pair && (!running || busy || !latest);
-  $('single').disabled=!running || !latest || !!pair;
+  const locked=!!action || stopRequested;
+  $('stop').disabled=$('diagnostics').disabled=locked || !!pair;
+  $('refresh').disabled=locked || !!poll || !!pair;
+  $('capture').disabled=locked || (!pair && (!running || !!poll || !latest));
+  $('single').disabled=locked || !running || !latest || !!pair;
   $('download').disabled=!running || !latest;
   $('copy').disabled=!selected.length || !!pair;
-  show('refreshLabel',busy && !running ? 'Refreshing…' : 'Refresh');
+  show('refreshLabel',poll && !running ? 'Refreshing…' : 'Refresh');
   show('capture',pair ? 'Cancel capture' : 'Capture 10 seconds');
 }
 function finish(message,reports) {
@@ -375,41 +407,104 @@ function unavailable(message) {
   show('detail','Checking again every 5 seconds…');
 }
 async function refresh() {
-  if (busy) return;
+  if (poll || action || stopRequested) return;
   clearTimeout(timer);
-  busy=true;
-  controls();
   const started=performance.now(), controller=new AbortController();
+  poll=controller;
+  controls();
   const timeout=setTimeout(()=>controller.abort(),4500);
   try {
     const response=await fetch('/api/report',{
       method:'GET',credentials:'omit',cache:'no-store',redirect:'error',mode:'same-origin',
       signal:controller.signal
     });
+    if (poll!==controller) return;
     if (response.status===503) {
-      unavailable('PoorDS4 Web is running. Check that the matching version of PoorDS4.elf is also running on your PS5.');
+      unavailable('PoorDS4 cannot provide a report yet. Wait for the next reading or refresh.');
     } else {
       if (response.status!==200) throw Error('http');
       if (Number(response.headers.get('Content-Length'))>8192) throw Error('invalid');
       const r=parseReport(await response.text());
-      accept(r,started);
+      if (poll===controller) accept(r,started);
     }
   } catch (e) {
+    if (poll!==controller) return;
     const message=e.message==='invalid' ? 'Unexpected report format. Check the PoorDS4 version and refresh.' :
       e.message==='stale' ? 'The report stopped updating. Check PoorDS4 and refresh.' :
       'Cannot reach the PS5. Check the local network and refresh.';
     unavailable(message);
   } finally {
     clearTimeout(timeout);
-    busy=false;
-    controls();
-    const due=pair && pair.first ? Math.min(started+5000,pair.due) : started+5000;
-    timer=setTimeout(refresh,Math.max(0,Math.ceil(due-performance.now())));
+    if (poll===controller) {
+      poll=null;
+      controls();
+      const due=pair && pair.first ? Math.min(started+5000,pair.due) : started+5000;
+      timer=setTimeout(refresh,Math.max(0,Math.ceil(due-performance.now())));
+    }
   }
 }
+function acceptedStop() {
+  stopRequested=true;
+  running=false;
+  for (const id of ['tools','live','diagnosticsPanel','actions','stop','pollHint']) $(id).hidden=true;
+  show('error','');
+  show('linkState','Updates paused');
+  $('linkState').dataset.state='';
+  show('headline','Stop requested');
+  show('detail','Check your TV for confirmation. Send PoorDS4.elf again to restart.');
+  show('captureHint',selected.length ? 'You can still edit and copy your captured test here.' : 'Start PoorDS4 again to capture a test.');
+  show('stopResult','Stop requested. Check your TV for confirmation before sending PoorDS4.elf again.');
+  $('stopResult').focus();
+}
+async function requestAction(name) {
+  if (action || pair || stopRequested) return;
+  action=name;
+  // A late GET must never replace the result of a stop or restart polling.
+  clearTimeout(timer);
+  if (poll) {
+    poll.abort();
+    poll=null;
+  }
+  controls();
+  const stopping=name==='stop', result=name+'Result';
+  $(result).dataset.state='';
+  show(result,stopping ? 'Requesting stop…' : 'Saving diagnostics…');
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),8000);
+  try {
+    const response=await fetch('/api/'+name,{
+      method:'POST',credentials:'omit',cache:'no-store',redirect:'error',mode:'same-origin',
+      headers:{'X-PoorDS4-Action':name},signal:controller.signal
+    });
+    if (stopping && response.status===202) acceptedStop();
+    else if (!stopping && response.status===200) show(result,'Diagnostics saved on your PS5. Share only PoorDS4-report.txt.');
+    else {
+      $(result).dataset.state='bad';
+      show(result,stopping ? 'PoorDS4 did not accept the stop request. Check the TV and refresh the status.' :
+        'Could not save diagnostics. Check PoorDS4 on your PS5 and try again.');
+    }
+  } catch {
+    $(result).dataset.state='bad';
+    show(result,stopping ? 'No response from the PS5. Check your TV to see if PoorDS4 stopped.' :
+      'Save unconfirmed. Check /data/poords4/ on your PS5.');
+  } finally {
+    clearTimeout(timeout);
+    action=null;
+    controls();
+    if (!stopRequested) refresh();
+  }
+}
+$('diagnostics').onclick=()=>requestAction('diagnostics');
+$('stop').onclick=()=>$('stopDialog').showModal();
+$('cancelStop').onclick=()=>$('stopDialog').close();
+$('confirmStop').onclick=()=>{
+  if (!$('stopDialog').open) return;
+  $('stopDialog').close();
+  requestAction('stop');
+};
 $('refresh').onclick=refresh;
 document.addEventListener('visibilitychange',()=>{
-  if (document.hidden || !running || busy || Date.now()-received<12000) return;
+  if (document.hidden || !running || poll || action || stopRequested || Date.now()-received<12000) return;
   unavailable('Checking for a newer report…');
   refresh();
 });

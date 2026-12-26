@@ -105,6 +105,26 @@ int main(void) {
 #define PENDING(last,when) support_format(buf,sizeof buf,121,0x14420001, \
         waiting,20,1,"PPSA99058",&r,NULL,-1,last,when)
     assert(PENDING(LAST_RECORD("42"),120)>0 && strstr(buf,"recent_setup=memory_permission_failed"));
+    /* A later successful session takes precedence over an old failure.
+     * Sample firmware labels only, not a simulation of console startup. */
+    {
+        const uint32_t versions[]={0x06020004,0x08600004,0x10010000,0x11600005,
+            0x12400009,0x13600000,0x14000000,0x14100003,0x14200000,
+            0x14220000,0x14230000,0x14400000,0x14420001};
+        PoorDS4GameBridgeStatus mixed=b;
+        mixed.client_binding_available=1;
+        mixed.slots[0].active=1;
+        mixed.slots[0].read_calls=7;
+        mixed.slots[1].read_calls=11;
+        for (size_t i=0;i<sizeof(versions)/sizeof(versions[0]);i++) {
+            assert(support_format(buf,sizeof buf,121,versions[i],active,20,1,
+                "PPSA99058",&r,&mixed,42,LAST_RECORD("42"),120)>0);
+            assert(strstr(buf,"bridge=active\n") && strstr(buf,"reader=connected\n"));
+            assert(strstr(buf,"slot_1 active=1 native=0 simulated=0 packets=0 state_calls=0 read_calls=7\n"));
+            assert(strstr(buf,"slot_2 active=1 native=1 simulated=0 packets=0 state_calls=0 read_calls=11\n"));
+            assert(!strstr(buf,"recent_setup=") && !strstr(buf,"pending_title_id="));
+        }
+    }
     assert(!strstr(buf,"SECRET"));
     assert(PENDING("result=0\n" LAST_RECORD("42"),120)>0 && strstr(buf,"recent_setup=unconfirmed"));
     assert(PENDING("firmware=0x14420001\n" LAST_RECORD("42"),120)>0 && strstr(buf,"recent_setup=unconfirmed"));
@@ -442,12 +462,11 @@ static int32_t sceKernelSendNotificationRequest(int a, void *r, size_t n, int b)
     ++notices; return 0;
 }
 static int fault, closed, renamed;
-#define STATUS_REPORT_TMP "temp"
 #define STATUS_REPORT "result"
 #define ferror(f) (fault==1)
 #define fflush(f) (fault==2 ? -1 : 0)
 #define fclose(f) (++closed, fault==3 ? -1 : 0)
-#define rename(a,b) (++renamed, fault==4 ? -1 : 0)
+#define rename(a,b) ((void)(a), ++renamed, fault==4 ? -1 : 0)
 static int export_status_report(FILE *f) {return fault==5 ? -1 : 0;}
 """
         for kind, name in [("int", "pending_app_title"), ("void", "notify_status_saved"),
@@ -469,7 +488,7 @@ int main(void) {
     notify_status_saved(2);notify_status_saved(1);notify_status_saved(0);assert(notices==3);
     for(fault=0; fault<=5; fault++) {
         int stream=0; closed=renamed=0;
-        int saved=finish_status_report(NULL,&stream);
+        int saved=finish_status_report(NULL,&stream,"temp");
         assert(closed==1 && renamed==(fault==0 || fault>=4));
         assert((saved==0)==(fault==0 || fault==5));
         assert((stream==0)==(fault==0 || fault==3 || fault==4));
