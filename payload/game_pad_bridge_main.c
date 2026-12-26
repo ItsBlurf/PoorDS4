@@ -2676,6 +2676,21 @@ main(void)
                         "[PoorDS4] bridge cleanup not confirmed "
                         "pid=%d; refusing repeated attach attempts until "
                         "the game exits\n", game_pid);
+                    /* On 14.x the code mapping can be accepted and a later
+                     * import-slot permission change still be refused, landing
+                     * here. Give the tester the same on-screen notice and
+                     * failure file as an earlier stop so the run is not
+                     * silent. Earlier firmware keeps its exact behavior. */
+                    if ((startup_firmware >> 24) == 0x14) {
+                        (void)save_skipped_report(
+                            &g_skipped_report, startup_firmware, time(NULL),
+                            game_pid, installed_title, install_retries,
+                            install_result, &reader_preflight, sessions,
+                            total_output_frames);
+                        poords4_log("%s\n", g_skipped_report.summary);
+                        game_bridge_notify(g_skipped_report.notice);
+                        g_skipped_report = (SkippedReport){0};
+                    }
                     wait_for_game_exit_or_stop(
                         game_pid, "stale_recovery_failed", sessions,
                         total_output_frames);

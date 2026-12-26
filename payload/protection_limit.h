@@ -58,10 +58,13 @@ poords4_vm_entry_read(intptr_t address, PoorDS4VmEntry *entry)
 
 /* Allow `wanted` on one page range whose access is known to be `current`.
  * Returns the number of entries changed, 0 when the limit already allows it,
- * and -1 when the range or its layout is not exactly what we expect. */
+ * and -1 when the range or its layout is not exactly what we expect.
+ * out_widened counts the two-byte writes that were issued, even when a later
+ * entry then fails, so the evidence never understates a change already made. */
 static int
 poords4_widen_max_protection(pid_t pid, intptr_t address, size_t length,
-                             int current, int wanted, unsigned *out_entries)
+                             int current, int wanted, unsigned *out_entries,
+                             unsigned *out_widened)
 {
     const uint64_t start = (uint64_t)address;
     const uint64_t end = start + length;
@@ -71,6 +74,8 @@ poords4_widen_max_protection(pid_t pid, intptr_t address, size_t length,
     unsigned count = 0;
 
     *out_entries = 0;
+    if (out_widened)
+        *out_widened = 0;
     if (pid <= 0 || address <= 0 || length == 0 || end <= start ||
         ((start | end) & 0xfffu) != 0 ||
         (current & POORDS4_VM_ACCESS) == 0)
@@ -112,15 +117,21 @@ poords4_widen_max_protection(pid_t pid, intptr_t address, size_t length,
             poords4_vm_entry_read(entry->address, &now) != 0 ||
             now.start != entry->start || now.end != entry->end ||
             now.protection != entry->protection ||
-            now.maximum != entry->maximum ||
-            kernel_copyin(&maximum,
+            now.maximum != entry->maximum)
+            return -1;
+        /* The write is counted the moment it is issued. A later entry that
+         * then fails must not erase the record of this change. */
+        if (kernel_copyin(&maximum,
                           entry->address + (intptr_t)POORDS4_VM_ENTRY_MAXIMUM,
-                          sizeof(maximum)) != 0 ||
-            poords4_vm_entry_read(entry->address, &now) != 0 ||
+                          sizeof(maximum)) != 0)
+            return -1;
+        ++widened;
+        if (out_widened)
+            ++*out_widened;
+        if (poords4_vm_entry_read(entry->address, &now) != 0 ||
             now.start != entry->start || now.end != entry->end ||
             now.maximum != maximum)
             return -1;
-        ++widened;
     }
     return widened;
 }

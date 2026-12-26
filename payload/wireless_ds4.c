@@ -121,13 +121,15 @@ poords4_remote_mprotect(pid_t pid, intptr_t address, size_t length,
         return result;
 
     unsigned entries = 0;
+    unsigned changed = 0;
     int widened = poords4_widen_max_protection(
-        pid, address, length, current, wanted, &entries);
+        pid, address, length, current, wanted, &entries, &changed);
     ++g_protection_retry.refused;
     g_protection_retry.entries += entries;
+    /* Report every write that was issued, even if the walk then failed. */
+    g_protection_retry.widened += changed;
     if (widened <= 0)
         return result;
-    g_protection_retry.widened += (unsigned)widened;
     result = poords4_remote_syscall(pid, SYS_mprotect, arguments);
     if (result == 0)
         ++g_protection_retry.recovered;

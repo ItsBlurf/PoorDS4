@@ -91,12 +91,18 @@ static void unchanged(void) { assert(!writes && !memcmp(before, memory, sizeof(m
 
 RANGE = MODEL + r'''
 #include "protection_limit.h"
-static unsigned entries;
+static unsigned entries, changed;
 static int widen(int current, int wanted, uint64_t pages) {
-    return poords4_widen_max_protection(PID, GAME, pages*PAGE, current, wanted, &entries);
+    changed = 0xdead;
+    int r = poords4_widen_max_protection(PID, GAME, pages*PAGE, current, wanted, &entries, &changed);
+    /* The write count is always set, and never above the entries examined. */
+    assert(changed != 0xdead && changed <= entries);
+    if (r >= 0) assert(changed == (unsigned)r);
+    return r;
 }
 static void refused(int current, int wanted, uint64_t pages) {
     save(); assert(widen(current,wanted,pages) == -1); unchanged();
+    assert(changed == 0); /* nothing written means nothing reported */
 }
 int main(void) {
     /* Our own new mapping. Only the two-byte limit may change. */
@@ -120,7 +126,12 @@ int main(void) {
 
     /* The limit was not the cause. */
     reset(0); add(GAME, GAME+4*PAGE, 3, 7); save();
-    assert(widen(3,5,3)==0 && entries==1); unchanged();
+    assert(widen(3,5,3)==0 && entries==1 && changed==0); unchanged();
+
+    /* A write already issued is still reported when a later entry fails its
+     * recheck. The lookup for the second entry returns the wrong address. */
+    reset(0); add(GAME, GAME+PAGE, 3, 3); add(GAME+PAGE, GAME+2*PAGE, 3, 3);
+    replace_at=3; assert(widen(3,5,2)==-1 && entries==2 && writes==1 && changed==1 && get(0,0x66,2)==7);
 
     /* Every layout surprise leaves the kernel untouched. */
     reset(0); refused(3,5,1);
@@ -141,14 +152,17 @@ int main(void) {
 
     /* Invalid requests stop before the first kernel read. */
     reset(0); add(GAME, GAME+PAGE, 3, 3); save();
-    assert(poords4_widen_max_protection(0,GAME,PAGE,3,5,&entries)==-1);
-    assert(poords4_widen_max_protection(PID,0,PAGE,3,5,&entries)==-1);
-    assert(poords4_widen_max_protection(PID,GAME,0,3,5,&entries)==-1);
-    assert(poords4_widen_max_protection(PID,GAME+8,PAGE,3,5,&entries)==-1);
-    assert(poords4_widen_max_protection(PID,GAME,PAGE+8,3,5,&entries)==-1);
-    assert(poords4_widen_max_protection(PID,GAME,(size_t)-PAGE,3,5,&entries)==-1);
-    assert(poords4_widen_max_protection(PID,GAME,PAGE,0,5,&entries)==-1);
+    assert(poords4_widen_max_protection(0,GAME,PAGE,3,5,&entries,&changed)==-1 && !changed);
+    assert(poords4_widen_max_protection(PID,0,PAGE,3,5,&entries,&changed)==-1);
+    assert(poords4_widen_max_protection(PID,GAME,0,3,5,&entries,&changed)==-1);
+    assert(poords4_widen_max_protection(PID,GAME+8,PAGE,3,5,&entries,&changed)==-1);
+    assert(poords4_widen_max_protection(PID,GAME,PAGE+8,3,5,&entries,&changed)==-1);
+    assert(poords4_widen_max_protection(PID,GAME,(size_t)-PAGE,3,5,&entries,&changed)==-1);
+    assert(poords4_widen_max_protection(PID,GAME,PAGE,0,5,&entries,&changed)==-1);
     unchanged(); assert(!reads && !lookups);
+    /* out_widened may be NULL: the write still happens, nothing dereferences it. */
+    reset(0); add(GAME, GAME+PAGE, 3, 3);
+    assert(poords4_widen_max_protection(PID,GAME,PAGE,3,5,&entries,NULL)==1 && writes==1 && get(0,0x66,2)==7);
 
     /* The game moved between checking and writing. */
     reset(0); add(GAME, GAME+PAGE, 3, 3); moved_at=1; refused(3,5,1);
@@ -264,6 +278,47 @@ int main(void) {
 '''
 
 
+REPORT = r'''
+#include <assert.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <string.h>
+@STRUCT@
+static PoorDS4ProtectionRetry g_protection_retry;
+static char captured[256];
+static void report_printf(int fd, const char *format, ...) {
+    (void)fd;
+    va_list ap; va_start(ap, format);
+    vsnprintf(captured + strlen(captured), sizeof(captured) - strlen(captured), format, ap);
+    va_end(ap);
+}
+@REPORT@
+int main(void) {
+    /* Nothing refused: silent, and the counters are still cleared. */
+    g_protection_retry = (PoorDS4ProtectionRetry){0};
+    captured[0] = 0; report_protection_retry(1, "code");
+    assert(captured[0] == 0);
+    /* Fully recovered reports result=0, the exact line, then resets. */
+    g_protection_retry = (PoorDS4ProtectionRetry){2, 2, 3, 3};
+    captured[0] = 0; report_protection_retry(5, "slot");
+    assert(!strcmp(captured, "slot_mprotect_widen result=0 refused=2 entries=3 widened=3\n"));
+    /* The line must never masquerade as the final result= line. */
+    assert(strncmp(captured, "result=", 7) != 0 && !strstr(captured, "\nresult="));
+    captured[0] = 0; report_protection_retry(5, "slot");
+    assert(captured[0] == 0);
+    /* A refusal that was not recovered reports result=-1. */
+    g_protection_retry = (PoorDS4ProtectionRetry){1, 0, 1, 0};
+    captured[0] = 0; report_protection_retry(1, "code");
+    assert(!strcmp(captured, "code_mprotect_widen result=-1 refused=1 entries=1 widened=0\n"));
+    /* Partial recovery is still a failure. */
+    g_protection_retry = (PoorDS4ProtectionRetry){2, 1, 2, 2};
+    captured[0] = 0; report_protection_retry(1, "slot");
+    assert(strstr(captured, "result=-1 refused=2 entries=2 widened=2\n"));
+    return 0;
+}
+'''
+
+
 class ProtectionLimitTests(unittest.TestCase):
     def compile_and_run(self, program):
         with tempfile.TemporaryDirectory() as tmp:
@@ -288,6 +343,15 @@ class ProtectionLimitTests(unittest.TestCase):
             REMOTE.replace("@MPROTECT@", function(source, "poords4_remote_mprotect"))
                   .replace("@WRITE@", function(source, "poords4_remote_cow_write")))
 
+    def test_report_line(self):
+        header = (PAYLOAD / "protection_limit.h").read_text(encoding="utf-8")
+        struct = header[header.index("typedef struct {"):
+                        header.index("} PoorDS4ProtectionRetry;") + len("} PoorDS4ProtectionRetry;")]
+        source = (PAYLOAD / "wireless_ds4.c").read_text(encoding="utf-8")
+        self.compile_and_run(
+            REPORT.replace("@STRUCT@", struct)
+                  .replace("@REPORT@", "static void " + function(source, "report_protection_retry")))
+
     def test_every_request_is_covered(self):
         """Only the final restore may call mprotect without the recovery."""
         source = (PAYLOAD / "wireless_ds4.c").read_text(encoding="utf-8")
@@ -297,6 +361,29 @@ class ProtectionLimitTests(unittest.TestCase):
         self.assertEqual(len(re.findall(r"\bSYS_mprotect\b", source)), 3)
         self.assertIn("SYS_mprotect, restore_args",
                       re.sub(r"\s+", " ", function(source, "poords4_remote_cow_write")))
+
+    def test_call_sites_pass_the_right_arguments(self):
+        """Pin the current access and the target of each recovered request, so a
+        wrong argument at a call site fails here rather than only on a console."""
+        source = (PAYLOAD / "wireless_ds4.c").read_text(encoding="utf-8")
+        flat = re.sub(r"\s+", " ", source)
+        # The RX request: our fresh RW code mapping, raised to RX.
+        self.assertIn("poords4_remote_mprotect( target, code_address, code_mapping_size, "
+                      "PROT_READ | PROT_WRITE, PROT_READ | PROT_EXEC)", flat)
+        # The import-slot request: the page's own saved access, raised to RW.
+        cow = re.sub(r"\s+", " ", function(source, "poords4_remote_cow_write"))
+        self.assertIn("poords4_remote_mprotect( pid, (intptr_t)target_page, "
+                      "(size_t)POORDS4_TARGET_PAGE_SIZE, final_protection, PROT_READ | PROT_WRITE)", cow)
+        # Each recovered request is reported; the final restore is not recovered.
+        self.assertEqual(flat.count('report_protection_retry(report_fd, "code")'), 1)
+        self.assertEqual(flat.count('report_protection_retry(report_fd, "slot")'), 2)
+        # The 14.x slot-stage failure still notifies the tester.
+        main = (PAYLOAD / "game_pad_bridge_main.c").read_text(encoding="utf-8")
+        unsafe = main[main.index("install_result == POORDS4_GAME_BRIDGE_UNSAFE_RETRY) {"):]
+        unsafe = unsafe[:unsafe.index("wait_for_game_exit_or_stop")]
+        self.assertIn("save_skipped_report", unsafe)
+        self.assertIn("game_bridge_notify(g_skipped_report.notice)", unsafe)
+        self.assertIn("(startup_firmware >> 24) == 0x14", unsafe)
 
 
 if __name__ == "__main__":
