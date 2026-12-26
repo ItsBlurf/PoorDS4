@@ -4,20 +4,16 @@ PoorDS4 requires a jailbroken PS5 environment with the SDK services and remote
 syscall support used by the bridge. Firmware recognition and successful game
 input are separate checks.
 
-## Development build 0.3.1-dev.8
+## v0.3.1-beta.5
 
-The controller and [web panel](USAGE.md#poords4-web) start from one ELF.
-This build has been tested on 11.60. The panel can show both a failed
-setup and a later active session, including separate DS4 and DualSense
-slots. Panel tests with 14.x labels do not establish gameplay on 14.x.
+One `PoorDS4.elf` starts the controller and [web panel](USAGE.md#poords4-web).
+The integrated development build was tested on 11.60 with one wireless DS4.
+Beta 5 recognizes 14.00, 14.10, 14.20, 14.22, 14.23, 14.40 and 14.42
+at startup. **Gameplay on 14.x remains unverified for this release.**
 
 [311budz reported DS4 input in ProsperoEden on 14.42](https://github.com/ItsBlurf/PoorDS4/issues/71#issuecomment-8099517834)
-with a modified beta 4. The comment does not include an attached report
-or identify a test of the official build. That result applies to the
-modified build and app only. Dev.8 retains the existing game setup
-requirements. The 14.42 issue remains open.
-
-## Development build 0.3.1-dev.7
+using a modified beta 4. The report covers that build and app only.
+The 14.42 setup issue remains open.
 
 Two setup outcomes have been reported with beta 4.
 
@@ -28,11 +24,10 @@ Two setup outcomes have been reported with beta 4.
   the DS4 was connected but setup reported a memory permission failure.
   The same title and beta 4 build received input on 11.60.
 
-Dev.7 covers both outcomes in the automatic failure report. The
-status helper uses the final observation after a skipped launch, so
-a final not-ready result cannot inherit an earlier permission error. See the
-[reporting guide](USAGE.md#quick-report). Gameplay on 14.x remains
-unverified. No game selection or controller assignment rules changed.
+Beta 5 uses the final setup result for both the automatic failure report
+and the dashboard. An earlier permission error no longer carries over when
+the last attempt ended without a ready session. See the
+[reporting guide](USAGE.md#quick-report).
 
 ## v0.3.1-beta.4 recovery trial
 

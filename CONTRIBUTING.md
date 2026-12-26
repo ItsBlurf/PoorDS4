@@ -12,7 +12,7 @@ DualSense input, PS4 passthrough, controller ownership and normal shutdown.
 
 Add a regression control that fails for the demonstrated cause and passes after
 the repair. Use current production functions where possible, and keep modeled
-Sony behavior explicit. Run the host suite and build all three payloads.
+Sony behavior explicit. Run the host suite and build the single release ELF.
 Changes to copied callbacks also need final machine-code/ELF inspection and
 appropriate console evidence.
 

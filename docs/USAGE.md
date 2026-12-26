@@ -10,7 +10,7 @@ The bridge remains in the background across application changes. Its source
 reader uses the console's Sony input service. A PC Remote Play stream or virtual
 controller is not required.
 
-To replace or unload dev.8, save and close your game. Open the
+To replace or unload beta 5, save and close your game. Open the
 [dashboard](#poords4-web), choose **Stop PoorDS4** and confirm. This ends
 the bridge for every player and stops the dashboard. Wait for the shutdown
 message on the TV before sending `PoorDS4.elf` again. A lost connection
@@ -20,8 +20,8 @@ On an older build, use the stop helper that came with that build. If you
 already have a file manager, creating an empty
 `/data/poords4/stop-game-pad-bridge` file also requests a normal shutdown.
 Check `/data/poords4/game-pad-bridge-supervisor.txt` for `state=stopped`.
-An old standalone dev.7 web helper must have exited before dev.8 can use
-the same port.
+If you previously tested a standalone web helper, make sure it has
+exited so the built-in dashboard can use the same port.
 
 If the reported state is
 `reader_stop_uncertain`, avoid reloading while the previous reader may
@@ -89,8 +89,8 @@ acknowledgment cannot confirm physical movement.
 
 ### PoorDS4 Web
 
-The dev.8 test build starts the dashboard when you send `PoorDS4.elf`.
-The published beta 4 has no web panel.
+Beta 5 starts the dashboard when you send `PoorDS4.elf`. You can play
+without opening it. Beta 4 has no web panel.
 
 1. Open the address on the TV from a phone or PC on the same network.
    If you missed it, use the PS5's IPv4 address and port **5914**,
@@ -125,7 +125,7 @@ Only the player can confirm the response on screen.
    cropped photo and the game name. You can also share
    `/data/poords4/PoorDS4-failure.txt` if the notice names it. Check
    the time and title first. An older file can remain after a failed save.
-3. For dev.8, download a report from the dashboard. For beta 4, keep
+3. For beta 5, download a report from the dashboard. For beta 4, keep
    the game open and send the matching `PoorDS4-status.elf`. After the
    save notification, copy `/data/poords4/PoorDS4-report.txt`.
 4. Open [PoorDS4-report.html](../PoorDS4-report.html) locally in your
@@ -141,7 +141,7 @@ describe the DS4 immediately before setup. They cannot confirm gameplay.
 
 ### If the automatic report is missing
 
-On 14.x, the development build also records a short `[PoorDS4] TEST` line when setup
+On 14.x, beta 5 also records a short `[PoorDS4] TEST` line when setup
 exhausts its retries. It goes to the normal PoorDS4 log and the system
 log. A tester can share just that line with the game name. No debugger
 or extra service is needed. Keep full logs private.
@@ -163,10 +163,8 @@ An older file may remain. Use the photo or the latest matching summary.
 **No startup notification on 14.x?** Check for a fresh
 `/data/poords4/game-pad-bridge.log` naming the version you sent.
 An older log may belong to a previous session. If there is no new log,
-record the exact firmware,
-loader and runtime versions and any loader message. The status helper
-also needs a compatible runtime. Avoid sending a second copy while
-the first may still be running.
+record the firmware, loader and runtime versions and any loader message.
+Avoid sending a second copy while the first may still be running.
 
 **If PoorDS4 starts but a game ignores the controller**, leave the game
 open at its menu. Try a button and a stick, then download a report
@@ -191,7 +189,7 @@ An active connection alone cannot tell us whether the game responded.
 If a report names the pending title and shows
 `recent_setup=memory_permission_failed`, PoorDS4 identified the app
 and a recent setup attempt failed. `game_skipped` means retries ended
-for that launch. The status helper skips the controller check in this
+for that launch. PoorDS4 skips the controller check in this
 state, so `reader=unverified` tells you nothing about a disconnect.
 With zero sessions you cannot judge player assignments from this run.
 
@@ -346,9 +344,8 @@ Include the firmware, payload version/build, game or homebrew version,
 controller models and connection order. Describe whether the problem occurs
 at startup, while idle, during input, after hot-plug or after an app change.
 Follow the [GitHub reporting steps](../RELEASE_NOTES.md#how-to-send-logs-on-github).
-If the game ignores the DS4, attach two fresh reports from the same game
-ten seconds apart. Remove account IDs, addresses and raw input from any
-detailed log excerpts before sharing.
+If the game ignores the DS4, use **Capture 10 seconds** in that game.
+Review your comment and leave out account details, addresses and raw input.
 
 The [compatibility guide](FIRMWARE_SUPPORT.md) distinguishes recognized layouts
 from console-tested behavior. [Testing](TESTING.md) describes the remaining

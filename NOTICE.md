@@ -53,6 +53,12 @@ A report here does not imply the reporter tested this release.
   [poelleke](https://github.com/ItsBlurf/PoorDS4/issues/66#issuecomment-8028196047)
   and [owen18991085-ops, #67](https://github.com/ItsBlurf/PoorDS4/issues/67)
   for reporting startup failures on 14.23, 14.00 and 14.10.
+- [ReLyf47, #66](https://github.com/ItsBlurf/PoorDS4/issues/66#issuecomment-8095926162),
+  [SomeoneWithoutAname, #69](https://github.com/ItsBlurf/PoorDS4/issues/69)
+  and [Nessim69, #70](https://github.com/ItsBlurf/PoorDS4/issues/70)
+  for controller and game setup reports on 14.10 and 14.42.
+  [311budz, #71](https://github.com/ItsBlurf/PoorDS4/issues/71#issuecomment-8099517834)
+  reported ProsperoEden results on a modified beta 4.
 - [sammy00007, #62](https://github.com/ItsBlurf/PoorDS4/issues/62)
   and [yayo1702, #12](https://github.com/ItsBlurf/PoorDS4/issues/12#issuecomment-5775029011)
   for Need for Speed Unbound reports and controller diagnostics.

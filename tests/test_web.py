@@ -16,6 +16,7 @@ MOCK = r'''
 #include <unistd.h>
 #include <signal.h>
 #include "report_web.h"
+#include "version.h"
 static volatile sig_atomic_t stop;
 static void finish(int s) { (void)s; stop=1; }
 int main(void) {
@@ -29,7 +30,7 @@ static int reads;
 int poords4_web_sample(char *out, size_t size, int save) {
     ++reads;
     if (reads == 2 || (save && reads == 5)) return -1;
-    return snprintf(out,size,"PoorDS4 support report 1\nversion=0.3.1-dev.8\n"
+    return snprintf(out,size,"PoorDS4 support report 1\nversion=" POORDS4_VERSION "\n"
         "firmware=0x11600005\ncaptured_epoch=170000000%d\nstate=waiting_for_game\n"
         "game_title_id=UNKNOWN\nreader=connected\nbridge=unconfirmed\n",reads);
 }

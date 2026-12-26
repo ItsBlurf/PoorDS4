@@ -4,25 +4,15 @@ Play native PS5 games and homebrew with a wireless DualShock 4 (DS4).
 Start PoorDS4 once on your PS5. It follows you between games and keeps
 each player's input separate, including when a DualSense is connected.
 
-**Testing the new development build?** Send just `PoorDS4.elf`.
-Open the address on the TV from your phone or PC to check controllers,
-download a report or stop PoorDS4. [Using the panel](docs/USAGE.md#poords4-web).
+**[v0.3.1-beta.5](https://github.com/ItsBlurf/PoorDS4/releases/tag/v0.3.1-beta.5) is a prerelease.**
+Send just `PoorDS4.elf`. The built-in dashboard lets you check controller
+activity, download reports and stop PoorDS4 from your phone or PC.
 
-**[v0.3.1-beta.4](https://github.com/ItsBlurf/PoorDS4/releases/tag/v0.3.1-beta.4) is a prerelease for firmware 14.x.** PoorDS4
-now checks again sooner if it temporarily cannot identify one game
-during launch. It also responds to focus changes while waiting.
-Gameplay on 14.x remains unconfirmed. [Report a test](docs/USAGE.md#diagnostics)
-with the game open.
-
-Beta 4 includes beta 2’s [shareable report](docs/USAGE.md#diagnostics)
-and keeps beta 1’s startup support for
-**14.00, 14.10, 14.20, 14.22, 14.23, 14.40 and 14.42**.
-
-We tested the corrected beta 4 on **11.60** with one wireless DS4 and
-ten PS5 games. In [ReLyf47’s 14.42 test](https://github.com/ItsBlurf/PoorDS4/issues/66#issuecomment-8095926162),
-beta 4 detected the DS4 and identified FC 27. Setup reported a memory
-permission failure before any game input was delivered. If [v0.3.0](https://github.com/ItsBlurf/PoorDS4/releases/tag/v0.3.0)
-works for you, you can stay on it.
+**Firmware 14.x** still needs testing. Beta 5 makes it easier to report
+where setup stops. The 14.42 permission issue remains open. The reported
+[ProsperoEden success](https://github.com/ItsBlurf/PoorDS4/issues/71#issuecomment-8099517834)
+used a modified beta 4. If [v0.3.0](https://github.com/ItsBlurf/PoorDS4/releases/tag/v0.3.0)
+works for you, you can stay on the stable release.
 
 [Downloads](https://github.com/ItsBlurf/PoorDS4/releases) |
 [Release notes](RELEASE_NOTES.md) |
@@ -36,9 +26,10 @@ You need a PS5 set up for homebrew with a working ELF loader and the
 [required runtime support](docs/FIRMWARE_SUPPORT.md). Back up important
 saves before switching versions.
 
-1. Extract the matching ZIP from [Releases](https://github.com/ItsBlurf/PoorDS4/releases) or [build from source](docs/BUILD.md).
+1. Extract `PoorDS4-v0.3.1-beta.5.zip` or [build from source](docs/BUILD.md).
    If PoorDS4 is already running, save your progress, close the game and
-   stop the previous version. Wait for the TV to confirm shutdown.
+   stop the previous version. For beta 4, use its original stop helper.
+   Wait for the TV to confirm shutdown.
 2. Connect the DS4 to the PS5 and choose the profile that will play.
    For local multiplayer, assign a separate profile to each player.
 3. Send `PoorDS4.elf` to your loader once. Start the game or homebrew app.
@@ -60,60 +51,36 @@ keep the controller connected throughout. Release all four before repeating.
 
 ## Live status and reports
 
-The dev.8 test build includes **play, diagnostics and stop in one ELF**.
-The panel starts automatically. On a phone or PC on the same network,
-open the PS5 address shown on the TV using port **5914**. No code or
-extra download is needed. The controller also works without a network.
+Open the address shown on the TV from a phone or PC on the same network.
+If you missed the notification, use the PS5's IPv4 address with port
+**5914**. The dashboard opens directly and refreshes every five seconds.
+Anyone on your local subnet can use it, including the stop button.
 
-- **Capture 10 seconds** records two readings while you try the controls.
+- **Capture 10 seconds** takes two readings while you try the controls.
   Review the comment and copy it to GitHub. Nothing posts automatically.
-- **Download report** saves the current reading on your phone or PC.
-- **Stop PoorDS4** ends the bridge for all players and closes the panel.
+- **Download report** saves a single reading to your phone or PC.
+- **Stop PoorDS4** ends the bridge for all players and closes the dashboard.
   Save and close the game first. Wait for confirmation on the TV.
 
-Anyone on your local subnet can use these controls. Use a trusted network.
-See the [panel guide](docs/USAGE.md#poords4-web) for details.
+See [PoorDS4 Web](docs/USAGE.md#poords4-web) for more options.
 
 ## Share a test result
 
-**Published beta 4 and older builds** still use their matching
-`PoorDS4-status.elf` and `PoorDS4-stop.elf` helpers. To report a problem,
-run the status helper while the game is open, then copy
-`/data/poords4/PoorDS4-report.txt` before switching games.
+Leave the game open and [follow the reporting steps](RELEASE_NOTES.md#how-to-send-logs-on-github).
+If setup fails on 14.x, you can also share a cropped photo of the
+notification or the `PoorDS4-failure.txt` it names.
 
-**Development build only** — if a 14.x setup fails and the TV shows a
-report, send a cropped photo of that message and the game name. You can
-also share `/data/poords4/PoorDS4-failure.txt` if the message names it.
-The development build also saves a [short log summary](docs/USAGE.md#if-the-automatic-report-is-missing)
-when retries end.
+The optional [offline report page](PoorDS4-report.html) accepts up to four
+saved reports. It works with shareable files from beta 2 onward. Older
+builds that shipped with a status helper still need their matching helper.
 
-Open [PoorDS4-report.html](PoorDS4-report.html) locally in a browser.
-Choose a shareable text report or type the TV message. Add the game and
-controllers, review the preview and select **Copy comment**. Paste it into
-the relevant [issue](https://github.com/ItsBlurf/PoorDS4/issues).
-The page works offline with reports from beta 2 onward.
+## Console checks
 
-## Tested on PS5 with beta 4
-
-On firmware 11.60, all **10 games** below received DS4 input across
-**13 launches**. We compared 30 short in-game reports with the detailed
-readings and verified cleanup on all 12 completed PS5 sessions.
-
-- **Risk of Rain 2** connected on all three launches. It needed one
-  automatic retry when returning from A Way Out (PS4).
-- **Hollow Knight: Silksong** and **Risk of Rain 2** kept receiving input
-  while a separate accessory port stayed disconnected. The report now
-  counts calls to other handles separately.
-- **Marvel’s Spider-Man 2** kept the same game connection when we reset
-  the DS4 reader through the diagnostic request.
-- **Grand Theft Auto VI** received input in both the initial and
-  extended checks. **A Way Out** stayed in native PS4 mode.
-
-EA SPORTS FC 26, TEKKEN 8, Split Fiction, Elden Ring, PRAGMATA and
-Resident Evil Requiem also received input after switching games.
-
-See [tested editions and game versions](docs/FIRMWARE_SUPPORT.md#tested-games)
-and [all beta results](docs/TESTING.md#firmware-beta-results).
+We tested the integrated development build on **11.60 with one wireless DS4**.
+All 15 launches across 10 PS5 games showed controller reads, including four
+launches of Risk of Rain 2. A Way Out used native PS4 input twice. We also
+checked report downloads, diagnostic saves and a dashboard stop followed
+by a fresh launch. See [test scope and results](docs/TESTING.md#beta-5-verification).
 
 ## Known limits
 

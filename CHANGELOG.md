@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.3.1-beta.5 (prerelease)
+
+- Start the controller bridge and dashboard with one `PoorDS4.elf`.
+  View each player’s activity or stop PoorDS4 after closing the game.
+- Capture two readings ten seconds apart, download a report or prepare
+  a GitHub comment. The included offline page also accepts saved reports.
+- Keep the next 14.x game check on schedule when focus changes.
+- Report the final setup result when retries end. A later attempt that
+  never reached a ready state no longer inherits an earlier error.
+
+The 14.42 setup issue remains open. Controller routing and vibration
+behavior are unchanged.
+
 ## v0.3.1-beta.4 (prerelease)
 
 - Retry sooner on 14.x if a launch temporarily leaves the game unclear.

@@ -26,7 +26,7 @@ bash tools/prepare_sdk.sh "$HOME/poords4-sdk-dfcd88c"
 export PS5_PAYLOAD_SDK="$HOME/poords4-sdk-dfcd88c/ps5-payload-sdk"
 ```
 
-For distributable binaries, keep the same environment and run
+For the release build, keep the same environment and run
 
 ```sh
 make -C payload release
@@ -35,7 +35,7 @@ make -C payload release
 The release target checks the startup object and builds one distributable
 file, `payload/PoorDS4.elf`. The build embeds `web/index.html` using Python.
 It needs no JavaScript packages or external network assets. Only package
-this ELF for the development beta. Use `make -B -C payload all` for a
+this ELF for beta 5. Use `make -B -C payload all` for a
 debug build. The explicit `status` and `stop` targets remain available for
 developer checks and are excluded from the release build.
 Set `LLVM_CONFIG` explicitly when several LLVM versions are installed; the SDK

@@ -42,7 +42,15 @@ The optional `check_trigger_effect_readback.py` accepts `--reference` pointing
 to a separately obtained KytyPS5 `controller.cpp` for a differential comparison.
 The default suite requires no downloaded game files, private logs or console.
 
-## Dev.8 on firmware 11.60
+## Beta 5 verification
+
+The beta 5 release ELF was built and checked on PC. Its controller
+reader and game input routines match the tested dev.8 binaries byte for
+byte. Automated checks exercised the dashboard, shutdown requests and
+controller routing. Simulated firmware labels test how reports display.
+They cannot establish gameplay on a physical 14.x console.
+
+### Development build on firmware 11.60
 
 A single `PoorDS4.elf` started the controller and dashboard. A browser saved
 diagnostics while idle, canceled a stop and then confirmed a stop. The
@@ -304,18 +312,17 @@ still need checks on this beta. The multiplayer figures above use modeled player
 
 ## Firmware beta checks
 
-For v0.3.1-beta.4, record each stage separately for each firmware
-and runtime combination. Use the three files from the same build.
+For beta 5, record each stage separately for each firmware and runtime.
 
-1. Confirm a fresh bridge log with the beta version and a startup notification.
-2. Check that the status helper saves a fresh `PoorDS4-report.txt`. Confirm the DS4
-   is detected and that input counters advance.
-3. Verify physical buttons and sticks in a game. Check Control Center,
-   Home, the four-button reset and switching games.
-4. With more than one controller, verify each profile controls its own
-   player. Disconnect and reconnect one pad while the other stays active.
-5. After saving and exiting the game, check that the matching stop helper
-   shuts down the bridge. Verify it stopped before starting it again.
+1. Send `PoorDS4.elf` once and confirm the startup notification.
+2. Open the TV address on the same local network. Check the displayed
+   version and DS4 reader, then open a game and capture ten seconds.
+3. Check physical buttons and sticks, Control Center, Home, the
+   four-button reset and switching games.
+4. With multiple controllers, verify each profile controls its own
+   player. Disconnect and reconnect one pad while another stays active.
+5. Save and close the game, then choose **Stop PoorDS4** and confirm.
+   Wait for the TV notification before starting the same ELF again.
 
 Earlier console results below apply to their named builds.
 

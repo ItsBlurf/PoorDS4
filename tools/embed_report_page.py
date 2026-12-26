@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Embed the offline dashboard into the optional PS5 web companion."""
+"""Embed the live dashboard in the PoorDS4 payload."""
 from pathlib import Path
 import sys
 
