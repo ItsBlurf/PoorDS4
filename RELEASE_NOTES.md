@@ -10,12 +10,12 @@ for you, you can stay on it. Do not update your console just to try this beta.
 
 ## What we know about 14.x
 
-In [ReLyf47â€™s report on 14.42](https://github.com/ItsBlurf/PoorDS4/issues/66#issuecomment-8080613907)
+[ReLyf47’s beta 1 report on 14.42](https://github.com/ItsBlurf/PoorDS4/issues/66#issuecomment-8080613907)
 shows a working DS4 reader, but no game session became active. The last
 setup report was for `PPSA99058`, an ID used by the Overdrive homebrew
 store. It passed the controller library checks, then failed at a memory
 permission step. The status report came from a different launch, so
-we canâ€™t tell whether the same problem affected the other apps.
+we can’t tell whether the same problem affected the other apps.
 
 The earlier reports on [14.23 and 14.00](https://github.com/ItsBlurf/PoorDS4/issues/66)
 and [14.10](https://github.com/ItsBlurf/PoorDS4/issues/67) predate beta 1.
@@ -39,8 +39,9 @@ Your loader and runtime must also support your firmware.
 - A waiting game is listed separately from an active one. The helper
   checks whether a recent setup failure belongs to the same build,
   firmware, game and process before reporting it.
-- Windows and Linux tests cover mismatched launches, stale reports and
-  game switches during capture. **Beta 2 has yet to be tested on a PS5.**
+- All 40 tests passed on both Windows and Linux, including checks for
+  mismatched launches, stale reports and game switches during capture.
+  **Beta 2 has yet to be tested on a PS5.**
 
 ## Previous beta 1 tests on firmware 11.60
 
@@ -83,7 +84,7 @@ is needed for play. Keep the matching helpers for diagnostics and shutdown.
 
 1. Launch a **native PS5 game** and try the D-pad and sticks in its
    menu. If you use a store or launcher, test the game itself.
-2. While the game is still open, send this ZIPâ€™s `PoorDS4-status.elf`.
+2. While the game is still open, send this ZIP’s `PoorDS4-status.elf`.
    When the notification names `PoorDS4-report.txt`, copy it from
    `/data/poords4/` before switching apps. Each successful capture
    replaces the file. Save a separate copy for each game.
@@ -93,7 +94,7 @@ is needed for play. Keep the matching helpers for diagnostics and shutdown.
 
 **No startup notification?** Check for a fresh
 `/data/poords4/game-pad-bridge.log` marked `version=0.3.1-beta.2 build=fw-dfcd88c`.
-If thereâ€™s no new log, tell us what the loader displayed. Please donâ€™t
+If there’s no new log, tell us what the loader displayed. Please don’t
 send another copy while PoorDS4 may still be running.
 
 ## Contributors

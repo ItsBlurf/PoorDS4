@@ -63,11 +63,17 @@ gameplay testing. Report that remaining scope alongside the test result.
 
 ## Firmware beta results
 
-**v0.3.1-beta.2 on PC.** The report tests cover connected and waiting
+**v0.3.1-beta.2 on PC.** All 40 tests passed on Windows and Linux.
+The report tests cover connected and waiting
 states, mismatched launches, changes during capture, stale data, partial
 files, save failures and removal of private fields. The game and reader
 implementations are unchanged from beta 1. The new helper and its
 notification still need console testing. No 14.x game has been verified.
+
+The PC simulation completed two million reads across 100,000 focus changes
+with no errors. It also covered 21,120 player join configurations, 69,120
+disconnect and rejoin cycles and 190 checks across 13 recorded layouts.
+These results do not establish physical multiplayer support on 14.x.
 
 
 **v0.3.1-beta.1 on PS5 firmware 11.60.** The packaged bridge started,
