@@ -78,9 +78,32 @@ acknowledgment cannot confirm physical movement.
 
 ## Diagnostics
 
+### Quick report
+
+1. Try the D-pad and a stick in the game menu.
+2. If the 14.x development build shows a failure notification, send a
+   cropped photo and the game name. You can also share
+   `/data/poords4/PoorDS4-failure.txt` if the notice names it. Check
+   the time and title first. An older file can remain after a failed save.
+3. On beta 4 or if no automatic report appears, keep the game open.
+   Send the matching `PoorDS4-status.elf`. After the save notification,
+   copy `/data/poords4/PoorDS4-report.txt`.
+4. Open [PoorDS4-report.html](../PoorDS4-report.html) locally in your
+   browser. Choose up to four reports or type what the TV showed.
+   Add the game, controller order and runtime version. Review the
+   comment, copy it and paste it into the issue.
+
+If BFpilot is already running on a trusted network, open **Files**, go to
+`/data/poords4/`, select just the report and choose **Download**.
+Keep detailed status and setup logs private. The offline page does not
+control your PS5 or post to GitHub. Reader counts in automatic reports
+describe the DS4 immediately before setup. They cannot confirm gameplay.
+
+### Troubleshooting
+
 **No startup notification on 14.x?** Check for a fresh
-`/data/poords4/game-pad-bridge.log` with
-`version=0.3.1-beta.4 build=fw-dfcd88c`. An older log may belong to a
+`/data/poords4/game-pad-bridge.log` naming the version you sent.
+An older log may belong to a
 previous session. If there is no new log, record the exact firmware,
 loader and runtime versions and any loader message. The status helper
 also needs a compatible runtime. Avoid sending a second copy while

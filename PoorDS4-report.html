@@ -1,0 +1,224 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Report a test · PoorDS4</title>
+<style>
+*{box-sizing:border-box}
+:root{font-family:"Segoe UI",system-ui,sans-serif;color:#162044;background:#f1f4fc;line-height:1.45;--blue:#3447cf;--muted:#526081;--edge:#ced5e9}
+body{margin:0}main,header{max-width:1080px;padding:0 32px;margin:auto}
+header,.brand,.local,.row,button,a,.actions,.file{display:flex;align-items:center;gap:9px}
+header{justify-content:space-between;height:84px;border-bottom:1px solid var(--edge)}
+.brand{font-weight:800;font-size:22px;letter-spacing:-.8px}.local{font-size:14px;color:#425473}
+h1,h2,p{margin:0}h1{font-size:clamp(33px,5vw,46px);letter-spacing:-.045em;line-height:1.1;margin:34px 0 11px}
+h2{font-size:22px;letter-spacing:-.025em}.intro,.help,summary,.quiet{color:var(--muted)}
+.grid{display:grid;grid-template-columns:1.1fr 1fr;gap:36px;align-items:start;margin:30px 0 48px}
+.grid>*{min-width:0}button,input,select,textarea{font:inherit;color:inherit}button,select,summary,a{cursor:pointer;touch-action:manipulation}
+button{border:0;border-radius:10px;justify-content:center;font-weight:650;padding:12px 18px;background:var(--blue);color:white;min-height:46px}
+button:hover{background:#2534b4}button:disabled{background:#e4e9f7;color:#586382;cursor:default}
+a{color:#283bb7;font-weight:600;text-underline-offset:3px;min-height:44px}
+:focus-visible{outline:3px solid #d65500;outline-offset:4px}
+.drop{position:relative;color:#fff;background:linear-gradient(103deg,#2a38bb,#4056df);border-radius:18px;padding:23px 24px;isolation:isolate;overflow:hidden}
+.drop.drag{outline:4px solid #e77b21}.drop p{max-width:58%;font-size:14px;margin:6px 0 16px;color:#f0f3ff}
+.drop button{color:#2636b8;background:white;font-size:15px}.drop button:hover{background:#e5ebff}.drop button:focus-visible{outline-color:#ffcf88}
+.pad{position:absolute;right:-4%;width:48%;top:50%;transform:translateY(-50%) rotate(-12deg);z-index:-1}
+summary{font-size:14px;font-weight:600;padding:12px 0}details p{font-size:14px;overflow-wrap:anywhere;margin:0 0 10px}code{font: .94em Consolas,monospace;overflow-wrap:anywhere}
+label{font-size:15px;font-weight:650;display:block;margin-bottom:6px}
+input,select,textarea{width:100%;border:1px solid #afbad7;border-radius:9px;background:white;padding:11px 12px;min-height:46px}
+input::placeholder,textarea::placeholder{color:#64708e;opacity:1}
+.field{margin-top:14px}.row{gap:14px;align-items:start}.row>*{flex:1;min-width:0}
+textarea{resize:vertical;display:block}.note,.quiet{font-size:13px;font-weight:400}
+.preview{padding:24px;background:white;border:1px solid #dbe1f1;border-radius:18px;box-shadow:0 8px 25px #172d7409}
+.preview .row{align-items:center}.preview .row h2{flex:auto}.reset{flex:0;background:none;font-size:14px;color:#3447ba;padding:8px 6px;min-height:40px}.reset:hover,.remove:hover{background:#eef1ff}
+.draft{margin:14px 0;line-height:1.55;font:15px/1.6 "Segoe UI",system-ui,sans-serif;padding:16px;min-height:230px;background:#f6f8fe;border:1px solid #dee4f3;white-space:pre-wrap;overflow-wrap:anywhere;max-height:455px;overflow:auto;border-radius:10px;user-select:text}
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;color:#516082}
+.draft details{border-top:1px solid var(--edge);margin-top:14px;white-space:normal}
+.draft details+details{margin-top:0}.draft summary{color:#273bbe}
+.draft pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;margin:0 0 10px}
+.actions{flex-wrap:wrap;justify-content:space-between;gap:6px}.actions button{width:100%}.help{font-size:14px;margin:10px 0 4px}.actions a{font-size:14px}
+#feedback,#success{font-size:14px;font-weight:600;margin-top:8px}#feedback{color:#97251e}#success{color:#14604e}
+.file{margin-top:10px;justify-content:space-between;gap:6px;padding:10px 12px;border:1px solid var(--edge);background:white;border-radius:10px;overflow-wrap:anywhere;font-size:15px}
+.file span{display:block;font-size:13px;color:var(--muted)}.remove{font-size:22px;color:var(--muted);background:transparent;padding:6px 12px;min-height:40px}
+#feedback:empty,#success:empty{display:none}[hidden]{display:none!important}
+@media(max-width:820px){.grid{grid-template-columns:1fr;gap:24px}main,header{max-width:580px;padding:0 20px}header{height:68px}h1{margin-top:22px}.grid{margin-top:20px}.draft{min-height:160px}.preview{padding:18px}.drop{padding:20px}.local{font-size:13px}}
+@media(max-width:470px){.row.fields{display:block}.drop p{max-width:72%}.pad{width:43%;right:-8%}.drop h2{font-size:20px}.actions{align-items:start}.brand{font-size:20px}.drop{padding:18px}}
+</style>
+</head>
+<body>
+<header>
+<div class="brand">
+<svg aria-hidden="true" width="36" height="36" viewBox="0 0 36 36"><rect fill="#3447cf" width="36" height="36" rx="11"/><path fill="white" d="M15 7h6v8h8v6h-8v8h-6v-8H7v-6h8z"/><circle cx="27" cy="9" r="3" fill="#87f6e0"/></svg>
+PoorDS4</div>
+<div class="local"><svg aria-hidden="true" width="16" height="18" viewBox="0 0 16 18" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="8" width="12" height="9" rx="2"/><path d="M5 8V5a3 3 0 0 1 6 0v3M8 11v3"/></svg>Works offline</div>
+</header>
+<main>
+<h1>Report a test</h1>
+<p class="intro">Add a report or type what you saw. Review the message, then paste it into GitHub.</p>
+<div class="grid">
+<section aria-label="Test details">
+<div id="drop" class="drop">
+<svg class="pad" aria-hidden="true" viewBox="0 0 246 175" fill="none" stroke="#fff" stroke-width="3.4" stroke-linejoin="round">
+<g stroke="#9db5ff" stroke-width="2" opacity=".65"><circle cx="130" cy="89" r="82"/><circle cx="130" cy="89" r="69"/><path d="M7 45h22M18 34v22M203 17h12M209 11v12"/></g>
+<path fill="#283cbb" d="M39 57Q47 34 65 34H184Q207 34 214 57L236 129Q246 168 212 152L171 118Q155 129 141 113H112Q95 130 80 118L39 152Q7 168 17 129Z"/>
+<path fill="#ecf3ff" stroke="#ecf3ff" d="M49 43Q64 22 87 38H164Q188 22 203 44Q214 56 210 75Q201 100 177 93Q164 121 141 105H110Q86 121 76 93Q50 100 40 74Q36 56 49 43Z"/>
+<path fill="#3746c6" d="M89 40h73l-5 34H94Z"/><path stroke="#293383" stroke-width="8" d="M64 49v29M50 63h28"/>
+<g fill="#3042b9"><circle cx="95" cy="97" r="15"/><circle cx="156" cy="97" r="15"/></g>
+<g stroke="#293383" stroke-width="3"><path stroke="#087865" d="M187 46l-5 9h10Z"/><circle stroke="#bf3457" cx="200" cy="64" r="5"/><rect x="169" y="59" width="10" height="10" stroke="#aa4088"/><path d="M183 73l8 8m0-8-8 8"/></g>
+</svg>
+<h2>Add a report</h2><p>Drop PoorDS4 text files here. You can include up to four captures.</p>
+<input id="files" type="file" accept=".txt,text/plain" multiple hidden aria-label="PoorDS4 reports">
+<button id="pick"><svg width="18" height="18" aria-hidden="true" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 12V2m-4 4 4-4 4 4M2 11v5h14v-5"/></svg>Choose files</button>
+</div>
+<div id="feedback" role="alert"></div><div id="captures" aria-live="polite"></div>
+<details><summary>Where do I find the report?</summary>
+<p>In your PS5 file manager, open <code>/data/poords4/</code>. Copy <code>PoorDS4-failure.txt</code> if the notice says it was saved. Otherwise, leave the game open, run the matching <code>PoorDS4-status.elf</code> once and copy <code>PoorDS4-report.txt</code>.</p>
+<p>Only these shareable reports are accepted. If you only have a TV notification, enter its details below or attach a cropped photo directly to the issue.</p></details>
+<div class="row fields"><div class="field"><label for="game">Game</label><input id="game" placeholder="e.g. FC 27" maxlength="96" autocomplete="off"></div>
+<div class="field"><label for="pads">Controller setup</label><select id="pads"><option value="">Choose setup…</option><option>DS4 only</option><option>DualSense P1, DS4 P2</option><option>DS4 P1, DualSense P2</option><option>Two or more DS4s</option><option>Switched from DualSense to DS4</option><option>Different setups per capture</option><option>Other setup</option></select></div></div>
+<div class="field"><label for="system">Firmware and runtime <span class="quiet" id="hint"></span></label><input id="system" maxlength="160" autocomplete="off" placeholder="e.g. 14.42, loader and kstuff versions"></div>
+<div class="field"><label for="notes">What happened?</label><textarea id="notes" rows="3" maxlength="800" placeholder="Did the menu respond? Include any message on the TV."></textarea></div>
+</section>
+<section class="preview" aria-labelledby="preview">
+<div class="row"><h2 id="preview">GitHub comment</h2><button id="reset" class="reset">Clear</button></div>
+<div class="draft empty" tabindex="0" id="draft" role="region" aria-label="Comment preview"></div>
+<div class="actions">
+<button id="copy" disabled>Copy comment</button>
+</div><div id="success" role="status"></div>
+<p class="help">Expand each capture to review it. Nothing is sent automatically.</p>
+<div class="actions"><a href="https://github.com/ItsBlurf/PoorDS4/issues/66" target="_blank" rel="noopener noreferrer">Open issue #66 ↗</a><a href="https://github.com/ItsBlurf/PoorDS4/issues" target="_blank" rel="noopener noreferrer">All issues ↗</a></div>
+</section></div></main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const inputs = ['game','pads','system','notes'].map($);
+const states = new Set(('active waiting_for_game waiting_for_next_game waiting_for_unique_game waiting_for_wireless_controller waiting_game_ready waiting_game_launch_grace waiting_game_modules waiting_bridge_ready game_skipped native_ps4_passthrough bridge_ready_failed bridge_cleanup_failed stale_recovery_failed recovery_incomplete recovering_wireless_controller supervisor_unverified capture_changed unknown').split(' '));
+const numbers = new Set(('sessions output_frames wait_reports wait_checks wait_observed_ms heartbeat_epoch setup_attempts queued_before_setup queue_errors_before_setup reader_queued_success_frames reader_queued_empty_frames reader_queued_error_frames reader_state_fallback_frames reader_seq reader_mode reader_owner_miss_count reader_discovery_close_errors reader_reset_requested published_packets matched_calls other_handle_calls game_samples disconnected_samples').split(' '));
+const formats = {
+  version:/^\d{1,4}\.\d{1,4}\.\d{1,4}(-[a-z]{1,12}\d{0,4}(\.\d{1,4})?)?$/,
+  firmware:/^0x\d{4}[0-9A-Fa-f]{4}$/, captured_epoch:/^[1-9]\d{0,10}$/,
+  pending_title_id:/^([A-Z]{4}\d{5}|UNKNOWN)$/, game_title_id:/^([A-Z]{4}\d{5}|UNKNOWN)$/,
+  reader:/^(connected|disconnected|unverified)$/, bridge:/^(active|unconfirmed)$/,
+  reader_before_setup:/^(connected|unverified)$/, reader_last_result:/^-?\d{1,11}$/,
+  reader_last_queued_result:/^0x[0-9a-fA-F]{8}$/, sample_counts:/^(all_handles|unavailable)$/,
+  recent_setup:/^(unconfirmed|memory_permission_failed|failed)$/,
+  wait_reason:/^(multiple_games|multiple_apps|incomplete_list|inconsistent_list|list_limit|unknown)$/
+};
+const errorText = 'Choose a complete PoorDS4-report.txt or PoorDS4-failure.txt. Private logs and unrecognized fields are blocked.';
+function parseReport(text) {
+  const rows = text.replace(/\r\n/g,'\n').split('\n');
+  if (rows.shift() !== 'PoorDS4 support report 1' || rows.pop() !== '') throw Error(errorText);
+  const data = Object.create(null);
+  for (const row of rows) {
+    const slot = /^(slot_[1-4]) active=[01] native=[01] simulated=[01] packets=\d{1,10} state_calls=\d{1,20} read_calls=\d{1,20}$/.exec(row);
+    const [key,value] = slot ? [slot[1],true] : row.split('=');
+    if (key in data || !slot && (!value || row !== key+'='+value ||
+        !(key === 'state' ? states.has(value) : numbers.has(key) ? /^\d{1,20}$/.test(value) :
+          Object.hasOwn(formats,key) && formats[key].test(value)))) throw Error(errorText);
+    data[key] = value;
+  }
+  if (!['version','firmware','captured_epoch','state','reader','bridge'].every(k=>data[k]) ||
+      Boolean(data.game_title_id) === Boolean(data.pending_title_id) ||
+      (data.bridge==='active' && data.state!=='active')) throw Error(errorText);
+  const fw = data.firmware.slice(2,4).replace(/^0/,'')+'.'+data.firmware.slice(4,6);
+  const app = data.game_title_id || data.pending_title_id;
+  let result = data.state.replaceAll('_',' ');
+  if (data.recent_setup==='memory_permission_failed') result = 'Memory permission failed';
+  else if (data.state==='active' && data.bridge==='active') result = 'Game session active';
+  else if (data.state==='waiting_for_unique_game') result = 'Waiting to identify one game';
+  else if (data.state==='game_skipped') result = 'Game setup stopped';
+  return {data,fw,app,result,body:rows.join('\n')};
+}
+let reports = [], generation = 0, draft = '';
+function render() {
+  const [game,pads,system,notes] = inputs.map(el=>el.value.trim());
+  const parts = [];
+  if (game || pads) parts.push([game,pads].filter(Boolean).join(' — '));
+  if (system) parts.push(system);
+  if (notes) parts.push(notes);
+  $('captures').replaceChildren();
+  const preview = $('draft');
+  preview.replaceChildren();
+  const summary = [...new Set(reports.map(r=>'PoorDS4 '+r.data.version+' on PS5 '+r.fw+' · '+r.app+' · '+r.result))];
+  if (summary.length) parts.push(summary.join('\n\n'));
+  preview.textContent = parts.join('\n\n');
+  for (const [index,r] of reports.entries()) {
+    const row = document.createElement('div'), info = document.createElement('div');
+    row.className = 'file';
+    const when = new Date(Number(r.data.captured_epoch)*1000).toLocaleString();
+    const meta = document.createElement('span');
+    meta.textContent = 'FW '+r.fw+' · '+r.app+' · '+when;
+    info.textContent = r.result;
+    info.append(meta);
+    const del = document.createElement('button');
+    del.type='button'; del.className='remove'; del.textContent='×';
+    del.setAttribute('aria-label','Remove capture '+(index+1));
+    del.onclick=()=>{ reports.splice(index,1); $('feedback').textContent=''; render(); $('pick').focus(); };
+    row.append(info,del); $('captures').append(row);
+    const detail = document.createElement('details'), label = document.createElement('summary');
+    const log = document.createElement('pre');
+    label.textContent = 'Capture '+(index+1)+' · '+r.app;
+    log.textContent = 'PoorDS4 support report 1\n'+r.body;
+    detail.append(label,log); preview.append(detail);
+    const fence = String.fromCharCode(96).repeat(3);
+    parts.push('<details>\n<summary>'+label.textContent+'</summary>\n\n'+fence+'text\nPoorDS4 support report 1\n'+r.body+'\n'+fence+'\n</details>');
+  }
+  $('hint').textContent = reports.length?'(firmware included)':'';
+  draft = parts.join('\n\n');
+  $('draft').classList.toggle('empty',!draft);
+  if(!draft) preview.textContent = 'Your comment will appear here as you add details.';
+  $('copy').disabled = !draft;
+  $('success').textContent='';
+}
+async function addFiles(files) {
+  const id = ++generation;
+  $('feedback').textContent='';
+  try {
+    if (reports.length+files.length>4) throw Error('Use up to four reports. Remove an earlier capture to add another.');
+    const extra = [];
+    for (const file of files) {
+      if (!file.size || file.size>4096 || !/\.txt$/i.test(file.name)) throw Error(errorText);
+      const item = parseReport(await file.text());
+      if ([...reports,...extra].some(r=>r.body===item.body)) throw Error('This report is already in the preview.');
+      extra.push(item);
+    }
+    if (id !== generation) return;
+    reports.push(...extra);
+    reports.sort((a,b)=>Number(a.data.captured_epoch)-Number(b.data.captured_epoch));
+    render();
+    if(new Set(reports.map(r=>r.app+' '+r.fw+' '+r.data.version)).size>1)
+      $('feedback').textContent='Different apps or builds detected. Check each capture and describe which setup you used.';
+  } catch (error) {
+    if (id===generation) $('feedback').textContent=error.name==='Error'?error.message:'The file could not be read. Choose a local copy.';
+  }
+}
+$('pick').onclick=()=>$('files').click();
+$('files').onchange=event=>{addFiles([...event.target.files]);event.target.value='';};
+document.addEventListener('dragover',event=>{event.preventDefault();$('drop').classList.add('drag');});
+document.addEventListener('dragleave',()=>$('drop').classList.remove('drag'));
+document.addEventListener('drop',event=>{
+  event.preventDefault();$('drop').classList.remove('drag');
+  if (event.dataTransfer.files.length) addFiles([...event.dataTransfer.files]);
+});
+for (const el of inputs) el.addEventListener('input',render);
+$('copy').onclick=async()=>{
+  try {
+    await navigator.clipboard.writeText(draft);
+    $('success').textContent='Copied. Paste your comment into the issue when ready.';
+  } catch {
+    $('draft').textContent=draft;
+    const range = document.createRange();range.selectNodeContents($('draft'));
+    const selection = getSelection();selection.removeAllRanges();selection.addRange(range);
+    $('success').textContent='Comment selected. Use Copy on your device, then paste it into GitHub.';
+  }
+};
+$('reset').onclick=()=>{
+  generation++; reports=[]; $('feedback').textContent='';
+  inputs.forEach(el=>{el.value='';});render();$('pick').focus();
+};
+render();
+</script>
+</body>
+</html>

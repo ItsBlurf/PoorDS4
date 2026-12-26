@@ -67,6 +67,10 @@ class ReportTests(unittest.TestCase):
 #ifndef O_NOFOLLOW
 #define O_NOFOLLOW 0
 #endif
+#ifndef O_NONBLOCK
+#define O_NONBLOCK 0
+#endif
+#include "report_files.h"
 """ + "static int " + function(source, "save_support_report") + r"""
 #define SNAP(state,game,session) "pid=20\nheartbeat_epoch=120\nversion=" POORDS4_VERSION \
     "\nstate=" state "\ngame_pid=" game "\nsessions=" session "\nreader_pid=33\n" \
@@ -102,6 +106,7 @@ int main(void) {
         waiting,20,1,"PPSA99058",&r,NULL,-1,last,when)
     assert(PENDING(LAST_RECORD("42"),120)>0 && strstr(buf,"recent_setup=memory_permission_failed"));
     assert(!strstr(buf,"SECRET"));
+    assert(PENDING("firmware=0x14420001\n" LAST_RECORD("42"),120)>0 && strstr(buf,"recent_setup=unconfirmed"));
     assert(PENDING(LAST_RECORD("43"),120)>0 && strstr(buf,"recent_setup=unconfirmed"));
     assert(PENDING(LAST_RECORD("42"),122)>0 && strstr(buf,"recent_setup=unconfirmed"));
     assert(PENDING(LAST_RECORD("42") "extra",120)>0 && strstr(buf,"recent_setup=unconfirmed"));
@@ -175,6 +180,75 @@ int main(void) {
 }
 """
         self.compile_report(program)
+
+    def test_automatic_failure_photo_and_file(self):
+        self.compile_report(r"""
+#define _GNU_SOURCE
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+#include <fcntl.h>
+#include <sys/stat.h>
+#ifndef O_NOFOLLOW
+#define O_NOFOLLOW 0
+#endif
+#ifndef O_NONBLOCK
+#define O_NONBLOCK 0
+#endif
+#ifdef _WIN32
+#include <windows.h>
+/* Match POSIX replacement of an existing destination. */
+#define rename(src,dst) (MoveFileExA((src),(dst),MOVEFILE_REPLACE_EXISTING) ? 0 : -1)
+#endif
+#define POORDS4_DATA_DIR "."
+#include "skipped_report.h"
+#define LAST "./game-pad-bridge-last.txt"
+#define MAKE(pid, title, result) "pid=" pid "\nfirmware=0x14420001\npoords4_version=" POORDS4_VERSION \
+    "\ngame_title_id=" title "\nuser=SECRET\nerror=code_mprotect_rx\nresult=" result "\n"
+static time_t store(const char *s) {
+    FILE *f=fopen(LAST,"wb");assert(f);
+    assert(fputs(s,f)>=0 && fclose(f)==0);
+    struct stat st; assert(!stat(LAST,&st));return st.st_mtime;
+}
+int main(void) {
+#ifdef _WIN32
+    /* Console file descriptors do not translate newlines. */
+    assert(_set_fmode(_O_BINARY)==0);
+#endif
+    const char *app="PPSA34015";
+    PoorDS4RemoteReaderStatus r={0};r.ready=1;r.connected=1;r.seq=28;
+    r.read_success_frames=2744;r.buttons=123456789;r.owner_pid=78910;
+    char msg[192], file[1024], tmp[128];
+    time_t t=store(MAKE("57","PPSA34015","-1"));
+#define RUN(title,when) save_skipped_report(msg,sizeof(msg),0x14420001,when,57,title,16,&r,0,0)
+    assert(RUN(app,t) && strstr(msg,"14.42") && strstr(msg,app));
+    assert(strstr(msg,"Memory permission failed") && strstr(msg,"16 tries"));
+    assert(strstr(msg,"PoorDS4-failure.txt") && !strstr(msg,"SECRET"));
+    assert(read_text(POORDS4_FAILURE_REPORT,file,sizeof(file),NULL)>0);
+    assert(strstr(file,"recent_setup=memory_permission_failed\nsetup_attempts=16\n"));
+    assert(strstr(file,"reader_before_setup=connected\nqueued_before_setup=2744\n"));
+    assert(!strstr(file,"SECRET") && !strstr(file,"123456789") && !strstr(file,"pid="));
+    assert(RUN(app,t+121) && !strstr(msg,"permission"));
+    assert(RUN(app,t-1) && !strstr(msg,"permission"));
+    assert(RUN("SECRET\nxx",t) && !strstr(msg,"SECRET") && strstr(msg,"Unknown app"));
+    assert(RUN("PPSA00001",t) && !strstr(msg,"permission"));
+    t=store(MAKE("59","PPSA34015","-1"));assert(RUN(app,t) && !strstr(msg,"permission"));
+    t=store(MAKE("57","PPSA34015","1"));assert(RUN(app,t) && !strstr(msg,"permission"));
+    t=store(MAKE("57","PPSA34015","-1") "error=code_mprotect_rx\n");
+    assert(RUN(app,t) && !strstr(msg,"permission"));
+    assert(!unlink(LAST));r.seq=27;
+    assert(RUN(app,t) && !strstr(msg,"permission"));
+    assert(read_text(POORDS4_FAILURE_REPORT,file,sizeof(file),NULL)>0);
+    assert(strstr(file,"reader_before_setup=unverified\n") && strstr(file,"recent_setup=unconfirmed\n"));
+    snprintf(tmp,sizeof(tmp),POORDS4_FAILURE_REPORT ".%d.tmp",(int)getpid());
+    FILE *f=fopen(tmp,"wb");assert(f && fclose(f)==0);
+    t=store(MAKE("57","PPSA34015","-1"));
+    assert(!RUN(app,t) && strstr(msg,"File not saved") && strstr(msg,"Memory permission failed"));
+    assert(read_text(POORDS4_FAILURE_REPORT,file,sizeof(file),NULL)>0);
+    assert(strstr(file,"recent_setup=unconfirmed\n"));
+    return 0;
+}
+""")
 
     def test_distinct_launches(self):
         result = self.compare(last=LAST.replace("pid=42", "pid=43"))

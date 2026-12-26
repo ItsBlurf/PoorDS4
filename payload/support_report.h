@@ -75,28 +75,62 @@ support_same_capture(const char *before, const char *after, int owner, time_t no
 static inline int
 support_field(const char *text, const char *key, const char *value)
 {
-    const char *line = strstr(text, key);
-    if (!line || strstr(line+1, key)) return 0;
-    line += strlen(key);
-    return !strncmp(line, value, strlen(value)) && line[strlen(value)] == '\n';
+    /* Match the complete field, including at the start of the file.
+     * Never accept a second occurrence, even if its value agrees. */
+    size_t n = strlen(key), len = strlen(value);
+    int found = 0;
+    while (*text) {
+        const char *end = strchr(text, '\n');
+        if (!end) return 0;
+        if (!strncmp(text, key, n)) {
+            if (found || (size_t)(end - text) != n + len ||
+                memcmp(text + n, value, len)) return 0;
+            found = 1;
+        }
+        text = end + 1;
+    }
+    return found;
+}
+
+static inline const char *
+support_setup_for_app(const char *last, time_t modified, time_t now,
+                      uint32_t firmware, int64_t pid, const char *title)
+{
+    if (!last || !title || !firmware || pid < 2 || pid > INT32_MAX ||
+        modified <= 0 || now < modified || now - modified > 120)
+        return "unconfirmed";
+    char process[16], build[16];
+    snprintf(process, sizeof(process), "%d", (int)pid);
+    snprintf(build, sizeof(build), "0x%08x", firmware);
+    if (!support_field(last, "pid=", process) ||
+        !support_field(last, "firmware=", build) ||
+        !support_field(last, "poords4_version=", POORDS4_VERSION) ||
+        !support_field(last, "game_title_id=", title))
+        return "unconfirmed";
+    const char *result = strstr(last, "\nresult=");
+    if (!result || strcmp(result, "\nresult=-1\n")) return "unconfirmed";
+    return support_field(last, "error=", "code_mprotect_rx") ?
+        "memory_permission_failed" : "failed";
 }
 
 static inline const char *
 support_recent_setup(const char *last, time_t modified, time_t now,
                      uint32_t firmware, const char *supervisor, const char *title)
 {
-    int64_t pid = poords4_report_number(supervisor, "game_pid=");
-    if (!last || !title || !firmware || pid < 2 || now < modified ||
-        modified <= 0 || now - modified > 120 ||
-        poords4_report_number(last, "pid=") != pid ||
-        poords4_report_number(last, "firmware=") != firmware ||
-        !support_field(last, "\npoords4_version=", POORDS4_VERSION) ||
-        !support_field(last, "\ngame_title_id=", title))
-        return "unconfirmed";
-    const char *result = strstr(last, "\nresult=");
-    if (!result || strcmp(result, "\nresult=-1\n")) return "unconfirmed";
-    return support_field(last, "\nerror=", "code_mprotect_rx") ?
-        "memory_permission_failed" : "failed";
+    return support_setup_for_app(last, modified, now, firmware,
+        poords4_report_number(supervisor, "game_pid="), title);
+}
+
+static inline int
+support_title_valid(const char *title)
+{
+    if (!title) return 0;
+    for (size_t i = 0; i < 9; i++) {
+        if (i < 4 ? (title[i] < 'A' || title[i] > 'Z') :
+                    (title[i] < '0' || title[i] > '9'))
+            return 0;
+    }
+    return !title[9];
 }
 
 /* Unlike identifiers, a counter of zero is valid evidence. */
@@ -135,17 +169,7 @@ support_format(char *out, size_t size, time_t when, uint32_t firmware,
     int active = !strcmp(state, "active");
     int waiting = !strncmp(state, "waiting_game_", 13) ||
         !strcmp(state, "waiting_bridge_ready") || (consistent && owner > 1 && poords4_status_only(supervisor));
-    int title_ok = (active || waiting) && title;
-    if (title_ok) {
-        for (size_t i = 0; i < 9; i++) {
-            if (i < 4 ? (title[i] < 'A' || title[i] > 'Z') :
-                        (title[i] < '0' || title[i] > '9')) {
-                title_ok = 0;
-                break;
-            }
-        }
-        if (title_ok && title[9]) title_ok = 0;
-    }
+    int title_ok = (active || waiting) && support_title_valid(title);
     int reader_ok = consistent && owner > 1 && !poords4_status_only(supervisor) &&
                     reader && reader->owner_pid == owner &&
                     reader->ready == 1 && !reader->stop;

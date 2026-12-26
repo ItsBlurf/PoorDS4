@@ -40,6 +40,7 @@ extern int sceKernelGetAppInfo(pid_t pid, app_info_t *info);
 #define GAME_BRIDGE_LOCK_FILE  POORDS4_DATA_DIR "/game-pad-bridge-supervisor.lock"
 #define GAME_BRIDGE_STATE_FILE POORDS4_DATA_DIR "/game-pad-bridge-supervisor.txt"
 #include "diagnostic_files.h"
+#include "skipped_report.h"
 #define GAME_BRIDGE_LAUNCH_GRACE_MS UINT64_C(1500)
 
 /* Risk of Rain 2 sometimes finishes loading after the normal startup
@@ -2698,6 +2699,15 @@ main(void)
                     "[PoorDS4] game skipped pid=%d result=%d retries=%u; "
                     "waiting for it to exit\n",
                     game_pid, install_result, install_retries);
+                /* A skipped launch never reaches the in-game status loop.
+                 * Give 14.x testers a result without a second payload. */
+                if ((startup_firmware >> 24) == 0x14 && install_result == -1) {
+                    char notice[192];
+                    (void)save_skipped_report(notice, sizeof(notice), startup_firmware,
+                        time(NULL), game_pid, installed_title, install_retries,
+                        &reader_preflight, sessions, total_output_frames);
+                    game_bridge_notify(notice);
+                }
                 wait_for_game_exit_or_stop(
                     game_pid, "game_skipped", sessions,
                     total_output_frames);

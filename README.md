@@ -15,9 +15,9 @@ and keeps beta 1’s startup support for
 **14.00, 14.10, 14.20, 14.22, 14.23, 14.40 and 14.42**.
 
 We tested the corrected beta 4 on **11.60** with one wireless DS4 and
-ten PS5 games. A [14.42 tester](https://github.com/ItsBlurf/PoorDS4/issues/66#issuecomment-8080613907)
-confirmed startup and DS4 detection in beta 1 but reported no in-game input.
-Gameplay on 14.x remains unconfirmed. If [v0.3.0](https://github.com/ItsBlurf/PoorDS4/releases/tag/v0.3.0)
+ten PS5 games. In [ReLyf47’s 14.42 test](https://github.com/ItsBlurf/PoorDS4/issues/66#issuecomment-8095926162),
+beta 4 detected the DS4 and identified FC 27. Setup reported a memory
+permission failure before any game input was delivered. If [v0.3.0](https://github.com/ItsBlurf/PoorDS4/releases/tag/v0.3.0)
 works for you, you can stay on it.
 
 [Downloads](https://github.com/ItsBlurf/PoorDS4/releases) |
@@ -66,6 +66,19 @@ Run one bridge at a time. Use the matching helpers from the same build.
 If input fails, send `PoorDS4-status.elf` while the game is open.
 When the notification names `PoorDS4-report.txt`, copy it from
 `/data/poords4/` before switching apps. Each capture replaces the last one.
+
+## Share a test result
+
+**Development build only** — if a 14.x setup fails and the TV shows a
+report, send a cropped photo of that message and the game name. You can
+also share `/data/poords4/PoorDS4-failure.txt` if the message names it.
+The published beta 4 still uses the status helper above.
+
+Open [PoorDS4-report.html](PoorDS4-report.html) locally in a browser.
+Choose a shareable text report or type the TV message. Add the game and
+controllers, review the preview and select **Copy comment**. Paste it into
+the relevant [issue](https://github.com/ItsBlurf/PoorDS4/issues).
+The page works offline with reports from beta 2 onward.
 
 ## Tested on PS5 with beta 4
 

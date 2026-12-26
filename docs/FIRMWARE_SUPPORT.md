@@ -6,6 +6,19 @@ input are separate checks.
 
 ## v0.3.1-beta.4 recovery trial
 
+[ReLyf47's 14.42 retest](https://github.com/ItsBlurf/PoorDS4/issues/66#issuecomment-8095926162)
+identified FC 27 in both the DS4 and mixed-controller reports. Both
+showed a recent memory permission failure, zero sessions and zero
+output frames. The final setup file matches this launch. A skipped
+game does not provide a live controller snapshot. The reports cannot
+establish whether player two would have received input.
+
+On 11.60, beta 4 delivered input to FC 26 and nine other games.
+The two consoles ran different games and environments. The reports
+alone cannot isolate the firmware, runtime or title as the cause.
+The development build adds easier reporting. The 14.42 permission
+failure remains open.
+
 On firmware 14.x only, PoorDS4 checks again after 250, 500 and 1,000 ms
 if a launch leaves the game unclear. It then returns to the one-second
 interval. A focus change can trigger an earlier check. The game still
