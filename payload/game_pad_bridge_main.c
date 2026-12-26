@@ -449,11 +449,25 @@ write_supervisor_state(const char *state, pid_t game_pid,
         now - g_last_supervisor_write < 5)
         return;
 
+    /* Count published observations, not frames. Sample only on the normal
+     * status cadence and reset on a change of reason or supervisor state. */
+    static const char *previous_wait;
+    static unsigned wait_reports;
+    const char *reason = state && !strcmp(state, "waiting_for_unique_game")
+        ? wireless_ds4_wait_reason() : NULL;
+    unsigned next_count = 0;
+    char wait_detail[128] = {0};
+    if (reason) {
+        next_count = previous_wait && !strcmp(previous_wait, reason)
+            ? wait_reports + (wait_reports != UINT32_MAX) : 1;
+        snprintf(wait_detail, sizeof(wait_detail),
+            "wait_reason=%s\nwait_reports=%u\n", reason, next_count);
+    }
     char report[1536];
     int length = snprintf(
         report, sizeof(report),
         "pid=%d\nheartbeat_epoch=%lld\nversion=%s\n"
-        "auto_watch=%d\nstate=%s\n"
+        "auto_watch=%d\nstate=%s\n%s"
         "game_pid=%d\nsessions=%u\noutput_frames=%llu\n"
         "reader_pid=%d\nreader_args=0x%lx\n"
         "bridge_args=0x%lx\n"
@@ -476,7 +490,9 @@ write_supervisor_state(const char *state, pid_t game_pid,
         "lifecycle_status_shutdown=%u\nreport_complete=1\n",
         getpid(), (long long)now, POORDS4_VERSION,
         POORDS4_AUTO_WATCH,
-        state ? state : "unknown", game_pid, sessions, output_frames,
+        state ? state : "unknown",
+        wait_detail,
+        game_pid, sessions, output_frames,
         g_reader_pid, (unsigned long)g_reader_args,
         (unsigned long)g_bridge_args,
         (uint32_t)g_pad_source.user_id, g_pad_source.pad_index,
@@ -510,6 +526,8 @@ write_supervisor_state(const char *state, pid_t game_pid,
         return;
     }
 
+    previous_wait = reason;
+    wait_reports = next_count;
     char lock[128];
     int lock_length = snprintf(lock, sizeof(lock), "pid=%d\nheartbeat_epoch=%lld\n",
                                getpid(), (long long)now);

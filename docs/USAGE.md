@@ -80,7 +80,7 @@ acknowledgment cannot confirm physical movement.
 
 **No startup notification on 14.x?** Check for a fresh
 `/data/poords4/game-pad-bridge.log` with
-`version=0.3.1-beta.2 build=fw-dfcd88c`. An older log may belong to a
+`version=0.3.1-beta.3 build=fw-dfcd88c`. An older log may belong to a
 previous session. If there is no new log, record the exact firmware,
 loader and runtime versions and any loader message. The status helper
 also needs a compatible runtime. Avoid sending a second copy while
@@ -116,6 +116,27 @@ If `reader=unverified` appears, the reader may have been updating during
 capture or the last read may have failed. Save a second report in the
 same game. An empty queue alone does not mean the DS4 disconnected.
 
+### When PoorDS4 cannot identify one game
+
+If `state=waiting_for_unique_game` persists at the main menu, save the
+report and a second copy ten seconds later. Include the game name and
+version, any launcher used and your firmware and runtime versions.
+The DS4 can be connected even though no game has received input.
+
+Beta 3 adds `wait_reason` to this state. Earlier reports do not say
+which check prevented the session from starting.
+
+| Reason | What the report shows |
+| --- | --- |
+| `multiple_games` or `multiple_apps` | More than one game or app could be active. Save progress before closing other games or launchers. |
+| `incomplete_list` or `inconsistent_list` | PoorDS4 could not verify the app list. |
+| `list_limit` | More entries were present than PoorDS4 could check. |
+| `unknown` | The report did not provide a reliable reason. |
+
+Do not start another copy of PoorDS4. An old setup failure can remain
+on disk until a new setup happens. Check the version before associating
+that file with this launch.
+
 ### Detailed files for local troubleshooting
 
 Check `supervisor_live=1` before interpreting the reader. Use game counters
@@ -137,7 +158,8 @@ include the following.
 ### Compare saved reports on a PC
 
 From this source checkout, run the following with Python 3.10 or newer.
-It works with the two text reports from beta 1 or beta 2. It does not
+It reads `game-pad-bridge-status.txt` and, if available,
+`game-pad-bridge-last.txt` from the same folder. It does not
 connect to a console or upload files.
 
 ```sh

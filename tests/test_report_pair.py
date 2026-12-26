@@ -19,6 +19,10 @@ STATUS = """supervisor_live=1
 bridge_snapshot_stable=0
 game_title_id=UNKNOWN
 reader_snapshot_result=0
+reader_ready=1
+reader_stop=0
+reader_last_result=0
+reader_seq=24
 reader_connected=1
 reader_queued_success_frames=12
 reader_queued_error_frames=0
@@ -66,7 +70,7 @@ class ReportTests(unittest.TestCase):
 """ + "static int " + function(source, "save_support_report") + r"""
 #define SNAP(state,game,session) "pid=20\nheartbeat_epoch=120\nversion=" POORDS4_VERSION \
     "\nstate=" state "\ngame_pid=" game "\nsessions=" session "\nreader_pid=33\n" \
-    "reader_args=0x1000\nbridge_args=0x2000\nsource_user=SECRET\nreport_complete=1\n"
+    "output_frames=0\nreader_args=0x1000\nbridge_args=0x2000\nsource_user=SECRET\nreport_complete=1\n"
 int main(void) {
     const char *active=SNAP("active","42","1");
     const char *waiting=SNAP("waiting_game_ready","42","0");
@@ -105,7 +109,25 @@ int main(void) {
     assert(!strcmp(support_recent_setup(LAST_RECORD("42"),1,122,0x14420001,waiting,"PPSA99058"),"unconfirmed"));
     assert(!strcmp(support_recent_setup(LAST_RECORD("42"),1,121,0x14220001,waiting,"PPSA99058"),"unconfirmed"));
     assert(!strcmp(support_recent_setup(LAST_RECORD("42"),1,121,0x14420001,waiting,"PPSA00001"),"unconfirmed"));
+    const char *multi=SNAP("waiting_for_unique_game\nwait_reason=multiple_games\nwait_reports=5","-1","0");
+    const char *badlist=SNAP("waiting_for_unique_game\nwait_reason=incomplete_list","-1","0");
+    assert(!support_same_capture(multi,badlist,20,121));
+    assert(FORMAT(multi,20,1,"PPSA99058",42)>0 && strstr(buf,"wait_reason=multiple_games\n"));
+    assert(!strstr(buf,"PPSA99058") && !strstr(buf,"recent_setup="));
+    assert(strstr(buf,"wait_reports=5\n") && strstr(buf,"sessions=0\noutput_frames=0\n"));
+    assert(strstr(buf,"reader_seq=2\n") && strstr(buf,"reader_last_result=0\n"));
+    unsigned long long value;
+    assert(support_count("n=0\n","n=",&value) && value==0);
+    assert(!support_count("n=1\nn=0\n","n=",&value));
+    assert(!support_count("n=-1\n","n=",&value));
+    assert(!support_count("n=18446744073709551616\n","n=",&value));
+    assert(FORMAT(badlist,20,1,NULL,-1)>0 && strstr(buf,"wait_reason=incomplete_list\n"));
+    assert(FORMAT(multi,20,0,NULL,-1)>0 && !strstr(buf,"wait_reason="));
+    assert(!strstr(buf,"sessions=") && !strstr(buf,"reader_seq="));
+    assert(!strcmp(support_wait_reason("\nwait_reason=SECRET\n"), "unknown"));
+    assert(!strcmp(support_wait_reason("\nwait_reason=multiple_apps\nwait_reason=list_limit\n"), "unknown"));
     assert(FORMAT(waiting,20,1,"PPSA99058",42)>0);
+    assert(!strstr(buf,"wait_reason="));
     assert(strstr(buf,"pending_title_id=PPSA99058") && strstr(buf,"frames=7419"));
     assert(!strstr(buf,"bridge=active") && !strstr(buf,"game_samples="));
     assert(FORMAT(active,20,0,"PPSA00001",42)>0 && strstr(buf,"capture_changed"));
@@ -173,7 +195,7 @@ int main(void) {
         self.assertIn("missing", summary.summarize(self.folder)[0])
         active = STATUS.replace("UNKNOWN", "PPSA00001").replace("stable=0", "stable=1")
         active = active.replace("bridge_active=0", "bridge_active=1").replace("waiting_game_ready", "active")
-        active = "bridge_pid=42\nreader_ready=1\nbridge_ready=1\nbridge_snapshot_result=0\n" + active
+        active = "bridge_pid=42\nbridge_ready=1\nbridge_snapshot_result=0\n" + active
         self.assertIn("Active bridge", self.compare(active))
         for old, new in (("bridge_ready=1", "bridge_ready=0"), ("bridge_pid=42", "bridge_pid=41"),
                          ("bridge_snapshot_result=0", "bridge_snapshot_result=-1")):
@@ -194,6 +216,33 @@ int main(void) {
         self.assertIn("DS4 connected", at(1980))
         self.assertIn("Native PS4", self.compare(STATUS.replace("waiting_game_ready", "native_ps4_passthrough")))
         self.assertIn("Waiting for a game", self.compare(STATUS.replace("waiting_game_ready", "waiting_for_game")))
+
+    def test_unknown_title_and_previous_build(self):
+        waiting = STATUS.replace("waiting_game_ready", "waiting_for_unique_game")
+        waiting = waiting.replace("game_pid=42", "game_pid=-1").replace("beta.1", "beta.2")
+        result = self.compare(waiting)
+        for part in ("waiting_for_unique_game", "exact reason", "DS4 connected",
+                     "sessions 0", "different build (0.3.1-beta.1)"):
+            self.assertIn(part, result)
+        for part in ("memory permission", "PPSA00001", "More than one game"):
+            self.assertNotIn(part, result)
+        for reason, message in (("multiple_games", "More than one game"),
+                                ("multiple_apps", "More than one app"),
+                                ("incomplete_list", "incomplete"),
+                                ("inconsistent_list", "inconsistent"),
+                                ("list_limit", "limit"), ("SECRET", "exact reason")):
+            tagged = waiting.replace("sessions=", "wait_reason=" + reason + "\nsessions=")
+            self.assertIn(message, self.compare(tagged))
+            self.assertNotIn("SECRET", self.compare(tagged))
+
+    def test_unverified_reader(self):
+        for key, wrong in (("reader_ready=1", "0"), ("reader_stop=0", "1"),
+                           ("reader_last_result=0", "-1"), ("reader_seq=24", "23"),
+                           ("reader_seq=24", "0"), ("reader_seq=24", "4294967296")):
+            for replacement in ("", key.split("=")[0] + "=" + wrong):
+                result = self.compare(STATUS.replace(key, replacement))
+                self.assertIn("unverified", result)
+                self.assertNotIn("DS4 connected", result)
 
     def test_private_and_untrusted_lines(self):
         noise = "user_id=SECRET\naddress=SECRET\nreader_buttons=SECRET\n"

@@ -28,11 +28,30 @@ support_state(const char *text)
     return "unknown";
 }
 
+/* A former report may lack this field. Treat missing, duplicated and
+ * unexpected values as unknown and never copy raw text into the summary. */
+static inline const char *
+support_wait_reason(const char *text)
+{
+    static const char *const reasons[] = {
+        "multiple_games", "multiple_apps", "incomplete_list", "inconsistent_list", "list_limit"
+    };
+    const char *line = strstr(text, "\nwait_reason=");
+    if (!line || strstr(line+1, "\nwait_reason=")) return "unknown";
+    line += sizeof("\nwait_reason=")-1;
+    for (size_t i = 0; i < sizeof(reasons)/sizeof(reasons[0]); ++i) {
+        size_t len = strlen(reasons[i]);
+        if (!strncmp(line, reasons[i], len) && line[len] == '\n') return reasons[i];
+    }
+    return "unknown";
+}
+
 static inline int
 support_same_capture(const char *before, const char *after, int owner, time_t now)
 {
     if (owner <= 1 || poords4_status_owner(after, now, 1) != owner ||
         strcmp(support_state(before), support_state(after)) ||
+        strcmp(support_wait_reason(before), support_wait_reason(after)) ||
         poords4_report_number(after, "heartbeat_epoch=") <
             poords4_report_number(before, "heartbeat_epoch="))
         return 0;
@@ -80,6 +99,30 @@ support_recent_setup(const char *last, time_t modified, time_t now,
         "memory_permission_failed" : "failed";
 }
 
+/* Unlike identifiers, a counter of zero is valid evidence. */
+static inline int
+support_count(const char *text, const char *key, unsigned long long *out)
+{
+    size_t length = strlen(key);
+    int found = 0;
+    for (const char *row = text; row && *row;) {
+        const char *end = strchr(row, '\n');
+        if (!end) return 0;
+        if (!strncmp(row, key, length)) {
+            const char *number = row+length;
+            if (found || number == end || end-number > 20 ||
+                strspn(number, "0123456789") != (size_t)(end-number))
+                return 0;
+            errno = 0;
+            *out = strtoull(number, NULL, 10);
+            if (errno) return 0;
+            found = 1;
+        }
+        row = end+1;
+    }
+    return found;
+}
+
 static inline int
 support_format(char *out, size_t size, time_t when, uint32_t firmware,
                const char *supervisor, int owner, int consistent, const char *title,
@@ -120,6 +163,28 @@ support_format(char *out, size_t size, time_t when, uint32_t firmware,
         game_ok ? "active" : "unconfirmed");
     if (n < 0 || (size_t)n >= size) return -1;
     size_t used = (size_t)n;
+    if (owner > 1 && consistent) {
+        unsigned long long sessions = 0, frames = 0;
+        if (support_count(supervisor, "sessions=", &sessions) &&
+            support_count(supervisor, "output_frames=", &frames)) {
+            n = snprintf(out+used, size-used,
+                "sessions=%llu\noutput_frames=%llu\n", sessions, frames);
+            if (n < 0 || (size_t)n >= size-used) return -1;
+            used += (size_t)n;
+        }
+    }
+    if (!strcmp(state, "waiting_for_unique_game")) {
+        n = snprintf(out+used, size-used, "wait_reason=%s\n",
+            support_wait_reason(supervisor));
+        if (n < 0 || (size_t)n >= size-used) return -1;
+        used += (size_t)n;
+        unsigned long long count = 0;
+        if (support_count(supervisor, "wait_reports=", &count)) {
+            n = snprintf(out+used, size-used, "wait_reports=%llu\n", count);
+            if (n < 0 || (size_t)n >= size-used) return -1;
+            used += (size_t)n;
+        }
+    }
     if (waiting && title_ok) {
         n = snprintf(out+used, size-used, "recent_setup=%s\n",
             support_recent_setup(last, modified, when, firmware, supervisor, title));
@@ -129,9 +194,15 @@ support_format(char *out, size_t size, time_t when, uint32_t firmware,
     if (reader_ok) {
         n = snprintf(out+used, size-used, "reader_queued_success_frames=%u\n"
             "reader_queued_empty_frames=%u\nreader_queued_error_frames=%u\n"
-            "reader_state_fallback_frames=%u\n",
+            "reader_state_fallback_frames=%u\nreader_seq=%u\nreader_mode=%u\n"
+            "reader_last_result=%d\nreader_last_queued_result=0x%08x\n"
+            "reader_owner_miss_count=%u\nreader_discovery_close_errors=%u\n"
+            "reader_reset_requested=%u\n",
             reader->read_success_frames, reader->read_empty_frames,
-            reader->read_error_frames, reader->state_fallback_frames);
+            reader->read_error_frames, reader->state_fallback_frames,
+            reader->seq, reader->reader_mode, reader->last_result,
+            (uint32_t)reader->last_read_result, reader->owner_miss_count,
+            reader->discovery_close_errors, reader->reset_requested);
         if (n < 0 || (size_t)n >= size-used) return -1;
         used += (size_t)n;
     }

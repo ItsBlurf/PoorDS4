@@ -129,6 +129,8 @@ int wireless_ds4_game_bridge_install(
     pid_t *out_game_pid,
     intptr_t *out_args_address);
 int wireless_ds4_game_bridge_find_target(pid_t *out_game_pid);
+/* Supervisor diagnostics only. No identifiers or selection decisions. */
+const char *wireless_ds4_wait_reason(void);
 /* Publish a recovery/grace neutral to the installed physical primary while
  * retaining its last connected packet's count/timestamp. Fresh source input
  * uses update_slot below and keeps the source's complete packet metadata. */

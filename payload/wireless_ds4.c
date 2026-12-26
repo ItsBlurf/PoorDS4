@@ -6481,6 +6481,16 @@ static pid_t g_nested_log_pid = -1;
 static int g_nested_log_state;
 static int g_nested_log_ambiguous;
 
+/* Written and read on the supervisor thread. Only report the last
+ * decision, without repeating work or retaining any app information. */
+static const char *g_wait_reason = "unknown";
+
+const char *
+wireless_ds4_wait_reason(void)
+{
+    return g_wait_reason;
+}
+
 static int
 game_bridge_nested_name_ok(const char *name, size_t length)
 {
@@ -6600,6 +6610,7 @@ game_bridge_nested_log(pid_t pid, int state, const char *name,
 static int
 game_bridge_select_target(pid_t *out_pid)
 {
+    g_wait_reason = "unknown";
     int mib[4] = {1, 14, 8, 0};
     pid_t mypid = getpid(), ordinary = -1;
     struct {
@@ -6621,13 +6632,14 @@ game_bridge_select_target(pid_t *out_pid)
         free(buf);
         return -2;
     }
-    int invalid = 0, overflow = 0;
+    int invalid = 0, overflow = 0, limit_reached = 0;
     for (size_t pos = 0; pos < size;) {
         int step = 0;
         const uint8_t *row = buf + pos;
         if (size - pos >= sizeof(step))
             memcpy(&step, row, sizeof(step));
         if (step < 448 || (size_t)step > size - pos) {
+            g_wait_reason = "incomplete_list";
             invalid = 1;
             break;
         }
@@ -6644,8 +6656,10 @@ game_bridge_select_target(pid_t *out_pid)
         if (!end)
             continue;
         if (!strcmp(name, "eboot.bin")) {
-            if (ordinary > 0 && pid != ordinary)
+            if (ordinary > 0 && pid != ordinary) {
+                g_wait_reason = "multiple_games";
                 invalid = 1;
+            }
             ordinary = pid;
             continue;
         }
@@ -6663,6 +6677,7 @@ game_bridge_select_target(pid_t *out_pid)
             continue;
         }
         if (count >= GAME_BRIDGE_NESTED_MAX) {
+            limit_reached = 1;
             overflow = 1;
             continue;
         }
@@ -6670,8 +6685,11 @@ game_bridge_select_target(pid_t *out_pid)
         memcpy(candidates[count++].name, name, length + 1);
     }
     free(buf);
-    if (invalid || (ordinary < 0 && overflow))
+    if (invalid || (ordinary < 0 && overflow)) {
+        if (!invalid)
+            g_wait_reason = limit_reached ? "list_limit" : "inconsistent_list";
         return -3;
+    }
     if (ordinary > 0) {
         if (out_pid)
             *out_pid = ordinary;
@@ -6709,6 +6727,7 @@ game_bridge_select_target(pid_t *out_pid)
         if (chosen >= 0) {
             if (!g_nested_log_ambiguous)
                 poords4_log("[PoorDS4] multiple nested games, waiting for one\n");
+            g_wait_reason = "multiple_apps";
             g_nested_log_ambiguous = 1;
             return -3;
         }

@@ -104,6 +104,7 @@ int main(void){pid_t pid;int r;
  fresh();game(169,"mgspw/mgspw.elf");game(154,"eboot.bin");r=game_bridge_select_target(&pid);EXPECT(r==1&&pid==154&&!kernel_reads);
  fresh();add(154,"eboot.bin");EXPECT(wireless_ds4_game_bridge_find_target(&pid)==-4&&pid==154);
  fresh();game(154,"eboot.bin");game(155,"eboot.bin");EXPECT(game_bridge_select_target(&pid)==-3&&pid==-1);
+ EXPECT(!strcmp(wireless_ds4_wait_reason(),"multiple_games"));
  fresh();EXPECT(wireless_ds4_game_bridge_find_target(&pid)==-2&&pid==-1&&!kernel_reads);
 #ifdef HAVE_INSTALL_TITLE
  fresh();char title[15];game(200,"eboot.bin");
@@ -134,9 +135,12 @@ int main(void){pid_t pid;int r;
  fresh();strcpy(game(169,"metalgear/mgs2hd_x64.elf")->image,"/app0/metalgear/mgs2hd_x64/../fake.elf");
  EXPECT(game_bridge_select_target(&pid)==-2);
  fresh();game(154,"eboot.bin");malformed=1;EXPECT(game_bridge_select_target(&pid)==-3&&pid==-1);
+ EXPECT(!strcmp(wireless_ds4_wait_reason(),"incomplete_list"));
  fresh();for(int i=0;i<17;i++)game(200+i,"other/game.elf");
  EXPECT(game_bridge_select_target(&pid)==-3&&pid==-1&&!kernel_reads);
+ EXPECT(!strcmp(wireless_ds4_wait_reason(),"list_limit"));
  game(300,"eboot.bin");EXPECT(game_bridge_select_target(&pid)==1&&pid==300&&!kernel_reads);
+ EXPECT(!strcmp(wireless_ds4_wait_reason(),"unknown"));
  /* Truncation can land exactly on the separator after 18 bytes. */
  fresh();game(200,"abcdefghijklmnopqr/game.elf");
  EXPECT(wireless_ds4_game_bridge_find_target(&pid)==1&&pid==200);
@@ -150,6 +154,7 @@ int main(void){pid_t pid;int r;
  /* Two verified candidates fail closed and log once. */
  fresh();game(169,"mgspw/mgspw.elf");game(170,"mgs4/mgs4.elf");EXPECT(wireless_ds4_game_bridge_find_target(&pid)==-3&&pid==-1);
  logbuf[0]=0;EXPECT(game_bridge_select_target(&pid)==-3&&!logbuf[0]);
+ EXPECT(!strcmp(wireless_ds4_wait_reason(),"multiple_apps"));
  fresh();game(169,"mgspw/mgspw.elf");game(171,"tools/helper.elf")->pad=0;EXPECT(game_bridge_select_target(&pid)==1&&pid==169);
  /* List integrity. */
  fresh();game(169,"mgspw/mgspw.elf");duplicate=169;EXPECT(game_bridge_select_target(&pid)==1&&pid==169);

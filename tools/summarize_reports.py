@@ -26,6 +26,25 @@ def field(text, key, pattern=r"[0-9]{1,20}"):
     return None
 
 
+def game_wait_message(state, supervisor):
+    if state == "waiting_for_unique_game":
+        reasons = {
+            "multiple_games": "More than one game was visible.",
+            "multiple_apps": "More than one app was eligible.",
+            "list_limit": "The app list reached its limit.",
+            "incomplete_list": "The app list was incomplete.",
+            "inconsistent_list": "The app list was inconsistent.",
+        }
+        reason = field(supervisor, "wait_reason", r"[a-z_]{1,32}")
+        why = reasons.get(reason, "The exact reason was not recorded.")
+        return f"Could not identify a single game (waiting_for_unique_game). {why}"
+    if state == "waiting_for_next_game":
+        return "Waiting for the next game."
+    if state == "waiting_for_game":
+        return "Waiting for a game."
+    return None
+
+
 def summarize(folder):
     raw = read_report(folder / "game-pad-bridge-status.txt", 65536)
     last = read_report(folder / "game-pad-bridge-last.txt", 1048576)
@@ -63,10 +82,16 @@ def summarize(folder):
         return ["Status helper and running build do not match. Capture with matching files."]
     if state == "native_ps4_passthrough":
         return answer + ["Native PS4 controller handling."]
-    if state in ("waiting_for_game", "waiting_for_next_game", "waiting_for_unique_game"):
-        return answer + ["Waiting for a game. No setup result can be attributed to this capture."]
+    wait = game_wait_message(state, supervisor)
+    if wait:
+        answer.append(wait)
+    seq = field(report, "reader_seq")
     if field(report, "reader_snapshot_result") != "0":
         answer.append("No valid controller snapshot.")
+    elif (field(report, "reader_ready") != "1" or field(report, "reader_stop") != "0"
+          or field(report, "reader_last_result") != "0" or not seq
+          or not 0 < int(seq) <= 0xFFFFFFFF or int(seq) % 2):
+        answer.append("DS4 connection unverified. Capture another report.")
     elif field(report, "reader_connected") == "1":
         good = field(report, "reader_queued_success_frames")
         bad = field(report, "reader_queued_error_frames")
@@ -84,6 +109,11 @@ def summarize(folder):
         frames = field(supervisor, "output_frames")
         answer.append(f"No stable active bridge in this snapshot. Cumulative sessions {sessions or 'unknown'}, output frames {frames or 'unknown'}.")
 
+    if wait:
+        previous = field(last, "poords4_version", version)
+        if previous and previous != build:
+            answer.append(f"Last setup report is from a different build ({previous}).")
+        return answer + ["No setup result can be attributed to this capture."]
     if not re.search(r"\nresult=-?[0-9]+\n\Z", last):
         answer.append("Last setup report missing or incomplete. Collect both files before switching apps.")
         return answer
