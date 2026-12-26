@@ -106,6 +106,16 @@ firmware, build, process and title. Another attempt in the same launch is
 possible. `unconfirmed` means there is no matching evidence of failure.
 An active connection alone cannot tell us whether the game responded.
 
+Compare `matched_calls` and each active slot's read counts between
+captures. `other_handle_calls` can include a separate accessory port.
+When available, `disconnected_samples` covers all handles. It can rise
+during normal play in Risk of Rain 2 and Silksong. If sample counts are
+unavailable, the helper omits the totals. A reset can restart the
+reader counters. Take a fresh pair of captures after a reset.
+If `reader=unverified` appears, the reader may have been updating during
+capture or the last read may have failed. Save a second report in the
+same game. An empty queue alone does not mean the DS4 disconnected.
+
 ### Detailed files for local troubleshooting
 
 Check `supervisor_live=1` before interpreting the reader. Use game counters

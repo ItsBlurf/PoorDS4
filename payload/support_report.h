@@ -13,7 +13,9 @@ support_state(const char *text)
         "active", "waiting_for_game", "waiting_for_next_game",
         "waiting_for_unique_game", "waiting_for_wireless_controller",
         "waiting_game_ready", "waiting_game_launch_grace", "waiting_game_modules",
-        "waiting_bridge_ready", "game_skipped", "native_ps4_passthrough"
+        "waiting_bridge_ready", "game_skipped", "native_ps4_passthrough",
+        "bridge_ready_failed", "bridge_cleanup_failed", "stale_recovery_failed",
+        "recovery_incomplete", "recovering_wireless_controller"
     };
     const char *line = strstr(text, "\nstate=");
     if (!line || strstr(line + 1, "\nstate=")) return "unknown";
@@ -34,7 +36,9 @@ support_same_capture(const char *before, const char *after, int owner, time_t no
         poords4_report_number(after, "heartbeat_epoch=") <
             poords4_report_number(before, "heartbeat_epoch="))
         return 0;
-    const char *keys[] = {"game_pid=", "sessions=", "reader_pid="};
+    /* A reset can replace the reader without changing either process. */
+    const char *keys[] = {"game_pid=", "sessions=", "reader_pid=",
+                          "reader_args=", "bridge_args="};
     for (size_t i = 0; i < sizeof(keys)/sizeof(keys[0]); i++) {
         const char *a = strstr(before, keys[i]), *b = strstr(after, keys[i]);
         if (!a || !b || a == before || b == after || a[-1] != '\n' || b[-1] != '\n')
@@ -87,7 +91,7 @@ support_format(char *out, size_t size, time_t when, uint32_t firmware,
         !consistent ? "capture_changed" : support_state(supervisor);
     int active = !strcmp(state, "active");
     int waiting = !strncmp(state, "waiting_game_", 13) ||
-        !strcmp(state, "waiting_bridge_ready") || !strcmp(state, "game_skipped");
+        !strcmp(state, "waiting_bridge_ready") || (consistent && owner > 1 && poords4_status_only(supervisor));
     int title_ok = (active || waiting) && title;
     if (title_ok) {
         for (size_t i = 0; i < 9; i++) {
@@ -99,8 +103,11 @@ support_format(char *out, size_t size, time_t when, uint32_t firmware,
         }
         if (title_ok && title[9]) title_ok = 0;
     }
-    int reader_ok = consistent && owner > 1 && reader && reader->owner_pid == owner &&
+    int reader_ok = consistent && owner > 1 && !poords4_status_only(supervisor) &&
+                    reader && reader->owner_pid == owner &&
                     reader->ready == 1 && !reader->stop;
+    int reading_complete = reader_ok && reader->seq && !(reader->seq & 1u) &&
+                           reader->last_result == 0;
     int game_ok = active && reader_ok && bridge && bridge->snapshot_stable == 1 &&
         bridge->active == 1 && bridge->bridge_ready == 1 && bridge_pid > 1 &&
         poords4_report_number(supervisor, "game_pid=") == bridge_pid;
@@ -109,7 +116,7 @@ support_format(char *out, size_t size, time_t when, uint32_t firmware,
         "state=%s\n%s=%s\nreader=%s\nbridge=%s\n",
         POORDS4_VERSION, firmware, (long long)when, state,
         waiting ? "pending_title_id" : "game_title_id", title_ok ? title : "UNKNOWN",
-        !reader_ok ? "unverified" : reader->connected ? "connected" : "disconnected",
+        !reading_complete ? "unverified" : reader->connected ? "connected" : "disconnected",
         game_ok ? "active" : "unconfirmed");
     if (n < 0 || (size_t)n >= size) return -1;
     size_t used = (size_t)n;
@@ -121,25 +128,38 @@ support_format(char *out, size_t size, time_t when, uint32_t firmware,
     }
     if (reader_ok) {
         n = snprintf(out+used, size-used, "reader_queued_success_frames=%u\n"
-            "reader_queued_error_frames=%u\nreader_state_fallback_frames=%u\n",
-            reader->read_success_frames, reader->read_error_frames, reader->state_fallback_frames);
+            "reader_queued_empty_frames=%u\nreader_queued_error_frames=%u\n"
+            "reader_state_fallback_frames=%u\n",
+            reader->read_success_frames, reader->read_empty_frames,
+            reader->read_error_frames, reader->state_fallback_frames);
         if (n < 0 || (size_t)n >= size-used) return -1;
         used += (size_t)n;
     }
     if (game_ok) {
         n = snprintf(out+used, size-used,
-            "game_samples=%llu\ndisconnected_samples=%llu\npublished_packets=%llu\n",
-            (unsigned long long)bridge->consumer_samples,
-            (unsigned long long)bridge->consumer_disconnected,
-            (unsigned long long)bridge->published_packets);
+            "published_packets=%llu\nmatched_calls=%llu\nother_handle_calls=%llu\n"
+            "sample_counts=%s\n",
+            (unsigned long long)bridge->published_packets,
+            (unsigned long long)bridge->handle_match_calls,
+            (unsigned long long)bridge->handle_mismatch_calls,
+            bridge->client_binding_available ? "all_handles" : "unavailable");
         if (n < 0 || (size_t)n >= size-used) return -1;
         used += (size_t)n;
+        if (bridge->client_binding_available) {
+            n = snprintf(out+used, size-used,
+                "game_samples=%llu\ndisconnected_samples=%llu\n",
+                (unsigned long long)bridge->consumer_samples,
+                (unsigned long long)bridge->consumer_disconnected);
+            if (n < 0 || (size_t)n >= size-used) return -1;
+            used += (size_t)n;
+        }
         for (unsigned i=0; i<POORDS4_MAX_SLOTS; i++) {
             const PoorDS4SlotStatus *slot = &bridge->slots[i];
             n = snprintf(out+used, size-used,
-                "slot_%u active=%u native=%u simulated=%u packets=%u\n",
+                "slot_%u active=%u native=%u simulated=%u packets=%u state_calls=%llu read_calls=%llu\n",
                 i+1, !!slot->active, !!slot->is_dualsense, !!slot->is_simulated,
-                slot->packets);
+                slot->packets, (unsigned long long)slot->read_state_calls,
+                (unsigned long long)slot->read_calls);
             if (n < 0 || (size_t)n >= size-used) return -1;
             used += (size_t)n;
         }

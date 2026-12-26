@@ -86,7 +86,7 @@ pending_app_title(const char *supervisor, int owner, char title[15])
                         strstr(supervisor, "\nstate=waiting_game_launch_grace\n") ||
                         strstr(supervisor, "\nstate=waiting_game_modules\n") ||
                         strstr(supervisor, "\nstate=waiting_bridge_ready\n") ||
-                        strstr(supervisor, "\nstate=game_skipped\n")))
+                        poords4_status_only(supervisor)))
         return 0;
     int64_t pid = poords4_report_number(supervisor, "game_pid=");
     if (pid < 2 || pid > INT32_MAX || pid == owner)
@@ -210,7 +210,7 @@ main(void)
     intptr_t reader_args = 0;
     int observed = supervisor_length > 0 ? live_supervisor(supervisor) : -1;
     const time_t captured = time(NULL);
-    /* A skipped game can be named for the report. Keep the existing
+    /* Waiting and failed games can be named for the report. Keep the existing
      * eligibility check for all controller and game snapshots. */
     int owner = observed > 1 ? poords4_report_owner(supervisor, captured) : -1;
     int identity_result = owner > 1
@@ -251,7 +251,7 @@ main(void)
         return 0;
     }
 
-    fprintf(f, "supervisor_live=%d\nbridge_snapshot_stable=%u\n", owner > 1, bridge.snapshot_stable);
+    fprintf(f, "supervisor_live=%d\nbridge_snapshot_stable=%u\n", observed > 1, bridge.snapshot_stable);
     fprintf(f, "status_helper_version=%s\nstatus_capture_epoch=%lld\n",
             POORDS4_VERSION, (long long)captured);
     if (have_pending)
@@ -554,7 +554,7 @@ main(void)
     int report_file_result = finish_status_report(f, &report_export_result);
     int support_result = -1;
     if (report_file_result == 0) {
-        char current[4096], summary[1024];
+        char current[4096], summary[2048];
         static char last[65537];
         time_t modified = 0;
         int recent = have_pending && read_text("/data/poords4/game-pad-bridge-last.txt",

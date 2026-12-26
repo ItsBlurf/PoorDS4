@@ -66,15 +66,15 @@ class ReportTests(unittest.TestCase):
 """ + "static int " + function(source, "save_support_report") + r"""
 #define SNAP(state,game,session) "pid=20\nheartbeat_epoch=120\nversion=" POORDS4_VERSION \
     "\nstate=" state "\ngame_pid=" game "\nsessions=" session "\nreader_pid=33\n" \
-    "source_user=SECRET\nreport_complete=1\n"
+    "reader_args=0x1000\nbridge_args=0x2000\nsource_user=SECRET\nreport_complete=1\n"
 int main(void) {
     const char *active=SNAP("active","42","1");
     const char *waiting=SNAP("waiting_game_ready","42","0");
     const char *skipped=SNAP("game_skipped","42","0");
     PoorDS4RemoteReaderStatus r={0};
     PoorDS4GameBridgeStatus b={0};
-    char buf[1024];
-    r.ready=1; r.owner_pid=20; r.connected=1; r.read_success_frames=7419;
+    char buf[2048];
+    r.ready=1; r.seq=2; r.owner_pid=20; r.connected=1; r.read_success_frames=7419;
     r.buttons=123456789; r.pad_handle=123456789;
     b.snapshot_stable=b.bridge_ready=b.active=1; b.consumer_samples=31;
     b.slots[1].active=1; b.slots[1].is_dualsense=1;
@@ -82,6 +82,11 @@ int main(void) {
     assert(poords4_report_owner(skipped,121)<0);
     assert(support_same_capture(active,active,20,121));
     assert(!support_same_capture(active,active,20,141));
+    char reset[512]; strcpy(reset,active);
+    strstr(reset,"0x1000")[2]='3';
+    assert(!support_same_capture(active,reset,20,121));
+    strcpy(reset,active); strstr(reset,"0x2000")[2]='4';
+    assert(!support_same_capture(active,reset,20,121));
     assert(!support_same_capture(active,waiting,20,121));
     assert(!support_same_capture(active,SNAP("active","43","1"),20,121));
     assert(!support_same_capture(active,SNAP("active","42","2"),20,121));
@@ -110,14 +115,31 @@ int main(void) {
     assert(!strstr(buf,"bridge=active"));
     assert(FORMAT(active,20,1,"PPSA00001",45)>0 && !strstr(buf,"bridge=active"));
     assert(FORMAT(active,20,1,"PPSA00001\nSECRET",42)>0 && !strstr(buf,"SECRET"));
+    const char *failed=SNAP("bridge_ready_failed","42","0");
+    assert(poords4_status_owner(failed,121,1)==20 && poords4_report_owner(failed,121)<0);
+    assert(FORMAT(failed,20,1,"PPSA00001",42)>0 && strstr(buf,"state=bridge_ready_failed"));
+    assert(strstr(buf,"reader=unverified") && !strstr(buf,"game_samples="));
+    assert(FORMAT(active,20,1,"PPSA00001",42)>0 && strstr(buf,"sample_counts=unavailable"));
+    assert(!strstr(buf,"game_samples=") && !strstr(buf,"disconnected_samples="));
+    b.client_binding_available=1; b.handle_match_calls=17; b.handle_mismatch_calls=14;
+    b.slots[1].read_calls=13;
     b.snapshot_stable=0;
     assert(FORMAT(active,20,1,"PPSA00001",42)>0 && !strstr(buf,"game_samples="));
     b.snapshot_stable=1;
     assert(support_format(buf,32,121,0,active,20,1,NULL,NULL,NULL,-1,NULL,0)<0);
+    r.seq=3;
+    assert(FORMAT(active,20,1,"PPSA00001",42)>0 && strstr(buf,"reader=unverified"));
+    assert(strstr(buf,"bridge=active"));
+    r.seq=2; r.last_result=-1;
+    assert(FORMAT(active,20,1,"PPSA00001",42)>0 && strstr(buf,"reader=unverified"));
+    r.last_result=0;
     int n=FORMAT(active,20,1,"PPSA00001",42);
     assert(n>0 && n==(int)strlen(buf) && strstr(buf,"bridge=active"));
     assert(strstr(buf,"game_samples=31") && strstr(buf,"slot_2 active=1 native=1"));
     assert(!strstr(buf,"SECRET") && !strstr(buf,"123456789") && !strstr(buf,"pid="));
+    assert(strstr(buf,"sample_counts=all_handles") && strstr(buf,"matched_calls=17"));
+    assert(strstr(buf,"other_handle_calls=14") && strstr(buf,"read_calls=13"));
+    assert(!strstr(buf,"0x1000") && !strstr(buf,"0x2000"));
     assert(!save_support_report(buf,n));
     assert(save_support_report(buf,-1)!=0);
     char check[1024]={0};

@@ -29,8 +29,20 @@ poords4_report_number(const char *text, const char *key)
     return value;
 }
 
+/* A live supervisor can report an error without permitting snapshots. */
 static inline int
-poords4_status_owner(const char *text, time_t now, int allow_skipped)
+poords4_status_only(const char *text)
+{
+    return strstr(text, "\nstate=game_skipped\n") ||
+        strstr(text, "\nstate=bridge_ready_failed\n") ||
+        strstr(text, "\nstate=bridge_cleanup_failed\n") ||
+        strstr(text, "\nstate=stale_recovery_failed\n") ||
+        strstr(text, "\nstate=recovery_incomplete\n") ||
+        strstr(text, "\nstate=recovering_wireless_controller\n");
+}
+
+static inline int
+poords4_status_owner(const char *text, time_t now, int allow_status_only)
 {
     int64_t pid = poords4_report_number(text, "pid=");
     int64_t heartbeat = poords4_report_number(text, "heartbeat_epoch=");
@@ -41,7 +53,7 @@ poords4_status_owner(const char *text, time_t now, int allow_skipped)
         strstr(state+1, "\nstate=") ||
         !(strstr(state, "\nstate=active\n") || strstr(state, "\nstate=waiting_") ||
           strstr(state, "\nstate=native_ps4_passthrough\n") ||
-          (allow_skipped && strstr(state, "\nstate=game_skipped\n"))) ||
+          (allow_status_only && poords4_status_only(state))) ||
         pid <= 1 || pid > INT32_MAX || heartbeat <= 0 || heartbeat > now ||
         now - heartbeat > 20) return -1;
     return (int)pid;

@@ -50,7 +50,9 @@ def summarize(folder):
         if not captured or not heartbeat or not -1 <= int(captured) - int(heartbeat) <= 20:
             return ["Stale or inconsistent supervisor heartbeat at capture. Capture again."]
     waiting = state in {"waiting_game_ready", "waiting_game_launch_grace",
-                        "waiting_game_modules", "waiting_bridge_ready", "game_skipped"}
+                        "waiting_game_modules", "waiting_bridge_ready", "game_skipped", "bridge_ready_failed",
+                        "bridge_cleanup_failed", "stale_recovery_failed", "recovery_incomplete",
+                        "recovering_wireless_controller"}
     if ((pending and not waiting) or (active_title and state != "active")
             or (state != "active" and field(report, "bridge_active") == "1")):
         return ["Inconsistent pending and active app evidence. Capture again."]
