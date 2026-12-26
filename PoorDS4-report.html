@@ -119,8 +119,16 @@ function parseReport(text) {
           Object.hasOwn(formats,key) && formats[key].test(value)))) throw Error(errorText);
     data[key] = value;
   }
+  const pending = ['waiting_game_ready','waiting_game_launch_grace','waiting_game_modules',
+    'waiting_bridge_ready','game_skipped','bridge_ready_failed','bridge_cleanup_failed',
+    'stale_recovery_failed','recovery_incomplete','recovering_wireless_controller'].includes(data.state);
   if (!['version','firmware','captured_epoch','state','reader','bridge'].every(k=>data[k]) ||
       Boolean(data.game_title_id) === Boolean(data.pending_title_id) ||
+      (data.pending_title_id && !pending) ||
+      (data.recent_setup && (!data.pending_title_id ||
+        (data.pending_title_id==='UNKNOWN' && data.recent_setup!=='unconfirmed'))) ||
+      (data.setup_attempts && data.state!=='game_skipped') ||
+      (data.wait_reason && data.state!=='waiting_for_unique_game') ||
       (data.bridge==='active' && data.state!=='active')) throw Error(errorText);
   const fw = data.firmware.slice(2,4).replace(/^0/,'')+'.'+data.firmware.slice(4,6);
   const app = data.game_title_id || data.pending_title_id;

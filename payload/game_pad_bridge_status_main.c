@@ -530,13 +530,16 @@ main(void)
         char current[4096], summary[2048];
         static char last[65537];
         time_t modified = 0;
-        int recent = have_pending && read_text("/data/poords4/game-pad-bridge-last.txt",
-            last, sizeof(last), &modified) > 0;
+        uint32_t firmware = kernel_get_fw_version();
+        int final_summary = (firmware >> 24) == 0x14 &&
+                            !strcmp(support_state(supervisor), "game_skipped");
+        int recent = have_pending && !final_summary &&
+            read_text("/data/poords4/game-pad-bridge-last.txt", last, sizeof(last), &modified) > 0;
         int consistent = observed > 1 &&
             read_text(SUPERVISOR_REPORT, current, sizeof(current), NULL) > 0 &&
             live_supervisor(current) == observed &&
             support_same_capture(supervisor, current, observed, time(NULL));
-        int size = support_format(summary, sizeof(summary), captured, kernel_get_fw_version(),
+        int size = support_format(summary, sizeof(summary), captured, firmware,
             supervisor, observed, consistent, have_pending ? pending_title :
                 (app_info_result == 0 ? appinfo.title_id : NULL),
             reader_result == 0 ? &reader : NULL, bridge_result == 0 ? &bridge : NULL,

@@ -106,6 +106,7 @@ int main(void) {
         waiting,20,1,"PPSA99058",&r,NULL,-1,last,when)
     assert(PENDING(LAST_RECORD("42"),120)>0 && strstr(buf,"recent_setup=memory_permission_failed"));
     assert(!strstr(buf,"SECRET"));
+    assert(PENDING("result=0\n" LAST_RECORD("42"),120)>0 && strstr(buf,"recent_setup=unconfirmed"));
     assert(PENDING("firmware=0x14420001\n" LAST_RECORD("42"),120)>0 && strstr(buf,"recent_setup=unconfirmed"));
     assert(PENDING(LAST_RECORD("43"),120)>0 && strstr(buf,"recent_setup=unconfirmed"));
     assert(PENDING(LAST_RECORD("42"),122)>0 && strstr(buf,"recent_setup=unconfirmed"));
@@ -218,9 +219,11 @@ int main(void) {
     const char *app="PPSA34015";
     PoorDS4RemoteReaderStatus r={0};r.ready=1;r.connected=1;r.seq=28;
     r.read_success_frames=2744;r.buttons=123456789;r.owner_pid=78910;
-    char msg[192], file[1024], tmp[128];
+    SkippedReport photo={0};
+#define msg photo.notice
+    char file[1024], tmp[128];
     time_t t=store(MAKE("57","PPSA34015","-1"));
-#define RUN(title,when) save_skipped_report(msg,sizeof(msg),0x14420001,when,57,title,16,&r,0,0)
+#define RUN(title,when) save_skipped_report(&photo,0x14420001,when,57,title,16,-1,&r,0,0)
     assert(RUN(app,t) && strstr(msg,"14.42") && strstr(msg,app));
     assert(strstr(msg,"Memory permission failed") && strstr(msg,"16 tries"));
     assert(strstr(msg,"PoorDS4-failure.txt") && !strstr(msg,"SECRET"));
@@ -228,6 +231,44 @@ int main(void) {
     assert(strstr(file,"recent_setup=memory_permission_failed\nsetup_attempts=16\n"));
     assert(strstr(file,"reader_before_setup=connected\nqueued_before_setup=2744\n"));
     assert(!strstr(file,"SECRET") && !strstr(file,"123456789") && !strstr(file,"pid="));
+    char state[512], share[1024];
+#define CAPTURE(when,id) support_format(share,sizeof(share),when,0x14420001,state,20,1,id, \
+    &r,NULL,-1,MAKE("57","PPSA34015","-1"),t)
+#define SNAPSHOT() snprintf(state,sizeof(state),"pid=20\nstate=game_skipped\ngame_pid=57\n%s",photo.supervisor)
+    SNAPSHOT();
+    assert(CAPTURE(t,app)>0 && strstr(share,"recent_setup=memory_permission_failed\n"));
+    assert(strstr(share,"setup_attempts=16\n") && !strstr(share,"SECRET"));
+    assert(CAPTURE(t+121,app)>0 && strstr(share,"recent_setup=unconfirmed\n"));
+    assert(CAPTURE(t-1,app)>0 && !strstr(share,"setup_attempts="));
+    assert(CAPTURE(t,"PPSA12345")>0 && strstr(share,"recent_setup=unconfirmed\n"));
+    assert(CAPTURE(t,NULL)>0 && !strstr(share,"recent_setup="));
+    strcat(state,"setup_outcome=not_ready\n");
+    assert(CAPTURE(t,app)>0 && strstr(share,"recent_setup=unconfirmed\n"));
+    assert(strstr(photo.summary,"outcome=memory_permission_failed saved=1"));
+    assert(!strstr(photo.summary,"SECRET") && !strstr(photo.summary,"pid="));
+    for (unsigned ver=0;ver<256;ver++) {
+        for(int result=-20;result<=2;result++) {
+            assert(report_skipped_setup((ver<<24)|0x420001,result)==
+                    (ver==0x14 && (result==-1 || result==0)));
+        }
+    }
+    assert(report_skipped_setup(0x14100003,0));
+    assert(report_skipped_setup(0x14420001,-1));
+    assert(!report_skipped_setup(0x11600005,0));
+    assert(!report_skipped_setup(0x14420001,1));
+    assert(!report_skipped_setup(0x14100003,-4));
+    /* Mixed outcomes like #69. A previous permission failure could
+     * still be in the detailed file when a different attempt ends. */
+    assert(save_skipped_report(&photo,0x14420001,t,57,app,13,0,&r,0,0));
+    assert(!strstr(msg,"permission") && strstr(msg,"13 tries"));
+    assert(strstr(photo.summary,"attempts=13 outcome=not_ready saved=1"));
+    SNAPSHOT();
+    assert(CAPTURE(t,app)>0 && strstr(share,"setup_attempts=13\nrecent_setup=unconfirmed\n"));
+    assert(!strstr(share,"permission") && !strstr(share,"PRIVATE"));
+    strcat(state,"setup_attempts=1\n");
+    assert(CAPTURE(t,app)>0 && !strstr(share,"setup_attempts="));
+    assert(read_text(POORDS4_FAILURE_REPORT,file,sizeof(file),NULL)>0);
+    assert(strstr(file,"recent_setup=unconfirmed\nsetup_attempts=13\n"));
     assert(RUN(app,t+121) && !strstr(msg,"permission"));
     assert(RUN(app,t-1) && !strstr(msg,"permission"));
     assert(RUN("SECRET\nxx",t) && !strstr(msg,"SECRET") && strstr(msg,"Unknown app"));
@@ -244,6 +285,9 @@ int main(void) {
     FILE *f=fopen(tmp,"wb");assert(f && fclose(f)==0);
     t=store(MAKE("57","PPSA34015","-1"));
     assert(!RUN(app,t) && strstr(msg,"File not saved") && strstr(msg,"Memory permission failed"));
+    assert(strstr(photo.summary,"saved=0") && !strstr(photo.summary,"SECRET"));
+    SNAPSHOT();
+    assert(CAPTURE(t,app)>0 && strstr(share,"recent_setup=memory_permission_failed\n"));
     assert(read_text(POORDS4_FAILURE_REPORT,file,sizeof(file),NULL)>0);
     assert(strstr(file,"recent_setup=unconfirmed\n"));
     return 0;
@@ -282,6 +326,34 @@ int main(void) {
         self.assertNotIn("app was identified", self.compare(skipped, LAST))
         self.assertNotIn("memory permission", self.compare(skipped, matching.replace("result=-1", "result=1")))
         self.assertNotIn("app was identified", self.compare(skipped, matching.replace("pid=42", "pid=45")))
+
+    def test_skipped_summary_overrides_stale_attempt(self):
+        text = ("status_capture_epoch=150\npending_title_id=PPSA00001\n" + STATUS).replace(
+            "waiting_game_ready", "game_skipped").replace("pid=20\n",
+            "pid=20\nheartbeat_epoch=149\nsetup_attempts=13\nsetup_outcome=not_ready\n"
+            "setup_epoch=140\nsetup_title=PPSA00001\n")
+        self.assertIn("Setup attempts 13", self.compare(text))
+        self.assertIn("did not finish", self.compare(text))
+        self.assertNotIn("memory permission", self.compare(text))
+        for key, changed in (("setup_title=PPSA00001", "setup_title=PPSA33333"),
+                             ("setup_epoch=140", "setup_epoch=1"),
+                             ("setup_epoch=140", "setup_epoch=151"),
+                             ("setup_attempts=13", "setup_attempts=0")):
+            self.assertIn("could not be verified", self.compare(text.replace(key, changed)))
+        self.assertIn("permission failure", self.compare(text.replace("not_ready", "memory_permission_failed")))
+
+    def test_log_only_returns_complete_summary_lines(self):
+        log = self.folder / "saved.log"
+        item = ("[PoorDS4] TEST version=0.3.1-dev.7 firmware=0x14100003 title=PPSA01289 "
+                "state=game_skipped attempts=13 outcome=not_ready saved=1")
+        log.write_bytes(("PRIVATE\nPRIVATE " + item + "\r\n" + item + " PRIVATE\n" +
+                         item.replace("not_ready", "PRIVATE") + "\n").encode())
+        self.assertEqual(summary.log_summaries(log), [item])
+        log.write_bytes(((item + "\n") * 12).encode())
+        self.assertEqual(summary.log_summaries(log), [item] * 5)
+        for value in ("", item, item + "\0\n", item.replace("PPSA01289", "PRIVATE") + "\n"):
+            log.write_bytes(value.encode())
+            self.assertIn("No complete", summary.log_summaries(log)[0])
 
     def test_active_and_missing_reports(self):
         self.assertIn("missing", summary.summarize(self.folder)[0])

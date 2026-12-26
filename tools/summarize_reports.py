@@ -47,6 +47,23 @@ def game_wait_message(state, supervisor):
     return None
 
 
+# These are the only values emitted from a saved log. Klog prefixes can
+# contain unrelated task details. Never print a source line or its prefix.
+TEST_LINE = re.compile(
+    r"\[PoorDS4\] TEST version=\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z]{1,12}\d{0,4}(?:\.\d{1,4})?)? "
+    r"firmware=0x14\d{2}[0-9a-f]{4} title=(?:[A-Z]{4}\d{5}|UNKNOWN) "
+    r"state=game_skipped attempts=[1-9]\d{0,2} "
+    r"outcome=(?:memory_permission_failed|failed|not_ready|unconfirmed) saved=[01]$",
+    re.ASCII | re.MULTILINE,
+)
+
+
+def log_summaries(path):
+    text = read_report(path, 8 * 1024 * 1024)
+    lines = [match.group() for match in TEST_LINE.finditer(text)]
+    return lines[-5:] or ["No complete PoorDS4 test summaries found. Keep the raw log private."]
+
+
 def summarize(folder):
     raw = read_report(folder / "game-pad-bridge-status.txt", 65536)
     last = read_report(folder / "game-pad-bridge-last.txt", 1048576)
@@ -115,6 +132,22 @@ def summarize(folder):
         frames = field(supervisor, "output_frames")
         answer.append(f"No stable active bridge in this snapshot. Cumulative sessions {sessions or 'unknown'}, output frames {frames or 'unknown'}.")
 
+    if state == "game_skipped" and any(
+            key in supervisor for key in ("setup_outcome=", "setup_attempts=", "setup_epoch=")):
+        outcome = field(supervisor, "setup_outcome", r"[a-z_]{1,32}")
+        count = field(supervisor, "setup_attempts", r"[1-9]\d{0,2}")
+        epoch = field(supervisor, "setup_epoch")
+        capture = field(report, "status_capture_epoch")
+        if (not pending or pending != field(supervisor, "setup_title", title)
+                or not count or not epoch or not capture
+                or not 0 <= int(capture) - int(epoch) <= 120):
+            return answer + ["The final setup details could not be verified for this capture."]
+        message = {
+            "not_ready": "Setup did not finish before retries ended.",
+            "memory_permission_failed": "The last setup reported a memory permission failure.",
+            "failed": "The last setup reported a failure.",
+        }.get(outcome, "The final cause could not be verified.")
+        return answer + [f"Setup attempts {count}. {message}"]
     if wait:
         first = read_report(folder / "game-pad-bridge-first-failure.txt", 1048576)
         for name, text in (("Last setup", last), ("First failure", first)):
@@ -152,5 +185,8 @@ def summarize(folder):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("folder", type=Path, help="Local folder containing both .txt reports")
-    print("\n".join(summarize(parser.parse_args().folder)))
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("folder", type=Path, nargs="?", help="Local folder containing the detailed reports")
+    source.add_argument("--log", type=Path, help="Read only the last five PoorDS4 test summaries from a saved log")
+    args = parser.parse_args()
+    print("\n".join(log_summaries(args.log) if args.log else summarize(args.folder)))

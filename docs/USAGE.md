@@ -99,12 +99,31 @@ Keep detailed status and setup logs private. The offline page does not
 control your PS5 or post to GitHub. Reader counts in automatic reports
 describe the DS4 immediately before setup. They cannot confirm gameplay.
 
+### If the automatic report is missing
+
+On 14.x, dev.7 also records a short `[PoorDS4] TEST` line when setup
+exhausts its retries. It goes to the normal PoorDS4 log and the system
+log. A tester can share just that line with the game name. No debugger
+or extra service is needed. Keep full logs private.
+
+If you already saved a log on your PC, the following command prints up
+to five matching summaries from a complete text file up to 8 MiB.
+
+```sh
+python tools/summarize_reports.py --log "game-pad-bridge.log"
+```
+
+`not_ready` means the final attempt ended before setup finished.
+`memory_permission_failed` requires a matching completed failure
+record. `saved=0` means the shareable file could not be updated.
+An older file may remain. Use the photo or the latest matching summary.
+
 ### Troubleshooting
 
 **No startup notification on 14.x?** Check for a fresh
 `/data/poords4/game-pad-bridge.log` naming the version you sent.
-An older log may belong to a
-previous session. If there is no new log, record the exact firmware,
+An older log may belong to a previous session. If there is no new log,
+record the exact firmware,
 loader and runtime versions and any loader message. The status helper
 also needs a compatible runtime. Avoid sending a second copy while
 the first may still be running.

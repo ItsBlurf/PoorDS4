@@ -108,7 +108,8 @@ support_setup_for_app(const char *last, time_t modified, time_t now,
         !support_field(last, "game_title_id=", title))
         return "unconfirmed";
     const char *result = strstr(last, "\nresult=");
-    if (!result || strcmp(result, "\nresult=-1\n")) return "unconfirmed";
+    if (!result || strcmp(result, "\nresult=-1\n") ||
+        !support_field(last, "result=", "-1")) return "unconfirmed";
     return support_field(last, "error=", "code_mprotect_rx") ?
         "memory_permission_failed" : "failed";
 }
@@ -155,6 +156,29 @@ support_count(const char *text, const char *key, unsigned long long *out)
         row = end+1;
     }
     return found;
+}
+
+/* A launch can end with a different result from an earlier retry.
+ * Read the supervisor's final observation instead of reopening the last
+ * attempt. A missing or expired record must not borrow an old cause. */
+static inline const char *
+support_skipped_cause(const char *supervisor, const char *title, time_t when,
+                      unsigned long long *attempts)
+{
+    *attempts = 0;
+    unsigned long long count, epoch;
+    if (!support_title_valid(title) || when <= 0 ||
+        !support_field(supervisor, "setup_title=", title) ||
+        !support_count(supervisor, "setup_epoch=", &epoch) || !epoch ||
+        epoch > (unsigned long long)when ||
+        !support_count(supervisor, "setup_attempts=", &count) || !count || count > UINT32_MAX)
+        return "unconfirmed";
+    *attempts = count;
+    if ((unsigned long long)when - epoch > 120) return "unconfirmed";
+    if (support_field(supervisor, "setup_outcome=", "memory_permission_failed"))
+        return "memory_permission_failed";
+    if (support_field(supervisor, "setup_outcome=", "failed")) return "failed";
+    return "unconfirmed";
 }
 
 static inline int
@@ -214,8 +238,16 @@ support_format(char *out, size_t size, time_t when, uint32_t firmware,
         }
     }
     if (waiting && title_ok) {
-        n = snprintf(out+used, size-used, "recent_setup=%s\n",
-            support_recent_setup(last, modified, when, firmware, supervisor, title));
+        unsigned long long attempts = 0;
+        const char *cause = (firmware >> 24) == 0x14 && !strcmp(state, "game_skipped")
+            ? support_skipped_cause(supervisor, title, when, &attempts)
+            : support_recent_setup(last, modified, when, firmware, supervisor, title);
+        if (attempts) {
+            n = snprintf(out+used, size-used, "setup_attempts=%llu\n", attempts);
+            if (n < 0 || (size_t)n >= size-used) return -1;
+            used += (size_t)n;
+        }
+        n = snprintf(out+used, size-used, "recent_setup=%s\n", cause);
         if (n < 0 || (size_t)n >= size-used) return -1;
         used += (size_t)n;
     }

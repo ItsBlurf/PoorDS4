@@ -68,6 +68,8 @@ game_launch_grace_ms(pid_t pid)
 #endif
 
 static time_t g_last_supervisor_write;
+/* Set only for the current skipped launch, never used for game decisions. */
+static SkippedReport g_skipped_report;
 static int g_supervisor_lock_fd = -1;
 static PoorDS4PadSource g_pad_source = {-1, -1, -1, 0};
 static pid_t g_reader_pid = -1;
@@ -523,7 +525,7 @@ write_supervisor_state(const char *state, pid_t game_pid,
         getpid(), (long long)now, POORDS4_VERSION,
         POORDS4_AUTO_WATCH,
         state ? state : "unknown",
-        wait_detail,
+        state && !strcmp(state, "game_skipped") ? g_skipped_report.supervisor : wait_detail,
         game_pid, sessions, output_frames,
         g_reader_pid, (unsigned long)g_reader_args,
         (unsigned long)g_bridge_args,
@@ -2701,16 +2703,19 @@ main(void)
                     game_pid, install_result, install_retries);
                 /* A skipped launch never reaches the in-game status loop.
                  * Give 14.x testers a result without a second payload. */
-                if ((startup_firmware >> 24) == 0x14 && install_result == -1) {
-                    char notice[192];
-                    (void)save_skipped_report(notice, sizeof(notice), startup_firmware,
+                if (report_skipped_setup(startup_firmware, install_result)) {
+                    (void)save_skipped_report(&g_skipped_report, startup_firmware,
                         time(NULL), game_pid, installed_title, install_retries,
-                        &reader_preflight, sessions, total_output_frames);
-                    game_bridge_notify(notice);
+                        install_result, &reader_preflight, sessions, total_output_frames);
+                    write_supervisor_state("game_skipped", game_pid, sessions,
+                                           total_output_frames, 1);
+                    poords4_log("%s\n", g_skipped_report.summary);
+                    game_bridge_notify(g_skipped_report.notice);
                 }
                 wait_for_game_exit_or_stop(
                     game_pid, "game_skipped", sessions,
                     total_output_frames);
+                g_skipped_report = (SkippedReport){0};
                 retry_pid = -1;
                 install_retries = 0;
                 continue;

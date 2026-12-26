@@ -4,6 +4,23 @@ PoorDS4 requires a jailbroken PS5 environment with the SDK services and remote
 syscall support used by the bridge. Firmware recognition and successful game
 input are separate checks.
 
+## Development build 0.3.1-dev.7
+
+Two setup outcomes have been reported with beta 4.
+
+- On [14.10 with Sackboy](https://github.com/ItsBlurf/PoorDS4/issues/69),
+  PoorDS4 identified the title. The final setup attempt ended without a
+  ready game session. The earlier attempts had a different result.
+- On [14.42 with GTA VI](https://github.com/ItsBlurf/PoorDS4/issues/70),
+  the DS4 was connected but setup reported a memory permission failure.
+  The same title and beta 4 build received input on 11.60.
+
+Dev.7 covers both outcomes in the automatic failure report. The
+status helper uses the final observation after a skipped launch, so
+a final not-ready result cannot inherit an earlier permission error. See the
+[reporting guide](USAGE.md#quick-report). Gameplay on 14.x remains
+unverified. No game selection or controller assignment rules changed.
+
 ## v0.3.1-beta.4 recovery trial
 
 [ReLyf47's 14.42 retest](https://github.com/ItsBlurf/PoorDS4/issues/66#issuecomment-8095926162)
@@ -13,11 +30,10 @@ output frames. The final setup file matches this launch. A skipped
 game does not provide a live controller snapshot. The reports cannot
 establish whether player two would have received input.
 
-On 11.60, beta 4 delivered input to FC 26 and nine other games.
-The two consoles ran different games and environments. The reports
-alone cannot isolate the firmware, runtime or title as the cause.
-The development build adds easier reporting. The 14.42 permission
-failure remains open.
+On 11.60, beta 4 delivered input to FC 26 and nine other games. The
+FC tests used different editions. The GTA VI comparison narrows the
+difference, but the reports cannot isolate firmware from the rest of
+the console environment. The 14.42 permission failure remains open.
 
 On firmware 14.x only, PoorDS4 checks again after 250, 500 and 1,000 ms
 if a launch leaves the game unclear. It then returns to the one-second

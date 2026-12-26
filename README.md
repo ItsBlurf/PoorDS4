@@ -72,7 +72,8 @@ When the notification names `PoorDS4-report.txt`, copy it from
 **Development build only** — if a 14.x setup fails and the TV shows a
 report, send a cropped photo of that message and the game name. You can
 also share `/data/poords4/PoorDS4-failure.txt` if the message names it.
-The published beta 4 still uses the status helper above.
+Dev.7 also saves a [short log summary](docs/USAGE.md#if-the-automatic-report-is-missing)
+when retries end. The published beta 4 still uses the status helper above.
 
 Open [PoorDS4-report.html](PoorDS4-report.html) locally in a browser.
 Choose a shareable text report or type the TV message. Add the game and
