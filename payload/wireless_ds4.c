@@ -48,6 +48,7 @@
 
 extern void poords4_log(const char *format, ...);
 #define klog_printf poords4_log
+extern unsigned long kernel_get_vmem_entry(int pid, unsigned long addr);
 
 /* Only the single supervisor thread scans for controllers. Keep errors,
  * source selection and regular status messages independent of this flag. */
@@ -94,14 +95,124 @@ poords4_kekcall_available(void)
         0, 0, 0, 0, 0, 0, POORDS4_KEKCALL_CHECK) == 0;
 }
 
-static int64_t
-poords4_remote_syscall(pid_t pid, uint64_t number,
-                           const uint64_t arguments[6])
+typedef struct {
+    int applicable;
+    int result;
+    unsigned entries;
+    unsigned widened;
+    uint16_t first_max_before;
+    uint16_t first_max_after;
+} Poords4WidenDiag;
+
+/* Firmware 14.xx enforces W^X through each vm_map_entry's max_protection:
+ * a fresh PROT_READ|PROT_WRITE anonymous mapping cannot be upgraded to
+ * PROT_EXEC by mprotect. kstuff-ng's 14.xx build widens max_protection
+ * (u16 at +0x66) in its own remote mprotect wrapper and in its normal
+ * syscall hook, but PoorDS4's kekcall remote syscall enters the kernel
+ * handler directly and bypasses that hook. Do the same widening here
+ * before issuing the real mprotect, which then updates the page tables. */
+static int
+poords4_widen_max_protection_14x(pid_t pid, intptr_t address,
+                                 size_t length, int prot,
+                                 Poords4WidenDiag *diag)
 {
+    if (!diag)
+        return -1;
+    memset(diag, 0, sizeof(*diag));
+    uint32_t firmware = kernel_get_fw_version() & UINT32_C(0xffff0000);
+    if (firmware < UINT32_C(0x14000000) ||
+        firmware > UINT32_C(0x14420000))
+        return 0;
+    diag->applicable = 1;
+    diag->result = -1;
+    if (pid <= 0 || address <= 0 || length == 0)
+        return 1;
+    uint64_t limit = (uint64_t)address + (uint64_t)length;
+    if (limit < (uint64_t)address)
+        return 1;
+    unsigned long entry =
+        kernel_get_vmem_entry(pid, (unsigned long)address);
+    if (!entry)
+        return 1;
+    uint16_t want = (uint16_t)((prot & 7) | 1);
+    diag->result = 0;
+    for (unsigned guard = 0; entry && guard < 8192u; ++guard) {
+        uint64_t start = 0;
+        if (kernel_copyout((intptr_t)entry + 0x20, &start,
+                           sizeof(start)) != 0) {
+            diag->result = -1;
+            break;
+        }
+        if (start >= limit)
+            break;
+        uint16_t max_prot = 0;
+        if (kernel_copyout((intptr_t)entry + 0x66, &max_prot,
+                           sizeof(max_prot)) != 0) {
+            diag->result = -1;
+            break;
+        }
+        if (diag->entries == 0)
+            diag->first_max_before = max_prot;
+        diag->entries++;
+        /* max_protection 0 means "kernel default"; OR-ing bits into it
+         * would narrow it. */
+        if (max_prot != 0 && (max_prot & want) != want) {
+            uint16_t widened = (uint16_t)(max_prot | want);
+            if (kernel_copyin(&widened, (intptr_t)entry + 0x66,
+                              sizeof(widened)) != 0) {
+                diag->result = -1;
+                break;
+            }
+            diag->widened++;
+            max_prot = widened;
+        }
+        if (diag->entries == 1)
+            diag->first_max_after = max_prot;
+        if (kernel_copyout((intptr_t)entry + 0x08, &entry,
+                           sizeof(entry)) != 0) {
+            diag->result = -1;
+            break;
+        }
+    }
+    return 1;
+}
+
+static int64_t
+poords4_remote_syscall_diag(pid_t pid, uint64_t number,
+                            const uint64_t arguments[6],
+                            Poords4WidenDiag *diag_out)
+{
+    Poords4WidenDiag local;
+    if (number == SYS_mprotect && arguments) {
+        Poords4WidenDiag *diag = diag_out ? diag_out : &local;
+        if (poords4_widen_max_protection_14x(
+                pid, (intptr_t)arguments[0], (size_t)arguments[1],
+                (int)arguments[2], diag) > 0) {
+            klog_printf(
+                "[PoorDS4] remote mprotect max_protection pid=%d "
+                "addr=0x%llx len=0x%llx prot=%llu result=%d "
+                "entries=%u widened=%u first=0x%x->0x%x\n",
+                (int)pid, (unsigned long long)arguments[0],
+                (unsigned long long)arguments[1],
+                (unsigned long long)arguments[2], diag->result,
+                diag->entries, diag->widened,
+                (unsigned)diag->first_max_before,
+                (unsigned)diag->first_max_after);
+        }
+    } else if (diag_out) {
+        memset(diag_out, 0, sizeof(*diag_out));
+    }
     return (int64_t)poords4_kekcall_bridge(
         (uint64_t)(uint32_t)pid, number,
         (uint64_t)(uintptr_t)arguments, 0, 0, 0,
         POORDS4_KEKCALL_REMOTE_SYSCALL);
+}
+
+static int64_t
+poords4_remote_syscall(pid_t pid, uint64_t number,
+                       const uint64_t arguments[6])
+{
+    return poords4_remote_syscall_diag(pid, number, arguments, NULL);
 }
 
 static int
@@ -7268,8 +7379,21 @@ wireless_ds4_game_bridge_run_passive(
     uint64_t code_protection_args[6] = {
         (uint64_t)code_address, (uint64_t)code_mapping_size,
         PROT_READ | PROT_EXEC, 0, 0, 0};
-    if (poords4_remote_syscall(
-            target, SYS_mprotect, code_protection_args) != 0) {
+    Poords4WidenDiag code_widen_diag;
+    memset(&code_widen_diag, 0, sizeof(code_widen_diag));
+    int64_t code_protection_result = poords4_remote_syscall_diag(
+        target, SYS_mprotect, code_protection_args, &code_widen_diag);
+    if (code_widen_diag.applicable) {
+        report_printf(
+            report_fd,
+            "code_mprotect_widen result=%d entries=%u widened=%u "
+            "first_max_protection=0x%x->0x%x\n",
+            code_widen_diag.result, code_widen_diag.entries,
+            code_widen_diag.widened,
+            (unsigned)code_widen_diag.first_max_before,
+            (unsigned)code_widen_diag.first_max_after);
+    }
+    if (code_protection_result != 0) {
         report_printf(report_fd, "error=code_mprotect_rx\n");
         goto done;
     }
