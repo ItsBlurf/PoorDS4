@@ -69,14 +69,14 @@ See [startup troubleshooting](USAGE.md#diagnostics) and
 
 ### Tested games
 
-These are the installed PS5 versions checked with beta 1 and beta 2 on
-firmware 11.60. Each game received DS4 input. Other editions, modes and
-game updates can behave differently.
+These editions received DS4 input on 11.60 with betas 1, 2 and 4.
+The counts below cover the corrected beta 4 run. Betas 1 and 2 each had
+one FC 26 launch. Other editions, modes and updates can behave differently.
 
-| Game | Title ID | Game version | Launches per beta |
+| Game | Title ID | Game version | Beta 4 launches |
 | --- | --- | --- | ---: |
 | Risk of Rain 2 | `PPSA06516` | 01.004.100 | 3 |
-| EA SPORTS FC 26 | `PPSA27360` | 01.000.018 | 1 |
+| EA SPORTS FC 26 | `PPSA27360` | 01.000.018 | 2 |
 | Hollow Knight: Silksong | `PPSA12544` | 01.000.010 | 1 |
 | TEKKEN 8 | `PPSA10595` | 03.000.001 | 1 |
 | Split Fiction | `PPSA08560` | 01.500.000 | 1 |

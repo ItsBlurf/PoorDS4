@@ -88,8 +88,28 @@ and 69,120 disconnect and rejoin cycles. Physical co-op remains unverified.
 The first beta 4 candidate delivered input with one wireless DS4 in the
 same ten games on 11.60. All nine switches neutralized input and cleaned
 up. Two writes missed as Elden Ring exited. The next game received input.
-The final 14.x timing correction was tested separately on the PS5 using
-simulated events. The ten-game run did not use the final ELF.
+
+### Corrected beta 4 on PS5 firmware 11.60
+
+The corrected main ELF ran with one wireless DS4 across 13 launches of
+the same [ten installed PS5 games](FIRMWARE_SUPPORT.md#tested-games).
+All 12 completed PS5 sessions sent neutral input before cleanup. Every
+cleanup succeeded. All 15 pairs of active reports showed new connected
+samples and advancing player-one reads. Slots two through four remained
+inactive. We verified 33 saved reports, including two in native PS4 mode
+and one before opening a game.
+
+- Risk of Rain 2 connected three times. The launch after A Way Out took
+  one automatic retry. No other game needed a retry.
+- The diagnostic reset in Spider-Man 2 restarted the reader on the first
+  attempt. The same game connection stayed active. One missed read was
+  recorded after reset. The count stayed at one through 4,200 accepted
+  updates with no write failures.
+- A Way Out (PS4, CUSA08004, 01.01) stayed in native PS4 mode. No PS5
+  session started and PoorDS4 output did not advance while it was open.
+- The 14.x timing branch was exercised through simulated events only.
+  The physical reset gesture, actual co-op and 14.x gameplay remain
+  unverified. The vibration limitation is unchanged.
 
 ### Local beta 3 checks
 

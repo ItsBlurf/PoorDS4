@@ -14,9 +14,8 @@ The published **v0.3.1-beta.2** adds [one report to share](docs/USAGE.md#diagnos
 when a game ignores the controller. It keeps beta 1’s startup support for
 **14.00, 14.10, 14.20, 14.22, 14.23, 14.40 and 14.42**.
 
-We tested beta 2 on **11.60** with one wireless DS4 and ten PS5 games.
-A
-[14.42 tester](https://github.com/ItsBlurf/PoorDS4/issues/66#issuecomment-8080613907)
+We tested the corrected beta 4 on **11.60** with one wireless DS4 and
+ten PS5 games. A [14.42 tester](https://github.com/ItsBlurf/PoorDS4/issues/66#issuecomment-8080613907)
 confirmed startup and DS4 detection in beta 1 but reported no in-game input.
 Gameplay on 14.x remains unconfirmed. If [v0.3.0](https://github.com/ItsBlurf/PoorDS4/releases/tag/v0.3.0)
 works for you, you can stay on it.
@@ -68,21 +67,21 @@ If input fails, send `PoorDS4-status.elf` while the game is open.
 When the notification names `PoorDS4-report.txt`, copy it from
 `/data/poords4/` before switching apps. Each capture replaces the last one.
 
-## Tested on PS5 with beta 2
+## Tested on PS5 with beta 4
 
 On firmware 11.60, all **10 games** below received DS4 input across
-**12 launches and 11 game switches**. We compared 28 short reports with
-the detailed files from the same game sessions.
+**13 launches**. We compared 30 short in-game reports with the detailed
+readings and verified cleanup on all 12 completed PS5 sessions.
 
-- **Risk of Rain 2** connected on all three launches, once after four
-  automatic retries. The report identified the game while it was loading.
+- **Risk of Rain 2** connected on all three launches. It needed one
+  automatic retry when returning from A Way Out (PS4).
 - **Hollow Knight: Silksong** and **Risk of Rain 2** kept receiving input
   while a separate accessory port stayed disconnected. The report now
   counts calls to other handles separately.
 - **Marvel’s Spider-Man 2** kept the same game connection when we reset
   the DS4 reader through the diagnostic request.
-- **Grand Theft Auto VI** continued receiving input when the reader
-  switched between queued input and the fallback state check.
+- **Grand Theft Auto VI** received input in both the initial and
+  extended checks. **A Way Out** stayed in native PS4 mode.
 
 EA SPORTS FC 26, TEKKEN 8, Split Fiction, Elden Ring, PRAGMATA and
 Resident Evil Requiem also received input after switching games.

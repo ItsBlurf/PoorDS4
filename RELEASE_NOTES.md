@@ -25,11 +25,14 @@ identify one game safely.
 ## Testing
 
 The new timing recovered 410 previously unsuccessful simulated launches.
-All 43 tests passed on Windows and Linux. The first candidate delivered
-input in ten PS5 games on 11.60 with one wireless DS4. The final timing
-correction passed separate simulations on the PS5. See `docs/TESTING.md`
-for the full results and limitations. Physical multiplayer and 14.x
-gameplay need confirmation. DS4 vibration remains unavailable.
+All 43 tests passed on Windows and Linux. The corrected beta delivered
+DS4 input across **13 launches of ten PS5 games** on 11.60. Spider-Man 2
+kept its game connection through a diagnostic reader reset. A Way Out
+stayed in native PS4 mode. See `docs/TESTING.md` for the full results.
+
+We tested one physical DS4. Multiplayer and 14.x timing were simulated.
+Live co-op and 14.x gameplay remain unconfirmed. DS4 vibration remains
+unavailable.
 
 ## Try the beta
 
