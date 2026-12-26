@@ -12,8 +12,8 @@ controller is not required.
 
 To replace or unload beta 5, save and close your game. Open the
 [dashboard](#poords4-web), choose **Stop PoorDS4** and confirm. This ends
-the bridge for every player and stops the dashboard. Wait for the shutdown
-message on the TV before sending `PoorDS4.elf` again. A lost connection
+the bridge for every player and stops the dashboard. Wait for the PS5 notification
+confirming that PoorDS4 has stopped before sending `PoorDS4.elf` again. A lost connection
 alone does not prove that the bridge stopped.
 
 On an older build, use the stop helper that came with that build. If you
@@ -92,14 +92,15 @@ acknowledgment cannot confirm physical movement.
 Beta 5 starts the dashboard when you send `PoorDS4.elf`. You can play
 without opening it. Beta 4 has no web panel.
 
-1. Open the address on the TV from a phone or PC on the same network.
+1. On a phone or PC on the same network, open the address shown in the
+   PS5 notification.
    If you missed it, use the PS5's IPv4 address and port **5914**,
    for example `http://192.168.1.50:5914/`.
 2. Check the game ID, DS4 reader and player slots. Readings update
    every five seconds. Choose **Download report** for one text file.
 3. For missing input, keep the game open, choose **Capture 10 seconds**
    and try a stick or the D-pad. Leave the tab visible. Add the game,
-   controller order, runtime and what you saw on the TV.
+   controller order, runtime and what happened in the game.
 4. Review the comment, then copy and paste it into the relevant issue.
    If the browser only selects the text, use its Copy command.
 
@@ -129,7 +130,7 @@ Only the player can confirm the response on screen.
    the game open and send the matching `PoorDS4-status.elf`. After the
    save notification, copy `/data/poords4/PoorDS4-report.txt`.
 4. Open [PoorDS4-report.html](../PoorDS4-report.html) locally in your
-   browser. Choose up to four reports or type what the TV showed.
+   browser. Choose up to four reports or type the notification text.
    Add the game, controller order and runtime version. Review the
    comment, copy it and paste it into the issue.
 

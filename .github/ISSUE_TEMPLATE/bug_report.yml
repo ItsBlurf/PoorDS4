@@ -48,7 +48,7 @@ body:
     attributes:
       label: Diagnostics
       description: >-
-        If the TV shows a failure report, attach a cropped photo or
+        If PoorDS4 shows a failure notification, attach a cropped photo or
         /data/poords4/PoorDS4-failure.txt. With the built-in dashboard,
         open the PS5 address on port 5914, select Capture 10 seconds while
         trying the controls and paste the comment here. On older builds,

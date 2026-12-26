@@ -33,7 +33,7 @@ saves before switching versions.
 
 **Upgrading?** Save and close your game, then stop the old version before
 sending the new one. For beta 4, use its original stop helper and wait
-for confirmation on the TV.
+for a notification confirming that PoorDS4 has stopped.
 
 **Adding a controller or missing input?** Release all four shoulder buttons,
 then hold **L1 + R1 + L2 + R2** together on a recognized DS4. A successful
@@ -51,7 +51,7 @@ keep the controller connected throughout. Release all four before repeating.
 
 ## Live status and reports
 
-Open the address shown on the TV from a phone or PC on the same network.
+On a phone or PC on the same network, open the address shown in the PS5 notification.
 If you missed the notification, use the PS5's IPv4 address with port
 **5914**. The dashboard opens directly and refreshes every five seconds.
 Anyone on your local subnet can use it, including the stop button.
@@ -60,7 +60,7 @@ Anyone on your local subnet can use it, including the stop button.
   Review the comment and copy it to GitHub. Nothing posts automatically.
 - **Download report** saves a single reading to your phone or PC.
 - **Stop PoorDS4** ends the bridge for all players and closes the dashboard.
-  Save and close the game first. Wait for confirmation on the TV.
+  Save and close the game first. Wait for the PS5 notification.
 
 See [PoorDS4 Web](docs/USAGE.md#poords4-web) for more options.
 

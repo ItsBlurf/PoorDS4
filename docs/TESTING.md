@@ -315,14 +315,14 @@ still need checks on this beta. The multiplayer figures above use modeled player
 For beta 5, record each stage separately for each firmware and runtime.
 
 1. Send `PoorDS4.elf` once and confirm the startup notification.
-2. Open the TV address on the same local network. Check the displayed
-   version and DS4 reader, then open a game and capture ten seconds.
+2. On the same network, open the address shown in the PS5 notification.
+   Check the displayed version and DS4 reader, then open a game and capture ten seconds.
 3. Check physical buttons and sticks, Control Center, Home, the
    four-button reset and switching games.
 4. With multiple controllers, verify each profile controls its own
    player. Disconnect and reconnect one pad while another stays active.
 5. Save and close the game, then choose **Stop PoorDS4** and confirm.
-   Wait for the TV notification before starting the same ELF again.
+   Wait for the PS5 notification before starting the same ELF again.
 
 Earlier console results below apply to their named builds.
 
