@@ -30,6 +30,7 @@ def program():
 #define FW14 UINT32_C(0x14420001)
 #define OLD UINT32_C(0x11600005)
 static uint64_t elapsed, quit_at, change_at;
+static unsigned start_phase;
 static unsigned notices, polls, steps, grace, g_app_focus_pattern_known;
 static uint64_t g_app_focus_pattern;
 static int g_app_focus_poll_result;
@@ -54,6 +55,7 @@ static int usleep(unsigned us) {
 """ + "static int " + function(src, "sleep_interruptible") + "\n" + policy + r"""
 static void reset(void) {
     elapsed=notices=polls=steps=g_app_focus_poll_result=0;
+    start_phase=0;
     grace=1500;
     change_at=quit_at=UINT64_MAX;
     g_app_focus_pattern=7;
@@ -68,7 +70,7 @@ static int simulate(uint32_t startup_firmware, unsigned period,
     pid_t launch_candidate_pid=-1;
     uint64_t launch_candidate_since_ms=0,launch_grace_ms=0;
     while (elapsed<duration) {
-        unsigned phase=period ? elapsed%period : elapsed;
+        unsigned phase=period ? (elapsed+start_phase)%period : elapsed;
         int find_result=phase<blocked ? -3 : 1;
         pid_t observed_game_pid=find_result==1 ? (swap && elapsed>=1000 ? 20 : 10) : -1;
         ++polls;
@@ -98,6 +100,10 @@ int main(void) {
         reset();reason="incomplete_list";assert(simulate(fw,0,30000,30000,0)<0 && !notices);
         reset();reason="list_limit";assert(simulate(fw,0,30000,30000,0)<0 && !notices);
         reset();change_at=2100;assert(simulate(fw,0,2125,6000,0)==3750);
+        /* A focus event inside the 500 ms interval must not shift the
+         * original 1 s boundary. This used to miss the entire window. */
+        reset();change_at=509;start_phase=2272;
+        assert(simulate(fw,7208,5267,30000,0)==4500);
         reset();change_at=2100;g_app_focus_poll_result=-1;
         assert(simulate(fw,0,2125,6000,0)==4500);
         reset();quit_at=2100;

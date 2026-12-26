@@ -637,6 +637,7 @@ game_bridge_notify(const char *message)
  * fresh reader check. Focus is only a wakeup hint, never a game choice. */
 typedef struct {
     unsigned retries;
+    unsigned remaining_ticks;
     unsigned notified;
     uint64_t multiple_since;
 } GameConflictWait;
@@ -646,6 +647,7 @@ wait_after_game_check(GameConflictWait *wait, int result, uint32_t firmware)
 {
     if (result != -3 || (firmware >> 24) != 0x14) {
         wait->retries = 0;
+        wait->remaining_ticks = 0;
         wait->multiple_since = 0;
         return sleep_interruptible(1000000);
     }
@@ -669,14 +671,19 @@ wait_after_game_check(GameConflictWait *wait, int result, uint32_t firmware)
     /* Check at 250, 500 and 1000 ms. A persistent conflict keeps the
      * one-second cadence unless foreground ownership changes. */
     static const unsigned ticks_by_retry[] = {1, 1, 2, 4};
-    unsigned ticks = ticks_by_retry[wait->retries];
-    if (wait->retries < 3)
-        ++wait->retries;
+    if (!wait->remaining_ticks) {
+        wait->remaining_ticks = ticks_by_retry[wait->retries];
+        if (wait->retries < 3)
+            ++wait->retries;
+    }
     int known = g_app_focus_pattern_known && g_app_focus_poll_result == 0;
     uint32_t before = (uint32_t)g_app_focus_pattern;
-    for (unsigned i = 0; i < ticks; ++i) {
+    /* An early wake adds a check. If still waiting, keep the remaining
+     * time so the next regular check does not drift past a launch. */
+    while (wait->remaining_ticks) {
         if (sleep_interruptible(250000) != 0)
             return -1;
+        --wait->remaining_ticks;
         if (g_app_focus_pattern_known && g_app_focus_poll_result == 0 &&
             (!known || before != (uint32_t)g_app_focus_pattern))
             break;
@@ -2431,6 +2438,7 @@ main(void)
             }
             reader_restart_required = 0;
             conflict_wait.retries = 0;
+            conflict_wait.remaining_ticks = 0;
             conflict_wait.multiple_since = 0;
             launch_candidate_pid = -1;
             launch_candidate_since_ms = 0;
@@ -2510,6 +2518,7 @@ main(void)
             continue;
         }
         conflict_wait.retries = 0;
+        conflict_wait.remaining_ticks = 0;
         conflict_wait.multiple_since = 0;
         uint64_t now_ms = monotonic_milliseconds();
         if (launch_candidate_pid != observed_game_pid) {
