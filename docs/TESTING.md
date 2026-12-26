@@ -63,6 +63,13 @@ gameplay testing. Report that remaining scope alongside the test result.
 
 ## Firmware beta results
 
+**v0.3.1-beta.2 on PC.** The report tests cover connected and waiting
+states, mismatched launches, changes during capture, stale data, partial
+files, save failures and removal of private fields. The game and reader
+implementations are unchanged from beta 1. The new helper and its
+notification still need console testing. No 14.x game has been verified.
+
+
 **v0.3.1-beta.1 on PS5 firmware 11.60.** The packaged bridge started,
 the status helper produced fresh reports and one wireless DS4 delivered
 input to [ten installed games](FIRMWARE_SUPPORT.md#tested-games). The
@@ -169,11 +176,11 @@ still need checks on this beta. The multiplayer figures above use modeled player
 
 ## Firmware beta checks
 
-For v0.3.1-beta.1, record each stage separately for each firmware
+For v0.3.1-beta.2, record each stage separately for each firmware
 and runtime combination. Use the three files from the same build.
 
 1. Confirm a fresh bridge log with the beta version and a startup notification.
-2. Check that the status helper creates a new report. Confirm the DS4
+2. Check that the status helper saves a fresh `PoorDS4-report.txt`. Confirm the DS4
    is detected and that input counters advance.
 3. Verify physical buttons and sticks in a game. Check Control Center,
    Home, the four-button reset and switching games.

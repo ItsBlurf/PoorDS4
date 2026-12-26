@@ -1,22 +1,25 @@
-# PoorDS4 v0.3.1-beta.1
+# PoorDS4 v0.3.1-beta.2
 
-**14.42 update — PoorDS4 started and detected a wireless DS4, but the
-tester reported no in-game input.** Gameplay on 14.x remains unconfirmed.
+**Help us get DS4 input working on PS5 firmware 14.x.** Beta 2 adds
+one file you can share while a game is ignoring the controller. It shows
+whether PoorDS4 detected the DS4, is waiting for the game or has an
+active connection. **Gameplay on 14.x is still unconfirmed.**
+
 If [v0.3.0](https://github.com/ItsBlurf/PoorDS4/releases/tag/v0.3.0) works
 for you, you can stay on it. Do not update your console just to try this beta.
 
 ## What we know about 14.x
 
-In [ReLyf47’s report on 14.42](https://github.com/ItsBlurf/PoorDS4/issues/66#issuecomment-8080613907),
-the DS4 reader worked, but no game session became active. The last
+In [ReLyf47â€™s report on 14.42](https://github.com/ItsBlurf/PoorDS4/issues/66#issuecomment-8080613907)
+shows a working DS4 reader, but no game session became active. The last
 setup report was for `PPSA99058`, an ID used by the Overdrive homebrew
 store. It passed the controller library checks, then failed at a memory
 permission step. The status report came from a different launch, so
-we can’t tell whether the same problem affected the other apps.
+we canâ€™t tell whether the same problem affected the other apps.
 
 The earlier reports on [14.23 and 14.00](https://github.com/ItsBlurf/PoorDS4/issues/66)
-and [14.10](https://github.com/ItsBlurf/PoorDS4/issues/67) predate this
-beta. We still need results from those versions.
+and [14.10](https://github.com/ItsBlurf/PoorDS4/issues/67) predate beta 1.
+We still need results from those versions.
 
 ## Changes since v0.3.0
 
@@ -29,7 +32,17 @@ beta. We still need results from those versions.
 The older SDK could exit before PoorDS4 displayed a notification.
 Your loader and runtime must also support your firmware.
 
-## Tested on firmware 11.60
+## New in beta 2
+
+- The status helper confirms when it saves `PoorDS4-report.txt`. The
+  report leaves out account IDs, network addresses and button presses.
+- A waiting game is listed separately from an active one. The helper
+  checks whether a recent setup failure belongs to the same build,
+  firmware, game and process before reporting it.
+- Windows and Linux tests cover mismatched launches, stale reports and
+  game switches during capture. **Beta 2 has yet to be tested on a PS5.**
+
+## Previous beta 1 tests on firmware 11.60
 
 One wireless DS4 delivered input to **10 games across 12 launches and
 11 switches**. PoorDS4 cleared input and completed cleanup on every switch.
@@ -46,17 +59,17 @@ Resident Evil Requiem also received input after switching games.
 
 An isolated test on the PS5 passed two million simulated controller reads,
 21,120 player join configurations and 69,120 disconnect and rejoin cycles.
-The Windows and Linux test suites each passed all 33 tests. The beta and
+The Windows and Linux test suites each passed all 33 tests. Beta 1 and
 v0.3.0 gave identical results on 20 recorded game layouts.
 
 **Known limits.** DS4 vibration remains unavailable. Physical co-op,
 live DualSense swaps, the four-button reset gesture, standby recovery and
-the stop helper still need live checks on this beta. See `docs/TESTING.md`
-in the ZIP for the full results and the GTA VI exit comparison.
+the stop helper still need live checks. See `docs/TESTING.md` in the ZIP
+for the full results and the GTA VI exit comparison.
 
 ## Try the beta
 
-Download and extract `PoorDS4-v0.3.1-beta.1.zip`. Only `PoorDS4.elf`
+Download and extract `PoorDS4-v0.3.1-beta.2.zip`. Only `PoorDS4.elf`
 is needed for play. Keep the matching helpers for diagnostics and shutdown.
 
 1. If PoorDS4 is running, save your progress and close the game. Send
@@ -68,22 +81,26 @@ is needed for play. Keep the matching helpers for diagnostics and shutdown.
 
 ## Reporting a problem
 
-When you [report an issue](https://github.com/ItsBlurf/PoorDS4/issues/new?template=bug_report.yml),
-include your firmware, loader and runtime versions and say whether the
-startup notification appeared. Check for a fresh
-`/data/poords4/game-pad-bridge.log` marked `version=0.3.1-beta.1 build=fw-dfcd88c`.
-If PoorDS4 starts, run the matching `PoorDS4-status.elf` while the
-problem is visible. The published helper can save a report without a
-popup. **Before switching apps**, copy `game-pad-bridge-status.txt`,
-`game-pad-bridge-last.txt` and `game-pad-bridge.log` from `/data/poords4/`.
-Include the app or game name, title ID and version. Keep each launch’s
-files together and remove account and network details before sharing.
+1. Launch a **native PS5 game** and try the D-pad and sticks in its
+   menu. If you use a store or launcher, test the game itself.
+2. While the game is still open, send this ZIPâ€™s `PoorDS4-status.elf`.
+   When the notification names `PoorDS4-report.txt`, copy it from
+   `/data/poords4/` before switching apps. Each successful capture
+   replaces the file. Save a separate copy for each game.
+3. [Share the report](https://github.com/ItsBlurf/PoorDS4/issues/new?template=bug_report.yml)
+   with your firmware, loader and runtime versions, game name and update
+   version. Tell us which controls worked. Please keep detailed logs private.
+
+**No startup notification?** Check for a fresh
+`/data/poords4/game-pad-bridge.log` marked `version=0.3.1-beta.2 build=fw-dfcd88c`.
+If thereâ€™s no new log, tell us what the loader displayed. Please donâ€™t
+send another copy while PoorDS4 may still be running.
 
 ## Contributors
 
 Thanks to Aleksei Kulaev, Gezine, EchoStretch and the
 [PS5 payload SDK contributors](https://github.com/ps5-payload-dev/sdk)
-for the firmware updates, and to yungmyrx, poelleke and owen18991085-ops
+for the firmware updates, and to yungmyrx, poelleke, owen18991085-ops and ReLyf47
 for the 14.x reports.
 
 ## Special thanks

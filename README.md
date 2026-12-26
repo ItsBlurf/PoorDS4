@@ -4,11 +4,12 @@ Play native PS5 games and homebrew with a wireless DualShock 4 (DS4).
 Start PoorDS4 once on your PS5. It follows you between games and keeps
 each player's input separate, including when a DualSense is connected.
 
-**v0.3.1-beta.1** is for players who get no startup notification on PS5
-firmware 14.x. The bridge and both helpers now recognize **14.00, 14.10,
-14.20, 14.22, 14.23, 14.40 and 14.42** at startup.
+**v0.3.1-beta.2** adds [one report to share](docs/USAGE.md#diagnostics)
+when a game ignores the controller. It keeps beta 1’s startup support for
+**14.00, 14.10, 14.20, 14.22, 14.23, 14.40 and 14.42**.
 
-We tested this beta on **11.60** with one wireless DS4. A
+Beta 2 has been tested on PC only. We tested beta 1 on **11.60** with
+one wireless DS4. A
 [14.42 tester](https://github.com/ItsBlurf/PoorDS4/issues/66#issuecomment-8080613907)
 confirmed startup and DS4 detection but reported no in-game input.
 Gameplay on 14.x remains unconfirmed. If [v0.3.0](https://github.com/ItsBlurf/PoorDS4/releases/tag/v0.3.0)
@@ -26,7 +27,7 @@ You need a PS5 set up for homebrew with a working ELF loader and the
 [required runtime support](docs/FIRMWARE_SUPPORT.md). Back up important
 saves before switching versions.
 
-1. Download and extract `PoorDS4-v0.3.1-beta.1.zip`. If PoorDS4 is already
+1. Download and extract `PoorDS4-v0.3.1-beta.2.zip`. If PoorDS4 is already
    running, save your progress, close the game and use the previous
    build's stop helper. Verify shutdown before continuing.
 2. Connect the DS4 to the PS5 and choose the profile that will play.
@@ -57,11 +58,11 @@ keep the controller connected throughout. Release all four before repeating.
 | `PoorDS4-stop.elf` | Request shutdown before changing builds. Wait for shutdown to finish. |
 
 Run one bridge at a time. Use the matching helpers from the same build.
-The published beta can save a status report without a popup. If input
-fails, [collect the reports](docs/USAGE.md#diagnostics) before switching
-apps. Otherwise the last report may describe a different game.
+If input fails, send `PoorDS4-status.elf` while the game is open.
+When the notification names `PoorDS4-report.txt`, copy it from
+`/data/poords4/` before switching apps. Each capture replaces the last one.
 
-## Tested on PS5
+## Tested on PS5 with beta 1
 
 On firmware 11.60, all **10 games** below received DS4 input across
 **12 launches and 11 game switches**. These were startup and input checks.

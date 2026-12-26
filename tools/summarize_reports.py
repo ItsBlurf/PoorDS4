@@ -38,10 +38,31 @@ def summarize(folder):
     version = r"[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}(?:-[a-z]{1,12}[0-9]{0,4}(?:\.[0-9]{1,4})?)?"
     title = r"[A-Z]{4}[0-9]{5}"
     build = field(supervisor, "version", version)
-    app = field(report, "game_title_id", title) or field(report, "pending_title_id", title)
-    answer = [f"Status build {build or 'unknown'}, app {app or 'unknown'}."]
+    state = field(supervisor, "state", r"[a-z0-9_]{1,48}")
+    pid = field(supervisor, "game_pid", r"[1-9][0-9]{0,9}")
+    active_title = field(report, "game_title_id", title)
+    pending = field(report, "pending_title_id", title)
+    if not state or not build:
+        return ["Incomplete or conflicting supervisor identity. Capture again."]
+    if "status_capture_epoch=" in report:
+        captured = field(report, "status_capture_epoch")
+        heartbeat = field(supervisor, "heartbeat_epoch")
+        if not captured or not heartbeat or not -1 <= int(captured) - int(heartbeat) <= 20:
+            return ["Stale or inconsistent supervisor heartbeat at capture. Capture again."]
+    waiting = state in {"waiting_game_ready", "waiting_game_launch_grace",
+                        "waiting_game_modules", "waiting_bridge_ready", "game_skipped"}
+    if ((pending and not waiting) or (active_title and state != "active")
+            or (state != "active" and field(report, "bridge_active") == "1")):
+        return ["Inconsistent pending and active app evidence. Capture again."]
+    app = active_title or pending
+    label = "pending title" if waiting else "app"
+    answer = [f"Status build {build}, {label} {app or 'unknown'}."]
     if "status_helper_version=" in report and field(report, "status_helper_version", version) != build:
         return ["Status helper and running build do not match. Capture with matching files."]
+    if state == "native_ps4_passthrough":
+        return answer + ["Native PS4 controller handling."]
+    if state in ("waiting_for_game", "waiting_for_next_game", "waiting_for_unique_game"):
+        return answer + ["Waiting for a game. No setup result can be attributed to this capture."]
     if field(report, "reader_snapshot_result") != "0":
         answer.append("No valid controller snapshot.")
     elif field(report, "reader_connected") == "1":
@@ -50,12 +71,16 @@ def summarize(folder):
         answer.append(f"DS4 connected. Queued reads {good or 'unknown'}, errors {bad or 'unknown'}.")
     else:
         answer.append("DS4 connection unconfirmed.")
-    if field(report, "bridge_active") == "1" and field(report, "bridge_snapshot_stable") == "1":
+    if (state == "active" and pid and pid == field(report, "bridge_pid")
+            and field(report, "reader_snapshot_result") == "0"
+            and field(report, "bridge_snapshot_result") == "0"
+            and all(field(report, key) == "1" for key in
+                    ("reader_ready", "bridge_ready", "bridge_active", "bridge_snapshot_stable"))):
         answer.append("Active bridge. Compare two captures to confirm input is advancing.")
     else:
         sessions = field(supervisor, "sessions")
         frames = field(supervisor, "output_frames")
-        answer.append(f"No stable active bridge in this snapshot. Sessions {sessions or 'unknown'}, output frames {frames or 'unknown'}.")
+        answer.append(f"No stable active bridge in this snapshot. Cumulative sessions {sessions or 'unknown'}, output frames {frames or 'unknown'}.")
 
     if not re.search(r"\nresult=-?[0-9]+\n\Z", last):
         answer.append("Last setup report missing or incomplete. Collect both files before switching apps.")
@@ -64,14 +89,13 @@ def summarize(folder):
     firmware = f"{int(fw[2:4])}.{fw[4:6]}" if fw else "unknown"
     latest = field(last, "game_title_id", title)
     answer.append(f"Last setup report for {latest or 'unknown'} on firmware {firmware}.")
-    pid = field(supervisor, "game_pid", r"[1-9][0-9]{0,9}")
     other = field(last, "pid", r"[1-9][0-9]{0,9}")
     previous = field(last, "poords4_version", version)
     if ((pid and other and pid != other) or (build and previous and build != previous)
             or (app and latest and app != latest)):
-        answer.append("Mismatch. Do not attribute this setup result to the status capture. Collect both files from one launch.")
+        return answer + ["Mismatch. Do not attribute this setup result to the status capture. Collect both files from one launch."]
     elif not all((pid, other, build, previous, app, latest)):
-        answer.append("Cannot confirm that the reports describe the same launch.")
+        return answer + ["Cannot confirm that the reports describe the same launch."]
     else:
         answer.append("Build, app and process agree. Separate attempts in one launch are still possible.")
     if field(last, "error", r"[a-z_]+") == "code_mprotect_rx":

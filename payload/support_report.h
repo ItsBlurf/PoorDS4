@@ -1,0 +1,148 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#pragma once
+#include <stdio.h>
+#include "supervisor_identity.h"
+#include "wireless_ds4.h"
+
+/* This file is intended for public issue reports. Never copy a raw log,
+ * supervisor line, handle, user ID, device ID or input sample into it. */
+static inline const char *
+support_state(const char *text)
+{
+    static const char *const states[] = {
+        "active", "waiting_for_game", "waiting_for_next_game",
+        "waiting_for_unique_game", "waiting_for_wireless_controller",
+        "waiting_game_ready", "waiting_game_launch_grace", "waiting_game_modules",
+        "waiting_bridge_ready", "game_skipped", "native_ps4_passthrough"
+    };
+    const char *line = strstr(text, "\nstate=");
+    if (!line || strstr(line + 1, "\nstate=")) return "unknown";
+    line += 7;
+    for (size_t i = 0; i < sizeof(states)/sizeof(states[0]); i++) {
+        size_t len = strlen(states[i]);
+        if (!strncmp(line, states[i], len) && line[len] == '\n')
+            return states[i];
+    }
+    return "unknown";
+}
+
+static inline int
+support_same_capture(const char *before, const char *after, int owner, time_t now)
+{
+    if (owner <= 1 || poords4_status_owner(after, now, 1) != owner ||
+        strcmp(support_state(before), support_state(after)) ||
+        poords4_report_number(after, "heartbeat_epoch=") <
+            poords4_report_number(before, "heartbeat_epoch="))
+        return 0;
+    const char *keys[] = {"game_pid=", "sessions=", "reader_pid="};
+    for (size_t i = 0; i < sizeof(keys)/sizeof(keys[0]); i++) {
+        const char *a = strstr(before, keys[i]), *b = strstr(after, keys[i]);
+        if (!a || !b || a == before || b == after || a[-1] != '\n' || b[-1] != '\n')
+            return 0;
+        size_t n = strcspn(a, "\n");
+        if (n != strcspn(b, "\n") || memcmp(a,b,n) ||
+            strstr(a+n, keys[i]) || strstr(b+n, keys[i]))
+            return 0;
+    }
+    return 1;
+}
+
+/* A different attempt in the same launch is possible. Only classify
+ * recent completed records. Never copy an arbitrary error string. */
+static inline int
+support_field(const char *text, const char *key, const char *value)
+{
+    const char *line = strstr(text, key);
+    if (!line || strstr(line+1, key)) return 0;
+    line += strlen(key);
+    return !strncmp(line, value, strlen(value)) && line[strlen(value)] == '\n';
+}
+
+static inline const char *
+support_recent_setup(const char *last, time_t modified, time_t now,
+                     uint32_t firmware, const char *supervisor, const char *title)
+{
+    int64_t pid = poords4_report_number(supervisor, "game_pid=");
+    if (!last || !title || !firmware || pid < 2 || now < modified ||
+        modified <= 0 || now - modified > 120 ||
+        poords4_report_number(last, "pid=") != pid ||
+        poords4_report_number(last, "firmware=") != firmware ||
+        !support_field(last, "\npoords4_version=", POORDS4_VERSION) ||
+        !support_field(last, "\ngame_title_id=", title))
+        return "unconfirmed";
+    const char *result = strstr(last, "\nresult=");
+    if (!result || strcmp(result, "\nresult=-1\n")) return "unconfirmed";
+    return support_field(last, "\nerror=", "code_mprotect_rx") ?
+        "memory_permission_failed" : "failed";
+}
+
+static inline int
+support_format(char *out, size_t size, time_t when, uint32_t firmware,
+               const char *supervisor, int owner, int consistent, const char *title,
+               const PoorDS4RemoteReaderStatus *reader,
+               const PoorDS4GameBridgeStatus *bridge, pid_t bridge_pid,
+               const char *last, time_t modified)
+{
+    const char *state = owner <= 1 ? "supervisor_unverified" :
+        !consistent ? "capture_changed" : support_state(supervisor);
+    int active = !strcmp(state, "active");
+    int waiting = !strncmp(state, "waiting_game_", 13) ||
+        !strcmp(state, "waiting_bridge_ready") || !strcmp(state, "game_skipped");
+    int title_ok = (active || waiting) && title;
+    if (title_ok) {
+        for (size_t i = 0; i < 9; i++) {
+            if (i < 4 ? (title[i] < 'A' || title[i] > 'Z') :
+                        (title[i] < '0' || title[i] > '9')) {
+                title_ok = 0;
+                break;
+            }
+        }
+        if (title_ok && title[9]) title_ok = 0;
+    }
+    int reader_ok = consistent && owner > 1 && reader && reader->owner_pid == owner &&
+                    reader->ready == 1 && !reader->stop;
+    int game_ok = active && reader_ok && bridge && bridge->snapshot_stable == 1 &&
+        bridge->active == 1 && bridge->bridge_ready == 1 && bridge_pid > 1 &&
+        poords4_report_number(supervisor, "game_pid=") == bridge_pid;
+    int n = snprintf(out, size,
+        "PoorDS4 support report 1\nversion=%s\nfirmware=0x%08x\ncaptured_epoch=%lld\n"
+        "state=%s\n%s=%s\nreader=%s\nbridge=%s\n",
+        POORDS4_VERSION, firmware, (long long)when, state,
+        waiting ? "pending_title_id" : "game_title_id", title_ok ? title : "UNKNOWN",
+        !reader_ok ? "unverified" : reader->connected ? "connected" : "disconnected",
+        game_ok ? "active" : "unconfirmed");
+    if (n < 0 || (size_t)n >= size) return -1;
+    size_t used = (size_t)n;
+    if (waiting && title_ok) {
+        n = snprintf(out+used, size-used, "recent_setup=%s\n",
+            support_recent_setup(last, modified, when, firmware, supervisor, title));
+        if (n < 0 || (size_t)n >= size-used) return -1;
+        used += (size_t)n;
+    }
+    if (reader_ok) {
+        n = snprintf(out+used, size-used, "reader_queued_success_frames=%u\n"
+            "reader_queued_error_frames=%u\nreader_state_fallback_frames=%u\n",
+            reader->read_success_frames, reader->read_error_frames, reader->state_fallback_frames);
+        if (n < 0 || (size_t)n >= size-used) return -1;
+        used += (size_t)n;
+    }
+    if (game_ok) {
+        n = snprintf(out+used, size-used,
+            "game_samples=%llu\ndisconnected_samples=%llu\npublished_packets=%llu\n",
+            (unsigned long long)bridge->consumer_samples,
+            (unsigned long long)bridge->consumer_disconnected,
+            (unsigned long long)bridge->published_packets);
+        if (n < 0 || (size_t)n >= size-used) return -1;
+        used += (size_t)n;
+        for (unsigned i=0; i<POORDS4_MAX_SLOTS; i++) {
+            const PoorDS4SlotStatus *slot = &bridge->slots[i];
+            n = snprintf(out+used, size-used,
+                "slot_%u active=%u native=%u simulated=%u packets=%u\n",
+                i+1, !!slot->active, !!slot->is_dualsense, !!slot->is_simulated,
+                slot->packets);
+            if (n < 0 || (size_t)n >= size-used) return -1;
+            used += (size_t)n;
+        }
+    }
+    return (int)used;
+}

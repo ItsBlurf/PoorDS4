@@ -30,7 +30,7 @@ poords4_report_number(const char *text, const char *key)
 }
 
 static inline int
-poords4_report_owner(const char *text, time_t now)
+poords4_status_owner(const char *text, time_t now, int allow_skipped)
 {
     int64_t pid = poords4_report_number(text, "pid=");
     int64_t heartbeat = poords4_report_number(text, "heartbeat_epoch=");
@@ -40,10 +40,17 @@ poords4_report_owner(const char *text, time_t now)
         !strstr(text, "\nversion=" POORDS4_VERSION "\n") ||
         strstr(state+1, "\nstate=") ||
         !(strstr(state, "\nstate=active\n") || strstr(state, "\nstate=waiting_") ||
-          strstr(state, "\nstate=native_ps4_passthrough\n")) ||
+          strstr(state, "\nstate=native_ps4_passthrough\n") ||
+          (allow_skipped && strstr(state, "\nstate=game_skipped\n"))) ||
         pid <= 1 || pid > INT32_MAX || heartbeat <= 0 || heartbeat > now ||
         now - heartbeat > 20) return -1;
     return (int)pid;
+}
+
+static inline int
+poords4_report_owner(const char *text, time_t now)
+{
+    return poords4_status_owner(text, now, 0);
 }
 
 static inline int

@@ -4,6 +4,12 @@ PoorDS4 requires a jailbroken PS5 environment with the SDK services and remote
 syscall support used by the bridge. Firmware recognition and successful game
 input are separate checks.
 
+## v0.3.1-beta.2
+
+Beta 2 adds a [shareable status report](USAGE.md#diagnostics) to help
+diagnose 14.x. The firmware list and controller behavior are unchanged.
+All console results below refer to earlier builds.
+
 ## v0.3.1-beta.1
 
 The bridge and both helpers use the same [SDK startup code](https://github.com/ps5-payload-dev/sdk/commit/dfcd88c5b30c6afd60a8ee771e46fef23e6a6aa0).

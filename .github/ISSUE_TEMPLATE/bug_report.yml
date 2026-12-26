@@ -6,7 +6,7 @@ body:
     attributes:
       label: PoorDS4 version or build
       description: Include the exact build from the log and the last working version if you know it.
-      placeholder: "Example: 0.3.1-beta.1, previously working on v0.3.0"
+      placeholder: "Example: 0.3.1-beta.2, previously working on v0.3.0"
     validations:
       required: true
   - type: input
@@ -47,4 +47,4 @@ body:
     id: diagnostics
     attributes:
       label: Diagnostics
-      description: Run the matching PoorDS4-status.elf with the affected app open. Before switching apps, copy game-pad-bridge-status.txt, game-pad-bridge-last.txt and game-pad-bridge.log. Note which files were updated. Share only relevant excerpts after removing account IDs, addresses and other private information.
+      description: On beta 2, run the matching PoorDS4-status.elf while the game is open. When the notification names PoorDS4-report.txt, share that fresh file from /data/poords4/. Keep raw logs private. If there is no new file, tell us what the loader or notification said.

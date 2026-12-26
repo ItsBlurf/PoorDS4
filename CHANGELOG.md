@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.3.1-beta.2
+
+- Add a short, shareable status report and a save notification for
+  diagnosing missing in-game input on 14.x.
+- Identify a waiting or skipped title separately from an active game.
+  Flag captures that change during collection.
+- Add an offline comparison tool for detailed files from both betas.
+- Keep beta 1’s firmware list, controller behavior and multiplayer routing.
+
 ## v0.3.1-beta.1
 
 - Update the bridge, status and stop helpers to recognize 14.00, 14.10,

@@ -16,6 +16,7 @@
 #include <time.h>
 
 #include <ps5/klog.h>
+#include <ps5/kernel.h>
 #include <ps5/payload.h>
 
 #include "wireless_ds4.h"
@@ -36,6 +37,7 @@ extern int32_t sceKernelSendNotificationRequest(
 #define SUPERVISOR_REPORT "/data/poords4/game-pad-bridge-supervisor.txt"
 #define STATUS_REPORT     "/data/poords4/game-pad-bridge-status.txt"
 #define STATUS_REPORT_TMP STATUS_REPORT ".tmp"
+#define SUPPORT_REPORT "/data/poords4/PoorDS4-report.txt"
 
 void
 poords4_log_reset(void)
@@ -54,7 +56,7 @@ poords4_log(const char *format, ...)
 }
 
 static ssize_t
-read_text(const char *path, char *buffer, size_t capacity)
+read_text(const char *path, char *buffer, size_t capacity, time_t *modified)
 {
     int fd = open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
     if (fd < 0) return -1;
@@ -67,11 +69,13 @@ read_text(const char *path, char *buffer, size_t capacity)
             length = -1;
     }
     close(fd);
+    if (length >= 0 && modified) *modified = st.st_mtime;
     if (length >= 0) buffer[length] = '\0';
     return length;
 }
 
 #include "supervisor_identity.h"
+#include "support_report.h"
 
 /* Report a pending app separately. Its presence is not proof of an active
  * controller bridge. Only use an ID from the verified live supervisor. */
@@ -80,7 +84,9 @@ pending_app_title(const char *supervisor, int owner, char title[15])
 {
     if (owner <= 1 || !(strstr(supervisor, "\nstate=waiting_game_ready\n") ||
                         strstr(supervisor, "\nstate=waiting_game_launch_grace\n") ||
-                        strstr(supervisor, "\nstate=waiting_game_modules\n")))
+                        strstr(supervisor, "\nstate=waiting_game_modules\n") ||
+                        strstr(supervisor, "\nstate=waiting_bridge_ready\n") ||
+                        strstr(supervisor, "\nstate=game_skipped\n")))
         return 0;
     int64_t pid = poords4_report_number(supervisor, "game_pid=");
     if (pid < 2 || pid > INT32_MAX || pid == owner)
@@ -106,16 +112,17 @@ static void
 notify_status_saved(int saved)
 {
     struct { char reserved[45]; char message[3075]; } request = {0};
-    snprintf(request.message, sizeof(request.message), "%s", saved
-        ? "PoorDS4: status saved to /data/poords4/game-pad-bridge-status.txt"
-        : "PoorDS4: status could not be saved. Check for an older report.");
+    snprintf(request.message, sizeof(request.message), "%s",
+        saved == 2 ? "PoorDS4: status saved to /data/poords4/PoorDS4-report.txt" :
+        saved == 1 ? "PoorDS4: detailed status saved. Share report could not be saved." :
+                     "PoorDS4: status could not be saved. Check for an older report.");
     (void)sceKernelSendNotificationRequest(0, &request, sizeof(request), 0);
 }
 
 static int
 live_supervisor(const char *text)
 {
-    int owner = poords4_report_owner(text, time(NULL));
+    int owner = poords4_status_owner(text, time(NULL), 1);
     if (owner < 2 || (kill(owner, 0) && errno != EPERM)) return -1;
     int fd = open(SUPERVISOR_LOCK, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
     if (fd < 0) return -1;
@@ -127,6 +134,21 @@ live_supervisor(const char *text)
     if (n <= 0) return -1;
     lock[n] = 0;
     return poords4_report_number(lock, "pid=") == owner ? owner : -1;
+}
+
+static int
+save_support_report(const char *data, int length)
+{
+    if (length <= 0) return -1;
+    char tmp[128];
+    int n = snprintf(tmp, sizeof(tmp), SUPPORT_REPORT ".%d.tmp", (int)getpid());
+    if (n < 0 || (size_t)n >= sizeof(tmp)) return -1;
+    int fd = open(tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600);
+    if (fd < 0) return -1;
+    int ok = write(fd, data, (size_t)length) == length;
+    if (close(fd) == 0 && ok && rename(tmp, SUPPORT_REPORT) == 0) return 0;
+    (void)unlink(tmp);
+    return -1;
 }
 
 /* Export this helper's own fresh stream, rather than reopening a potentially
@@ -178,16 +200,19 @@ finish_status_report(FILE *report, int *stream_result)
 int
 main(void)
 {
-    const time_t captured = time(NULL);
     char supervisor[4096];
     ssize_t supervisor_length = read_text(
-        SUPERVISOR_REPORT, supervisor, sizeof(supervisor));
+        SUPERVISOR_REPORT, supervisor, sizeof(supervisor), NULL);
     if (supervisor_length < 0)
         supervisor[0] = '\0';
 
     pid_t reader_pid = -1;
     intptr_t reader_args = 0;
-    int owner = supervisor_length > 0 ? live_supervisor(supervisor) : -1;
+    int observed = supervisor_length > 0 ? live_supervisor(supervisor) : -1;
+    const time_t captured = time(NULL);
+    /* A skipped game can be named for the report. Keep the existing
+     * eligibility check for all controller and game snapshots. */
+    int owner = observed > 1 ? poords4_report_owner(supervisor, captured) : -1;
     int identity_result = owner > 1
         ? poords4_report_identity(supervisor, "reader_pid=", "reader_args=",
                                   &reader_pid, &reader_args) : -1;
@@ -217,7 +242,7 @@ main(void)
     int app_info_result = bridge_pid > 0
         ? sceKernelGetAppInfo(bridge_pid, &appinfo) : -1;
     char pending_title[15] = {0};
-    int have_pending = pending_app_title(supervisor, owner, pending_title);
+    int have_pending = pending_app_title(supervisor, observed, pending_title);
 
     FILE *f = fopen(STATUS_REPORT_TMP, "w+");
     if (!f) {
@@ -527,7 +552,25 @@ main(void)
     fprintf(f, "--- supervisor ---\n%s", supervisor);
     int report_export_result;
     int report_file_result = finish_status_report(f, &report_export_result);
-    notify_status_saved(report_file_result == 0);
+    int support_result = -1;
+    if (report_file_result == 0) {
+        char current[4096], summary[1024];
+        static char last[65537];
+        time_t modified = 0;
+        int recent = have_pending && read_text("/data/poords4/game-pad-bridge-last.txt",
+            last, sizeof(last), &modified) > 0;
+        int consistent = observed > 1 &&
+            read_text(SUPERVISOR_REPORT, current, sizeof(current), NULL) > 0 &&
+            live_supervisor(current) == observed &&
+            support_same_capture(supervisor, current, observed, time(NULL));
+        int size = support_format(summary, sizeof(summary), captured, kernel_get_fw_version(),
+            supervisor, observed, consistent, have_pending ? pending_title :
+                (app_info_result == 0 ? appinfo.title_id : NULL),
+            reader_result == 0 ? &reader : NULL, bridge_result == 0 ? &bridge : NULL,
+            bridge_pid, recent ? last : NULL, modified);
+        support_result = save_support_report(summary, size);
+    }
+    notify_status_saved(report_file_result != 0 ? 0 : support_result == 0 ? 2 : 1);
     /* Export this local snapshot directly, rather than requiring an FTP
      * deployment to read a possibly historical status file. Completion below
      * means this helper completed; the result fields establish snapshot validity. */
@@ -538,7 +581,8 @@ main(void)
            "bridge_snapshot_result=%d\nbridge_pid=%d\nbridge_ready=%d\nbridge_active=%u\n"
            "bridge_read_state_calls=%llu\nbridge_read_calls=%llu\n"
            "bridge_handle_mismatch_calls=%llu\n"
-           "report_export_result=%d\nreport_file_result=%d\nPOORDS4_STATUS_END schema=2\n",
+           "report_export_result=%d\nreport_file_result=%d\nsupport_file_result=%d\n"
+           "POORDS4_STATUS_END schema=2\n",
            (uint32_t)app_info_result, appinfo.app_id,
            app_info_result == 0 ? appinfo.title_id : "UNKNOWN",
            reader_result, reader.owner_pid, reader.connected, reader.buttons,
@@ -546,7 +590,7 @@ main(void)
            bridge.bridge_ready, bridge.active, (unsigned long long)bridge.read_state_calls,
            (unsigned long long)bridge.read_calls,
            (unsigned long long)bridge.handle_mismatch_calls,
-           report_export_result, report_file_result);
+           report_export_result, report_file_result, support_result);
     fflush(stdout);
     payload_exit(supervisor_length >= 0 && report_export_result == 0 &&
                  report_file_result == 0 ? 0 : 1);

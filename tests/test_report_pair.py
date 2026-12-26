@@ -52,15 +52,96 @@ class ReportTests(unittest.TestCase):
         (self.folder / "game-pad-bridge-last.txt").write_text(last)
         return "\n".join(summary.summarize(self.folder))
 
+    def test_public_report(self):
+        source = (ROOT / "payload/game_pad_bridge_status_main.c").read_text()
+        program = r"""
+#include <assert.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include "support_report.h"
+#define SUPPORT_REPORT "report.txt"
+#ifndef O_NOFOLLOW
+#define O_NOFOLLOW 0
+#endif
+""" + "static int " + function(source, "save_support_report") + r"""
+#define SNAP(state,game,session) "pid=20\nheartbeat_epoch=120\nversion=" POORDS4_VERSION \
+    "\nstate=" state "\ngame_pid=" game "\nsessions=" session "\nreader_pid=33\n" \
+    "source_user=SECRET\nreport_complete=1\n"
+int main(void) {
+    const char *active=SNAP("active","42","1");
+    const char *waiting=SNAP("waiting_game_ready","42","0");
+    const char *skipped=SNAP("game_skipped","42","0");
+    PoorDS4RemoteReaderStatus r={0};
+    PoorDS4GameBridgeStatus b={0};
+    char buf[1024];
+    r.ready=1; r.owner_pid=20; r.connected=1; r.read_success_frames=7419;
+    r.buttons=123456789; r.pad_handle=123456789;
+    b.snapshot_stable=b.bridge_ready=b.active=1; b.consumer_samples=31;
+    b.slots[1].active=1; b.slots[1].is_dualsense=1;
+    assert(poords4_status_owner(skipped,121,1)==20);
+    assert(poords4_report_owner(skipped,121)<0);
+    assert(support_same_capture(active,active,20,121));
+    assert(!support_same_capture(active,active,20,141));
+    assert(!support_same_capture(active,waiting,20,121));
+    assert(!support_same_capture(active,SNAP("active","43","1"),20,121));
+    assert(!support_same_capture(active,SNAP("active","42","2"),20,121));
+#define FORMAT(text,live,same,title,id) support_format(buf,sizeof buf,121,0x14420001, \
+        text,live,same,title,&r,&b,id,NULL,0)
+#define LAST_RECORD(id) "firmware=0x14420001\npid=" id "\npoords4_version=" POORDS4_VERSION \
+    "\ngame_title_id=PPSA99058\nuser_id=SECRET\nerror=code_mprotect_rx\nresult=-1\n"
+#define PENDING(last,when) support_format(buf,sizeof buf,121,0x14420001, \
+        waiting,20,1,"PPSA99058",&r,NULL,-1,last,when)
+    assert(PENDING(LAST_RECORD("42"),120)>0 && strstr(buf,"recent_setup=memory_permission_failed"));
+    assert(!strstr(buf,"SECRET"));
+    assert(PENDING(LAST_RECORD("43"),120)>0 && strstr(buf,"recent_setup=unconfirmed"));
+    assert(PENDING(LAST_RECORD("42"),122)>0 && strstr(buf,"recent_setup=unconfirmed"));
+    assert(PENDING(LAST_RECORD("42") "extra",120)>0 && strstr(buf,"recent_setup=unconfirmed"));
+    assert(PENDING(LAST_RECORD("42") "pid=42\n",120)>0 && strstr(buf,"recent_setup=unconfirmed"));
+    assert(!strcmp(support_recent_setup(LAST_RECORD("42"),1,122,0x14420001,waiting,"PPSA99058"),"unconfirmed"));
+    assert(!strcmp(support_recent_setup(LAST_RECORD("42"),1,121,0x14220001,waiting,"PPSA99058"),"unconfirmed"));
+    assert(!strcmp(support_recent_setup(LAST_RECORD("42"),1,121,0x14420001,waiting,"PPSA00001"),"unconfirmed"));
+    assert(FORMAT(waiting,20,1,"PPSA99058",42)>0);
+    assert(strstr(buf,"pending_title_id=PPSA99058") && strstr(buf,"frames=7419"));
+    assert(!strstr(buf,"bridge=active") && !strstr(buf,"game_samples="));
+    assert(FORMAT(active,20,0,"PPSA00001",42)>0 && strstr(buf,"capture_changed"));
+    assert(!strstr(buf,"PPSA") && !strstr(buf,"frames="));
+    assert(FORMAT(active,-1,0,"PPSA00001",42)>0 && strstr(buf,"supervisor_unverified"));
+    assert(FORMAT(skipped,20,1,"PPSA00001",42)>0 && strstr(buf,"game_skipped"));
+    assert(!strstr(buf,"bridge=active"));
+    assert(FORMAT(active,20,1,"PPSA00001",45)>0 && !strstr(buf,"bridge=active"));
+    assert(FORMAT(active,20,1,"PPSA00001\nSECRET",42)>0 && !strstr(buf,"SECRET"));
+    b.snapshot_stable=0;
+    assert(FORMAT(active,20,1,"PPSA00001",42)>0 && !strstr(buf,"game_samples="));
+    b.snapshot_stable=1;
+    assert(support_format(buf,32,121,0,active,20,1,NULL,NULL,NULL,-1,NULL,0)<0);
+    int n=FORMAT(active,20,1,"PPSA00001",42);
+    assert(n>0 && n==(int)strlen(buf) && strstr(buf,"bridge=active"));
+    assert(strstr(buf,"game_samples=31") && strstr(buf,"slot_2 active=1 native=1"));
+    assert(!strstr(buf,"SECRET") && !strstr(buf,"123456789") && !strstr(buf,"pid="));
+    assert(!save_support_report(buf,n));
+    assert(save_support_report(buf,-1)!=0);
+    char check[1024]={0};
+    FILE *f=fopen(SUPPORT_REPORT,"r");assert(f);
+    assert(fread(check,1,sizeof check,f)==(size_t)n && !memcmp(check,buf,n));
+    fclose(f);
+    return 0;
+}
+"""
+        self.compile_report(program)
+
     def test_distinct_launches(self):
         result = self.compare(last=LAST.replace("pid=42", "pid=43"))
-        for evidence in ["Mismatch", "14.42", "DS4 connected", "memory permission", "Sessions 0"]:
+        for evidence in ["Mismatch", "14.42", "DS4 connected", "sessions 0"]:
             self.assertIn(evidence, result)
+        self.assertNotIn("memory permission", result)
         self.assertIn("Cannot confirm", self.compare())
 
     def test_identity_and_pending_title(self):
         pending = "pending_title_id=PPSA00001\n" + STATUS
         self.assertIn("process agree", self.compare(pending))
+        self.assertIn("pending title PPSA00001", self.compare(pending))
+        self.assertIn("memory permission", self.compare(pending))
+        self.assertNotIn("Active bridge", self.compare(pending.replace("active=0", "active=1")))
         self.assertIn("Mismatch", self.compare(pending, LAST.replace("PPSA00001", "PPSA00002")))
         self.assertIn("Mismatch", self.compare(pending, LAST.replace("0.3.1-beta.1", "0.3.0")))
         self.assertIn("Cannot confirm", self.compare(pending, "pid=42\n" + LAST))
@@ -70,12 +151,27 @@ class ReportTests(unittest.TestCase):
         self.assertIn("missing", summary.summarize(self.folder)[0])
         active = STATUS.replace("UNKNOWN", "PPSA00001").replace("stable=0", "stable=1")
         active = active.replace("bridge_active=0", "bridge_active=1").replace("waiting_game_ready", "active")
+        active = "bridge_pid=42\nreader_ready=1\nbridge_ready=1\nbridge_snapshot_result=0\n" + active
         self.assertIn("Active bridge", self.compare(active))
+        for old, new in (("bridge_ready=1", "bridge_ready=0"), ("bridge_pid=42", "bridge_pid=41"),
+                         ("bridge_snapshot_result=0", "bridge_snapshot_result=-1")):
+            self.assertNotIn("Active bridge", self.compare(active.replace(old, new)))
         self.assertIn("incomplete", self.compare(last=LAST[:-1]))
         self.assertIn("incomplete", self.compare(STATUS[:-3]))
         self.assertIn("No verified", self.compare(STATUS.replace("live=1", "live=0")))
         self.assertIn("No valid", self.compare(STATUS.replace("snapshot_result=0", "snapshot_result=-1")))
         self.assertIn("incomplete", self.compare("x" * 65536 + STATUS))
+
+    def test_heartbeat_and_states(self):
+        def at(epoch):
+            return self.compare("status_capture_epoch=2000\n" + STATUS.replace(
+                "pid=20\n", f"pid=20\nheartbeat_epoch={epoch}\n"))
+        self.assertIn("Stale", at(1000))
+        self.assertIn("Stale", at(2002))
+        self.assertIn("DS4 connected", at(2001))
+        self.assertIn("DS4 connected", at(1980))
+        self.assertIn("Native PS4", self.compare(STATUS.replace("waiting_game_ready", "native_ps4_passthrough")))
+        self.assertIn("Waiting for a game", self.compare(STATUS.replace("waiting_game_ready", "waiting_for_game")))
 
     def test_private_and_untrusted_lines(self):
         noise = "user_id=SECRET\naddress=SECRET\nreader_buttons=SECRET\n"
@@ -101,7 +197,8 @@ static int sceKernelGetAppInfo(pid_t pid, app_info_t *info) {
 static int32_t sceKernelSendNotificationRequest(int a, void *r, size_t n, int b) {
     assert(!a && !b && n == 3120);
     const char *msg=(char *)r+45;
-    assert(strstr(msg, notices ? "could not be saved" : "status saved"));
+    assert(strstr(msg, notices == 0 ? "PoorDS4-report.txt" :
+                       notices == 1 ? "detailed status saved" : "could not be saved"));
     ++notices; return 0;
 }
 static int fault, closed, renamed;
@@ -129,7 +226,7 @@ int main(void) {
     bad=1;assert(!pending_app_title(ok,20,id));
     bad=2;assert(!pending_app_title(ok,20,id));
     bad=0;assert(pending_app_title(ok,20,id) && !strcmp(id,"PPSA00001"));
-    notify_status_saved(1);notify_status_saved(0);assert(notices==2);
+    notify_status_saved(2);notify_status_saved(1);notify_status_saved(0);assert(notices==3);
     for(fault=0; fault<=5; fault++) {
         int stream=0; closed=renamed=0;
         int saved=finish_status_report(NULL,&stream);
@@ -140,8 +237,11 @@ int main(void) {
     return 0;
 }
 """
+        self.compile_report(program)
+
+    def compile_report(self, program):
         src, exe = self.folder / "report.c", self.folder / "report.exe"
         src.write_text(program)
         subprocess.run([os.environ.get("POORDS4_HOST_CC", "gcc"), "-std=c11",
                         "-I", str(ROOT / "payload"), str(src), "-o", str(exe)], check=True)
-        subprocess.run([str(exe)], check=True, timeout=10)
+        subprocess.run([str(exe)], cwd=self.folder, check=True, timeout=10)

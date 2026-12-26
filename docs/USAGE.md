@@ -80,19 +80,33 @@ acknowledgment cannot confirm physical movement.
 
 **No startup notification on 14.x?** Check for a fresh
 `/data/poords4/game-pad-bridge.log` with
-`version=0.3.1-beta.1 build=fw-dfcd88c`. An older log may belong to a
+`version=0.3.1-beta.2 build=fw-dfcd88c`. An older log may belong to a
 previous session. If there is no new log, record the exact firmware,
 loader and runtime versions and any loader message. The status helper
 also needs a compatible runtime. Avoid sending a second copy while
 the first may still be running.
 
-**If PoorDS4 starts but a game ignores the controller**, keep that game
-open. Send the matching `PoorDS4-status.elf` once and check the modification
-time of `/data/poords4/game-pad-bridge-status.txt`. The published
-v0.3.1-beta.1 helper can save this file without a popup. Copy the status
-file, the last setup report and the log into one folder **before switching
-apps**. Keep a separate folder for each test. A working homebrew menu
-does not establish that a game launched from it also works.
+**If PoorDS4 starts but a game ignores the controller**, leave the game
+open at its menu. Try a button and a stick. Send the matching
+`PoorDS4-status.elf` and look for a notification naming
+`/data/poords4/PoorDS4-report.txt`. Copy that file before switching apps.
+If saving fails, the old file may still be there. Check its modification
+time. Review it before posting. It includes the time, firmware and title
+ID where available. It omits account IDs, addresses and raw input.
+
+For intermittent problems, save one copy, wait a few seconds in the same
+game and save another under a different name. Compare the reader and game
+counts. If the state is `capture_changed`, wait for the game to settle and
+capture again. `supervisor_unverified` means the helper could not confirm a
+live matching build. Check the version and the startup notification.
+
+`pending_title_id` names a waiting or skipped app. A recent setup failure
+is shown only for a completed record up to two minutes old with the same
+firmware, build, process and title. Another attempt in the same launch is
+possible. `unconfirmed` means there is no matching evidence of failure.
+An active connection alone cannot tell us whether the game responded.
+
+### Detailed files for local troubleshooting
 
 Check `supervisor_live=1` before interpreting the reader. Use game counters
 only with a stable, active bridge. A connected DS4 with `bridge_active=0`
@@ -113,7 +127,7 @@ include the following.
 ### Compare saved reports on a PC
 
 From this source checkout, run the following with Python 3.10 or newer.
-It works with the two text reports from the published beta. It does not
+It works with the two text reports from beta 1 or beta 2. It does not
 connect to a console or upload files.
 
 ```sh
@@ -126,12 +140,6 @@ alone cannot establish they describe the same attempt. The summary omits
 account IDs, process IDs, network details and raw controller data. Check
 the output before sharing and include the app name, version, firmware,
 loader and runtime versions in your report.
-
-The **development status helper** adds a saved-file notification,
-`status_helper_version`, `status_capture_epoch` (Unix time in seconds) and
-`pending_title_id` when a waiting app can be identified. A pending ID is
-separate from the active game's `game_title_id`. The notification confirms
-file creation only. These additions are outside the published beta ZIP.
 
 ### More detail
 
@@ -194,8 +202,9 @@ saved co-op players.
 Include the firmware, payload version/build, game or homebrew version,
 controller models and connection order. Describe whether the problem occurs
 at startup, while idle, during input, after hot-plug or after an app change.
-Attach a fresh status report and relevant runtime log. Remove console addresses,
-account identifiers and other private information before posting.
+Attach the fresh `PoorDS4-report.txt` from beta 2. Keep detailed files
+private. If asked for an excerpt, remove account IDs, addresses and raw
+input before sharing.
 
 The [compatibility guide](FIRMWARE_SUPPORT.md) distinguishes recognized layouts
 from console-tested behavior. [Testing](TESTING.md) describes the remaining
