@@ -2,9 +2,9 @@
 
 ## Start and stop
 
-Connect the DS4 to the console under the profile that will run the application,
-then send the controller payload to the existing ELF loader. The loader commonly
-listens on TCP port 9021. Start the game or homebrew normally.
+[Download PoorDS4.elf](https://github.com/ItsBlurf/PoorDS4/releases/download/v0.3.1-beta.5/PoorDS4.elf).
+Connect your DS4, select your PS5 profile and send the file to your ELF
+loader once. Open your game. The dashboard starts automatically.
 
 The bridge remains in the background across application changes. Its source
 reader uses the console's Sony input service. A PC Remote Play stream or virtual

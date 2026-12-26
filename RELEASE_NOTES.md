@@ -1,20 +1,17 @@
 # PoorDS4 v0.3.1-beta.5
 
-**Send just `PoorDS4.elf`.** The built-in dashboard lets you check
-controller activity, download reports and stop PoorDS4 from your phone
-or PC.
+**[Download PoorDS4.elf](https://github.com/ItsBlurf/PoorDS4/releases/download/v0.3.1-beta.5/PoorDS4.elf)**
 
-**14.x gameplay remains unverified.** Beta 5 reports the final setup
-result when a game fails to start receiving input. The 14.42 permission
-issue remains open. Please don’t update just to test.
+This one file includes the controller bridge and dashboard.
 
-## How to test
+1. Connect your DS4 and choose your PS5 profile.
+2. Send `PoorDS4.elf` to your ELF loader once.
+3. Open a game and try the D-pad, left stick and X button.
 
-1. Save and close your game. Stop any older version using its own stop
-   helper and wait for the TV confirmation.
-2. Extract `PoorDS4-v0.3.1-beta.5.zip`. Connect the DS4, choose your
-   profile and send `PoorDS4.elf` once.
-3. Open a PS5 game and try the D-pad, left stick and X button.
+**Upgrading?** Save and close your game and stop the old version first.
+
+**14.x gameplay is still unverified.** Beta 5 reports where setup stopped.
+The 14.42 permission issue remains open. Please don’t update just to test.
 
 ## How to send logs on GitHub
 

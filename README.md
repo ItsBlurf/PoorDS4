@@ -4,9 +4,10 @@ Play native PS5 games and homebrew with a wireless DualShock 4 (DS4).
 Start PoorDS4 once on your PS5. It follows you between games and keeps
 each player's input separate, including when a DualSense is connected.
 
-**[v0.3.1-beta.5](https://github.com/ItsBlurf/PoorDS4/releases/tag/v0.3.1-beta.5) is a prerelease.**
-Send just `PoorDS4.elf`. The built-in dashboard lets you check controller
-activity, download reports and stop PoorDS4 from your phone or PC.
+**[Download PoorDS4.elf](https://github.com/ItsBlurf/PoorDS4/releases/download/v0.3.1-beta.5/PoorDS4.elf)** · v0.3.1-beta.5 (prerelease)
+
+That’s the only file you need. The built-in dashboard lets you check
+controller activity, download reports and stop PoorDS4 from your phone or PC.
 
 **Firmware 14.x** still needs testing. Beta 5 makes it easier to report
 where setup stops. The 14.42 permission issue remains open. The reported
@@ -14,7 +15,7 @@ where setup stops. The 14.42 permission issue remains open. The reported
 used a modified beta 4. If [v0.3.0](https://github.com/ItsBlurf/PoorDS4/releases/tag/v0.3.0)
 works for you, you can stay on the stable release.
 
-[Downloads](https://github.com/ItsBlurf/PoorDS4/releases) |
+[All releases](https://github.com/ItsBlurf/PoorDS4/releases) |
 [Release notes](RELEASE_NOTES.md) |
 [Compatibility](docs/FIRMWARE_SUPPORT.md) |
 [Troubleshooting](docs/USAGE.md) |
@@ -26,14 +27,13 @@ You need a PS5 set up for homebrew with a working ELF loader and the
 [required runtime support](docs/FIRMWARE_SUPPORT.md). Back up important
 saves before switching versions.
 
-1. Extract `PoorDS4-v0.3.1-beta.5.zip` or [build from source](docs/BUILD.md).
-   If PoorDS4 is already running, save your progress, close the game and
-   stop the previous version. For beta 4, use its original stop helper.
-   Wait for the TV to confirm shutdown.
-2. Connect the DS4 to the PS5 and choose the profile that will play.
-   For local multiplayer, assign a separate profile to each player.
-3. Send `PoorDS4.elf` to your loader once. Start the game or homebrew app.
-   Leave PoorDS4 running when switching games.
+1. [Download PoorDS4.elf](https://github.com/ItsBlurf/PoorDS4/releases/download/v0.3.1-beta.5/PoorDS4.elf).
+2. Connect your DS4 and choose your PS5 profile. Use a separate profile for each player.
+3. Send `PoorDS4.elf` to your ELF loader once. Open a game and play.
+
+**Upgrading?** Save and close your game, then stop the old version before
+sending the new one. For beta 4, use its original stop helper and wait
+for confirmation on the TV.
 
 **Adding a controller or missing input?** Release all four shoulder buttons,
 then hold **L1 + R1 + L2 + R2** together on a recognized DS4. A successful

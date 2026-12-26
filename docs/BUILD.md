@@ -59,10 +59,14 @@ do
 done
 ```
 
-To verify the downloaded bundle on Linux, extract it, enter its directory
-and run `sha256sum -c SHA256SUMS.txt`. On Windows, use
-`Get-FileHash -Algorithm SHA256 .\PoorDS4.elf` in PowerShell and compare
-the result with the matching line of the checksum file.
+To verify the standalone `PoorDS4.elf`, compare its SHA-256 hash with
+the matching line in the release’s `SHA256SUMS.txt`. Use
+`sha256sum PoorDS4.elf` on Linux or
+`Get-FileHash -Algorithm SHA256 .\PoorDS4.elf` in PowerShell.
+
+The ZIP is optional. It also includes the guides and offline report page.
+To verify all its files on Linux, run `sha256sum -c SHA256SUMS.txt` in
+the extracted directory.
 
 ## Native Windows
 
