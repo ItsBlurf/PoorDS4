@@ -86,11 +86,18 @@ loader and runtime versions and any loader message. The status helper
 also needs a compatible runtime. Avoid sending a second copy while
 the first may still be running.
 
-Send the matching build of `PoorDS4-status.elf` to export a bounded report.
-Check `supervisor_live=1` and `bridge_snapshot_stable=1` before using
-the controller counters. A changing snapshot gives a best-effort reading. The status payload is
-read-only with respect to controller input. Runtime files are under
-`/data/poords4/`, including:
+**If PoorDS4 starts but a game ignores the controller**, keep that game
+open. Send the matching `PoorDS4-status.elf` once and check the modification
+time of `/data/poords4/game-pad-bridge-status.txt`. The published
+v0.3.1-beta.1 helper can save this file without a popup. Copy the status
+file, the last setup report and the log into one folder **before switching
+apps**. Keep a separate folder for each test. A working homebrew menu
+does not establish that a game launched from it also works.
+
+Check `supervisor_live=1` before interpreting the reader. Use game counters
+only with a stable, active bridge. A connected DS4 with `bridge_active=0`
+does not prove the game received input. Runtime files under `/data/poords4/`
+include the following.
 
 - `game-pad-bridge-supervisor.txt` shows the current version, state and processes.
 - `game-pad-bridge-status.txt` shows the reader, controller slots and game calls.
@@ -98,9 +105,35 @@ read-only with respect to controller input. Runtime files are under
 - `game-pad-bridge-last.txt` records the latest attachment attempt, including
   the game ID when available and the observed controller ports.
 - `game-pad-bridge-first-failure.txt` holds the first failed installation report,
-  preserved across later attempts. Waiting for an application or controller is
+  preserved across later attempts. It may belong to a previous game.
+  Waiting for an application or controller is
   not recorded as a failure. The report is limited to 64 KiB plus a completion
   marker; the marker also indicates whether the original report was truncated.
+
+### Compare saved reports on a PC
+
+From this source checkout, run the following with Python 3.10 or newer.
+It works with the two text reports from the published beta. It does not
+connect to a console or upload files.
+
+```sh
+python tools/summarize_reports.py "path/to/one-launch"
+```
+
+The summary compares the build, process and title where available. A
+mismatch means the two reports should be interpreted separately. Agreement
+alone cannot establish they describe the same attempt. The summary omits
+account IDs, process IDs, network details and raw controller data. Check
+the output before sharing and include the app name, version, firmware,
+loader and runtime versions in your report.
+
+The **development status helper** adds a saved-file notification,
+`status_helper_version`, `status_capture_epoch` (Unix time in seconds) and
+`pending_title_id` when a waiting app can be identified. A pending ID is
+separate from the active game's `game_title_id`. The notification confirms
+file creation only. These additions are outside the published beta ZIP.
+
+### More detail
 
 While waiting for a DS4, PoorDS4 logs the first scan and periodic reminders.
 Stopping before connecting a DS4 is a normal shutdown. Logs rotate automatically.

@@ -13,7 +13,7 @@ body:
     id: firmware
     attributes:
       label: PS5 firmware and payload environment
-      description: Include relevant kstuff/loader versions if known.
+      description: Give the exact firmware, loader version and runtime build or fork if known.
     validations:
       required: true
   - type: input
@@ -47,4 +47,4 @@ body:
     id: diagnostics
     attributes:
       label: Diagnostics
-      description: Run the matching PoorDS4-status.elf while the issue is visible. Share the relevant parts of game-pad-bridge-status.txt, game-pad-bridge-last.txt and game-pad-bridge.log. Remove console addresses, account identifiers and other private information first.
+      description: Run the matching PoorDS4-status.elf with the affected app open. Before switching apps, copy game-pad-bridge-status.txt, game-pad-bridge-last.txt and game-pad-bridge.log. Note which files were updated. Share only relevant excerpts after removing account IDs, addresses and other private information.

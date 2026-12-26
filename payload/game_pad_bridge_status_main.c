@@ -29,6 +29,8 @@ typedef struct app_info {
     char unknown2[0x3c];
 } app_info_t;
 extern int sceKernelGetAppInfo(pid_t pid, app_info_t *info);
+extern int32_t sceKernelSendNotificationRequest(
+    int, void *, size_t, int);
 
 #define SUPERVISOR_LOCK "/data/poords4/game-pad-bridge-supervisor.lock"
 #define SUPERVISOR_REPORT "/data/poords4/game-pad-bridge-supervisor.txt"
@@ -71,6 +73,45 @@ read_text(const char *path, char *buffer, size_t capacity)
 
 #include "supervisor_identity.h"
 
+/* Report a pending app separately. Its presence is not proof of an active
+ * controller bridge. Only use an ID from the verified live supervisor. */
+static int
+pending_app_title(const char *supervisor, int owner, char title[15])
+{
+    if (owner <= 1 || !(strstr(supervisor, "\nstate=waiting_game_ready\n") ||
+                        strstr(supervisor, "\nstate=waiting_game_launch_grace\n") ||
+                        strstr(supervisor, "\nstate=waiting_game_modules\n")))
+        return 0;
+    int64_t pid = poords4_report_number(supervisor, "game_pid=");
+    if (pid < 2 || pid > INT32_MAX || pid == owner)
+        return 0;
+    app_info_t info = {0};
+    if (sceKernelGetAppInfo((pid_t)pid, &info) != 0)
+        return 0;
+    size_t n = 0;
+    while (n < sizeof(info.title_id) && info.title_id[n]) {
+        char ch = info.title_id[n++];
+        if (!(ch >= 'A' && ch <= 'Z') && !(ch >= '0' && ch <= '9'))
+            return 0;
+    }
+    if (n != 9) return 0;
+    memcpy(title, info.title_id, n);
+    title[n] = '\0';
+    return 1;
+}
+
+/* Same notification format as the main payload. A saved report can
+ * describe an idle or disconnected controller. Confirm only the file. */
+static void
+notify_status_saved(int saved)
+{
+    struct { char reserved[45]; char message[3075]; } request = {0};
+    snprintf(request.message, sizeof(request.message), "%s", saved
+        ? "PoorDS4: status saved to /data/poords4/game-pad-bridge-status.txt"
+        : "PoorDS4: status could not be saved. Check for an older report.");
+    (void)sceKernelSendNotificationRequest(0, &request, sizeof(request), 0);
+}
+
 static int
 live_supervisor(const char *text)
 {
@@ -94,7 +135,7 @@ static int
 export_status_report(FILE *report)
 {
     enum { REPORT_LIMIT = 64 * 1024 };
-    if (fflush(report) != 0 || fseek(report, 0, SEEK_SET) != 0) {
+    if (fseek(report, 0, SEEK_SET) != 0) {
         printf("POORDS4_STATUS_REPORT_ERROR schema=1 phase=prepare errno=%d\n", errno);
         return -1;
     }
@@ -122,9 +163,22 @@ export_status_report(FILE *report)
     return io_result == 0 && !truncated ? 0 : -1;
 }
 
+/* The optional console stream can fail independently of the saved file.
+ * Never replace the last report if writing the new one failed. */
+static int
+finish_status_report(FILE *report, int *stream_result)
+{
+    int failed = ferror(report) || fflush(report) != 0;
+    *stream_result = failed ? -1 : export_status_report(report);
+    if (fclose(report) != 0 || failed)
+        return -1;
+    return rename(STATUS_REPORT_TMP, STATUS_REPORT);
+}
+
 int
 main(void)
 {
+    const time_t captured = time(NULL);
     char supervisor[4096];
     ssize_t supervisor_length = read_text(
         SUPERVISOR_REPORT, supervisor, sizeof(supervisor));
@@ -162,14 +216,21 @@ main(void)
     memset(&appinfo, 0, sizeof(appinfo));
     int app_info_result = bridge_pid > 0
         ? sceKernelGetAppInfo(bridge_pid, &appinfo) : -1;
+    char pending_title[15] = {0};
+    int have_pending = pending_app_title(supervisor, owner, pending_title);
 
     FILE *f = fopen(STATUS_REPORT_TMP, "w+");
     if (!f) {
+        notify_status_saved(0);
         payload_exit(1);
         return 0;
     }
 
     fprintf(f, "supervisor_live=%d\nbridge_snapshot_stable=%u\n", owner > 1, bridge.snapshot_stable);
+    fprintf(f, "status_helper_version=%s\nstatus_capture_epoch=%lld\n",
+            POORDS4_VERSION, (long long)captured);
+    if (have_pending)
+        fprintf(f, "pending_title_id=%s\n", pending_title);
     fprintf(f, "game_app_info_result=0x%08x\ngame_app_id=0x%08x\ngame_title_id=%.14s\n",
             (uint32_t)app_info_result, appinfo.app_id,
             app_info_result == 0 ? appinfo.title_id : "UNKNOWN");
@@ -464,10 +525,9 @@ main(void)
     }
 
     fprintf(f, "--- supervisor ---\n%s", supervisor);
-    int report_export_result = export_status_report(f);
-    int report_file_result = fclose(f);
-    if (report_file_result == 0)
-        report_file_result = rename(STATUS_REPORT_TMP, STATUS_REPORT);
+    int report_export_result;
+    int report_file_result = finish_status_report(f, &report_export_result);
+    notify_status_saved(report_file_result == 0);
     /* Export this local snapshot directly, rather than requiring an FTP
      * deployment to read a possibly historical status file. Completion below
      * means this helper completed; the result fields establish snapshot validity. */

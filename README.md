@@ -57,8 +57,9 @@ keep the controller connected throughout. Release all four before repeating.
 | `PoorDS4-stop.elf` | Request shutdown before changing builds. Wait for shutdown to finish. |
 
 Run one bridge at a time. Use the matching helpers from the same build.
-[Usage and recovery](docs/USAGE.md) explains how to check shutdown and
-which files to share if something goes wrong.
+The published beta can save a status report without a popup. If input
+fails, [collect the reports](docs/USAGE.md#diagnostics) before switching
+apps. Otherwise the last report may describe a different game.
 
 ## Tested on PS5
 
