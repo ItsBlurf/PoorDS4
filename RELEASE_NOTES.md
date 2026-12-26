@@ -1,9 +1,22 @@
 # PoorDS4 v0.3.1-beta.1
 
-**PoorDS4 now recognizes seven more PS5 firmware versions at startup.**
-Try this beta if you get no startup notification on 14.x. If
-[v0.3.0](https://github.com/ItsBlurf/PoorDS4/releases/tag/v0.3.0) works
-for you, you can stay on it.
+**14.42 update — PoorDS4 started and detected a wireless DS4, but the
+tester reported no in-game input.** Gameplay on 14.x remains unconfirmed.
+If [v0.3.0](https://github.com/ItsBlurf/PoorDS4/releases/tag/v0.3.0) works
+for you, you can stay on it. Do not update your console just to try this beta.
+
+## What we know about 14.x
+
+In [ReLyf47’s report on 14.42](https://github.com/ItsBlurf/PoorDS4/issues/66#issuecomment-8080613907),
+the DS4 reader worked, but no game session became active. The last
+setup report was for `PPSA99058`, an ID used by the Overdrive homebrew
+store. It passed the controller library checks, then failed at a memory
+permission step. The status report came from a different launch, so
+we can’t tell whether the same problem affected the other apps.
+
+The earlier reports on [14.23 and 14.00](https://github.com/ItsBlurf/PoorDS4/issues/66)
+and [14.10](https://github.com/ItsBlurf/PoorDS4/issues/67) predate this
+beta. We still need results from those versions.
 
 ## Changes since v0.3.0
 
@@ -13,11 +26,8 @@ for you, you can stay on it.
 - Game-specific settings, controller handling and multiplayer routing
   are unchanged.
 
-The older SDK could exit before PoorDS4 displayed a notification. That may
-explain [#66](https://github.com/ItsBlurf/PoorDS4/issues/66) and
-[#67](https://github.com/ItsBlurf/PoorDS4/issues/67). **Startup and gameplay
-on 14.x are still unverified.** Your loader and runtime must support your
-firmware. Do not update your PS5 just to try this beta.
+The older SDK could exit before PoorDS4 displayed a notification.
+Your loader and runtime must also support your firmware.
 
 ## Tested on firmware 11.60
 
@@ -62,8 +72,12 @@ When you [report an issue](https://github.com/ItsBlurf/PoorDS4/issues/new?templa
 include your firmware, loader and runtime versions and say whether the
 startup notification appeared. Check for a fresh
 `/data/poords4/game-pad-bridge.log` marked `version=0.3.1-beta.1 build=fw-dfcd88c`.
-If PoorDS4 started, run `PoorDS4-status.elf` while the problem is visible.
-Remove account details and console addresses before sharing logs.
+If PoorDS4 starts, run the matching `PoorDS4-status.elf` while the
+problem is visible. The published helper can save a report without a
+popup. **Before switching apps**, copy `game-pad-bridge-status.txt`,
+`game-pad-bridge-last.txt` and `game-pad-bridge.log` from `/data/poords4/`.
+Include the app or game name, title ID and version. Keep each launch’s
+files together and remove account and network details before sharing.
 
 ## Contributors
 

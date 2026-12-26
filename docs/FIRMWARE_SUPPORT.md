@@ -11,9 +11,15 @@ The table describes which firmware versions the SDK recognizes at startup.
 
 | Firmware | Change from v0.3.0 | Console evidence |
 | --- | --- | --- |
-| Earlier releases through 13.60 | All 67 previous SDK entries retained | Tested the beta on 11.60 only, with one wireless DS4 |
+| Earlier releases through 13.60 | All 67 previous SDK entries retained | Local tests on 11.60 with one wireless DS4 |
 | 14.00, 14.10, 14.20, 14.22 | Added with SDK updates through v0.50 | Unverified |
-| 14.23, 14.40, 14.42 | Added upstream after v0.50 | Unverified |
+| 14.23, 14.40 | Added upstream after v0.50 | Unverified |
+| 14.42 | Added upstream after v0.50 | One community report confirmed startup and DS4 detection. No successful game session was recorded. |
+
+The [14.42 report](https://github.com/ItsBlurf/PoorDS4/issues/66#issuecomment-8080613907)
+is from a different tester than the original 14.23 report. Its final
+setup attempt was for `PPSA99058`, an ID used by Overdrive. See the
+[field report](TESTING.md#community-report-on-1442) for what that tells us.
 
 On an unrecognized version, the older SDK could exit before PoorDS4
 displayed its first notification. That fits the symptoms in

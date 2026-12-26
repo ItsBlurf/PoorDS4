@@ -8,8 +8,9 @@
   packaging helpers left over from a previous build.
 - Keep v0.3.0 controller handling, game workarounds and layout checks.
 
-One wireless DS4 delivered input to ten games on 11.60. Startup and
-gameplay on 14.x still need verification. See the [beta results](docs/TESTING.md#firmware-beta-results).
+One wireless DS4 delivered input to ten games on 11.60. A tester on
+14.42 confirmed startup and DS4 detection but reported no in-game input.
+See the [beta results](docs/TESTING.md#firmware-beta-results).
 
 ## v0.3.0
 

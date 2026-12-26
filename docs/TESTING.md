@@ -146,13 +146,26 @@ The release build also rejected SDK v0.43 and the unmodified v0.50 ZIP,
 then replaced all three older ELFs when rebuilt with the pinned SDK.
 See [build instructions](BUILD.md) for the exact toolchain.
 
+### Community report on 14.42
+
+[ReLyf47’s beta logs](https://github.com/ItsBlurf/PoorDS4/issues/66#issuecomment-8080613907)
+show the startup notification and a connected DS4. The status report
+recorded 7,419 successful queued reads, zero queued read errors, zero game
+sessions and zero output frames. The status helper did produce a report
+even though there was no visible confirmation.
+
+The last setup report identifies a different launch. It lists `PPSA99058`,
+an ID used by Overdrive, and records a memory permission failure after
+the controller library checks passed. This does not establish the cause
+of any other launch failure. No 14.x game has been confirmed working
+in this test series.
+
 ### Remaining checks
 
 The tests establish startup and input delivery for the listed game versions.
 Physical co-op, live DualSense handoff, the physical shoulder-button
 gesture, standby recovery, the stop helper and other firmware versions
-still need checks on this beta. In particular, 14.x startup and gameplay
-have not been verified. The multiplayer figures above use modeled players.
+still need checks on this beta. The multiplayer figures above use modeled players.
 
 ## Firmware beta checks
 

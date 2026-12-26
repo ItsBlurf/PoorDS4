@@ -8,8 +8,10 @@ each player's input separate, including when a DualSense is connected.
 firmware 14.x. The bridge and both helpers now recognize **14.00, 14.10,
 14.20, 14.22, 14.23, 14.40 and 14.42** at startup.
 
-We tested this beta on **11.60** with one wireless DS4. Startup and game
-input on 14.x still need confirmation. If [v0.3.0](https://github.com/ItsBlurf/PoorDS4/releases/tag/v0.3.0)
+We tested this beta on **11.60** with one wireless DS4. A
+[14.42 tester](https://github.com/ItsBlurf/PoorDS4/issues/66#issuecomment-8080613907)
+confirmed startup and DS4 detection but reported no in-game input.
+Gameplay on 14.x remains unconfirmed. If [v0.3.0](https://github.com/ItsBlurf/PoorDS4/releases/tag/v0.3.0)
 works for you, you can stay on it.
 
 [Downloads](https://github.com/ItsBlurf/PoorDS4/releases) |
