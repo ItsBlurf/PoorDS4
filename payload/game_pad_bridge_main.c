@@ -632,6 +632,58 @@ game_bridge_notify(const char *message)
         (uint32_t)result, message ? message : "");
 }
 
+/* The 14.42 report showed a conflict before the first foreground
+ * transition. Wake the existing wait on a change, then start over with a
+ * fresh reader check. Focus is only a wakeup hint, never a game choice. */
+typedef struct {
+    unsigned retries;
+    unsigned notified;
+    uint64_t multiple_since;
+} GameConflictWait;
+
+static int
+wait_after_game_check(GameConflictWait *wait, int result, uint32_t firmware)
+{
+    if (result != -3 || (firmware >> 24) != 0x14) {
+        wait->retries = 0;
+        wait->multiple_since = 0;
+        return sleep_interruptible(1000000);
+    }
+
+    /* Prompt once per session and only for a sustained, explicit conflict.
+     * A missing or truncated list does not establish multiple open apps. */
+    const char *reason = wireless_ds4_wait_reason();
+    if (!strcmp(reason, "multiple_games") || !strcmp(reason, "multiple_apps")) {
+        uint64_t now = monotonic_milliseconds();
+        if (!wait->multiple_since || now < wait->multiple_since)
+            wait->multiple_since = now;
+        if (!wait->notified && now - wait->multiple_since >= 10000) {
+            wait->notified = 1;
+            game_bridge_notify("PoorDS4: Multiple apps detected. Save progress and "
+                "close other games or launchers. PoorDS4 will retry automatically.");
+        }
+    } else {
+        wait->multiple_since = 0;
+    }
+
+    /* Check at 250, 500 and 1000 ms. A persistent conflict keeps the
+     * one-second cadence unless foreground ownership changes. */
+    static const unsigned ticks_by_retry[] = {1, 1, 2, 4};
+    unsigned ticks = ticks_by_retry[wait->retries];
+    if (wait->retries < 3)
+        ++wait->retries;
+    int known = g_app_focus_pattern_known && g_app_focus_poll_result == 0;
+    uint32_t before = (uint32_t)g_app_focus_pattern;
+    for (unsigned i = 0; i < ticks; ++i) {
+        if (sleep_interruptible(250000) != 0)
+            return -1;
+        if (g_app_focus_pattern_known && g_app_focus_poll_result == 0 &&
+            (!known || before != (uint32_t)g_app_focus_pattern))
+            break;
+    }
+    return 0;
+}
+
 typedef enum {
     SESSION_END_STOP_REQUESTED = 0,
     SESSION_END_GAME_EXITED = 1,
@@ -2302,6 +2354,8 @@ main(void)
     uint64_t launch_grace_ms = GAME_BRIDGE_LAUNCH_GRACE_MS;
     uint64_t last_waiting_source_log_ms = 0;
     unsigned uncertain_preflights = 0;
+    GameConflictWait conflict_wait = {0};
+    const uint32_t startup_firmware = kernel_get_fw_version();
     for (;;) {
         if (lifecycle_should_stop())
             break;
@@ -2376,6 +2430,8 @@ main(void)
                 break;
             }
             reader_restart_required = 0;
+            conflict_wait.retries = 0;
+            conflict_wait.multiple_since = 0;
             launch_candidate_pid = -1;
             launch_candidate_since_ms = 0;
             retry_pid = -1;
@@ -2449,10 +2505,12 @@ main(void)
                  find_result == POORDS4_GAME_BRIDGE_NATIVE_PS4)
                     ? observed_game_pid : -1,
                 sessions, total_output_frames, 0);
-            if (sleep_interruptible(1000000) != 0)
+            if (wait_after_game_check(&conflict_wait, find_result, startup_firmware) != 0)
                 break;
             continue;
         }
+        conflict_wait.retries = 0;
+        conflict_wait.multiple_since = 0;
         uint64_t now_ms = monotonic_milliseconds();
         if (launch_candidate_pid != observed_game_pid) {
             launch_grace_ms = game_launch_grace_ms(observed_game_pid);
@@ -2643,6 +2701,7 @@ main(void)
             break;
         }
         sessions++;
+        conflict_wait = (GameConflictWait){0};
         poords4_log(
             "[PoorDS4] game bridge installed reader_pid=%d "
             "reader_args=0x%lx game_pid=%d bridge_args=0x%lx "

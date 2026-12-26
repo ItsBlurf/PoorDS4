@@ -1,0 +1,152 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Replay the production wait and grace logic with synthetic application states."""
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+from fixture_support import function
+
+
+ROOT = Path(os.environ.get("POORDS4_TEST_ROOT", Path(__file__).resolve().parents[1]))
+
+
+def program():
+    src = (ROOT / "payload/game_pad_bridge_main.c").read_text()
+    start = src.index("        if (find_result != 1) {", src.index("int find_result ="))
+    end = src.index("        pid_t game_pid = -1;", start)
+    policy = src[src.rindex("typedef struct {", 0, src.index("} GameConflictWait;")):
+                 src.index("typedef enum {", src.index("} GameConflictWait;"))]
+    return r"""
+#include <stdint.h>
+#include <stdio.h>
+#include <assert.h>
+#include <string.h>
+#include <sys/types.h>
+#define POORDS4_GAME_BRIDGE_NATIVE_PS4 (-20)
+#define write_supervisor_state(...) ((void)0)
+#define poords4_log(...) ((void)0)
+#define FW14 UINT32_C(0x14420001)
+#define OLD UINT32_C(0x11600005)
+static uint64_t elapsed, quit_at, change_at;
+static unsigned notices, polls, steps, grace, g_app_focus_pattern_known;
+static uint64_t g_app_focus_pattern;
+static int g_app_focus_poll_result;
+static const char *reason;
+static uint64_t monotonic_milliseconds(void) { return elapsed + 1; }
+static uint64_t game_launch_grace_ms(pid_t unused) { (void)unused; return grace; }
+static const char *wireless_ds4_wait_reason(void) { return reason; }
+static void game_bridge_notify(const char *msg) { assert(*msg); ++notices; }
+static int lifecycle_should_stop(void) {
+    if (elapsed >= change_at) {
+        g_app_focus_pattern++;
+        change_at=UINT64_MAX;
+    }
+    return elapsed >= quit_at;
+}
+static int usleep(unsigned us) {
+    assert(us > 0 && us <= 100000);
+    elapsed += us/1000;
+    ++steps;
+    return 0;
+}
+""" + "static int " + function(src, "sleep_interruptible") + "\n" + policy + r"""
+static void reset(void) {
+    elapsed=notices=polls=steps=g_app_focus_poll_result=0;
+    grace=1500;
+    change_at=quit_at=UINT64_MAX;
+    g_app_focus_pattern=7;
+    g_app_focus_pattern_known=1;
+    reason="multiple_games";
+}
+/* In each timed scenario the entire old launch grace is still mandatory.
+ * The harness stops on readiness. No game, controller or OS API is used. */
+static int simulate(uint32_t startup_firmware, unsigned period,
+                    unsigned blocked, unsigned duration, int swap) {
+    GameConflictWait conflict_wait={0};
+    pid_t launch_candidate_pid=-1;
+    uint64_t launch_candidate_since_ms=0,launch_grace_ms=0;
+    while (elapsed<duration) {
+        unsigned phase=period ? elapsed%period : elapsed;
+        int find_result=phase<blocked ? -3 : 1;
+        pid_t observed_game_pid=find_result==1 ? (swap && elapsed>=1000 ? 20 : 10) : -1;
+        ++polls;
+""" + src[start:end] + r"""
+        assert(find_result==1 && observed_game_pid==launch_candidate_pid);
+        assert(monotonic_milliseconds() >= launch_candidate_since_ms + grace);
+        return (int)elapsed;
+    }
+    return -1;
+}
+int main(void) {
+    const uint32_t versions[] = {0x14000000,0x14100000,0x14200000,0x14220000,
+        0x14230000,0x14400000,FW14};
+    const uint32_t old[] = {0,0x04030000,0x07610000,OLD,0x12400001,0x13600000,0x15000000};
+    for(unsigned i=0;i<sizeof(old)/sizeof(old[0]);i++) {
+        reset();change_at=100;
+        assert(simulate(old[i],0,1,5000,0)==2500 && notices==0);
+        reset();assert(simulate(old[i],0,30000,30000,0)<0 && polls==30 && notices==0);
+    }
+    for(unsigned i=0;i<sizeof(versions)/sizeof(versions[0]);i++){
+        uint32_t fw=versions[i];
+        reset();assert(simulate(fw,0,0,5000,0)==1500);
+        reset();assert(simulate(fw,0,1,5000,0)==1750);
+        reset();assert(simulate(fw,0,1,5000,1)==2500);
+        reset();grace=10000;assert(simulate(fw,0,1,15000,0)==10250);
+        reset();assert(simulate(fw,0,30000,30000,0)<0 && polls==32 && notices==1);
+        reset();reason="incomplete_list";assert(simulate(fw,0,30000,30000,0)<0 && !notices);
+        reset();reason="list_limit";assert(simulate(fw,0,30000,30000,0)<0 && !notices);
+        reset();change_at=2100;assert(simulate(fw,0,2125,6000,0)==3750);
+        reset();change_at=2100;g_app_focus_poll_result=-1;
+        assert(simulate(fw,0,2125,6000,0)==4500);
+        reset();quit_at=2100;
+        assert(simulate(fw,0,30000,30000,0)<0 && elapsed==quit_at && !notices);
+        int other[]={-2,-4,POORDS4_GAME_BRIDGE_NATIVE_PS4};
+        for(unsigned j=0;j<3;++j){
+            reset();change_at=100;
+            GameConflictWait w={0};
+            assert(!wait_after_game_check(&w,other[j],fw) && elapsed==1000);
+        }
+    }
+    reset();int baseline=simulate(OLD,2500,200,30000,0);
+    reset();int revised=simulate(FW14,2500,200,30000,0);
+    assert(baseline==-1 && revised==1750);
+    /* Include short and long stable windows, not just a favorable phase. */
+    unsigned recovered=0, lost=0, both=0, neither=0;
+    for (unsigned cycle=1550; cycle<=9000; cycle+=25) {
+        for (unsigned span=25; span<=cycle-1500; span+=25) {
+            reset();int a=simulate(OLD,cycle,span,30000,0);
+            reset();int b=simulate(FW14,cycle,span,30000,0);
+            recovered+=a<0 && b>=0;
+            lost+=a>=0 && b<0;
+            both+=a>=0 && b>=0;
+            neither+=a<0 && b<0;
+        }
+    }
+    printf("cycles: recovered=%u lost=%u both=%u neither=%u\n",recovered,lost,both,neither);
+    assert(recovered && !lost && both && neither);
+    unsigned faster=0,equal=0,slower=0;
+    for(unsigned span=0;span<=5000;span+=10){
+        reset();int a=simulate(OLD,0,span,10000,0);
+        reset();int b=simulate(FW14,0,span,10000,0);
+        assert(a>=0 && b>=0);
+        faster+=b<a;equal+=b==a;slower+=b>a;
+    }
+    printf("single conflicts: faster=%u equal=%u slower=%u\n",faster,equal,slower);
+    assert(!slower && faster && equal);
+    printf("periodic overlap: baseline=%d candidate=%d\n",baseline,revised);
+    return 0;
+}
+"""
+
+
+class GameWait(unittest.TestCase):
+    def test_wait_recovery(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "wait.c"
+            binary = Path(tmp) / "wait.exe"
+            source.write_text(program())
+            subprocess.run([os.environ.get("POORDS4_HOST_CC", "gcc"), "-std=c11",
+                            "-O2", str(source), "-o", str(binary)], check=True)
+            subprocess.run([str(binary)], check=True, timeout=10)
