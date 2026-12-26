@@ -126,7 +126,11 @@ static int exercise(void) {
 typedef int model_count;
 #define ssize_t model_count
 static int replaced,removed;
+static const char *previous_wait;
+static unsigned wait_reports;
 static void save(void) {
+    const char *reason="multiple_games";
+    unsigned next_count=5;
     int length=4;
 ''' + publish + r'''
 }
@@ -144,8 +148,12 @@ int main(void) {
     }
     for(fault=0;fault<=3;fault++){
         replaced=removed=0;
+        previous_wait=0;
+        wait_reports=4;
         save();
         assert(replaced==!fault && removed==!!fault);
+        assert(wait_reports==(fault ? 4u : 5u));
+        assert(!!previous_wait==!fault);
     }
     return 0;
 }
