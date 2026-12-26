@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.3.1-beta.4 (local testing)
+## v0.3.1-beta.4 (prerelease)
 
 - Retry sooner on 14.x if a launch temporarily leaves the game unclear.
   A foreground change can wake the wait early without moving the next
