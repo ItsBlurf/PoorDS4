@@ -246,9 +246,10 @@ saved co-op players.
 Include the firmware, payload version/build, game or homebrew version,
 controller models and connection order. Describe whether the problem occurs
 at startup, while idle, during input, after hot-plug or after an app change.
-Attach the fresh `PoorDS4-report.txt` from beta 2. Keep detailed files
-private. If asked for an excerpt, remove account IDs, addresses and raw
-input before sharing.
+Follow the [GitHub reporting steps](../RELEASE_NOTES.md#how-to-send-logs-on-github).
+If the game ignores the DS4, attach two fresh reports from the same game
+ten seconds apart. Remove account IDs, addresses and raw input from any
+detailed log excerpts before sharing.
 
 The [compatibility guide](FIRMWARE_SUPPORT.md) distinguishes recognized layouts
 from console-tested behavior. [Testing](TESTING.md) describes the remaining

@@ -22,7 +22,45 @@ not identify the game or say how long the conflict lasted. This change
 can help when the conflict clears. PoorDS4 still waits if it cannot
 identify one game safely.
 
-## Testing
+## How to test beta 4
+
+1. Extract `PoorDS4-v0.3.1-beta.4.zip`. If PoorDS4 is already running,
+   save your progress, close the game and send `PoorDS4-stop.elf`
+   from the old build. Wait for shutdown before continuing.
+2. Connect one wireless DS4, select your profile and send `PoorDS4.elf`
+   **once** through your ELF loader.
+3. Launch a native PS5 game. At the main menu, try moving the selection
+   with the D-pad and left stick, then try a button. Tell us if input
+   works immediately, starts after a delay or never works.
+4. If you see a multiple-app warning, save your progress and close the
+   other game or launcher. Return to the game and check whether input
+   comes back without restarting PoorDS4.
+
+## How to send logs on GitHub
+
+1. **Keep the game open.** Send `PoorDS4-status.elf` from the same ZIP.
+   When the save notification appears, use FTP or a web file manager on
+   your PC to copy `/data/poords4/PoorDS4-report.txt` from the PS5.
+2. If input is missing, rename the copy to `report-1.txt`. Wait 10 seconds,
+   try the controls again and send **only** `PoorDS4-status.elf`. Save the
+   new file as `report-2.txt`. Each capture replaces the file on the PS5.
+3. For 14.x, reply to [issue #66](https://github.com/ItsBlurf/PoorDS4/issues/66)
+   or [#67 for 14.10](https://github.com/ItsBlurf/PoorDS4/issues/67).
+   For a different problem, [open a bug report](https://github.com/ItsBlurf/PoorDS4/issues/new?template=bug_report.yml).
+   Drag the `.txt` files into the comment or **Diagnostics** box, wait for
+   the uploads to finish, then submit.
+
+Include your **PS5 firmware, loader and kstuff version, game name and
+update version**, which controllers were connected and what happened.
+Working 14.x results are welcome too. Keep reports for each game separate.
+
+**No notification or report?** Tell us what the loader displayed and
+whether `/data/poords4/game-pad-bridge.log` contains a fresh
+`version=0.3.1-beta.4` line. If it does, paste that line and any nearby
+errors after removing account IDs and addresses. Skip old logs from
+other games or builds.
+
+## What we tested
 
 The new timing recovered 410 previously unsuccessful simulated launches.
 All 43 tests passed on Windows and Linux. The corrected beta delivered
@@ -33,36 +71,6 @@ stayed in native PS4 mode. See `docs/TESTING.md` for the full results.
 We tested one physical DS4. Multiplayer and 14.x timing were simulated.
 Live co-op and 14.x gameplay remain unconfirmed. DS4 vibration remains
 unavailable.
-
-## Try the beta
-
-Download and extract `PoorDS4-v0.3.1-beta.4.zip`. Only `PoorDS4.elf`
-is needed for play. Keep the matching helpers for diagnostics and shutdown.
-
-1. If PoorDS4 is running, save your progress and close the game. Send
-   the previous version's `PoorDS4-stop.elf` and confirm shutdown.
-2. Connect the DS4 and select your profile. Use a separate profile for
-   each additional player.
-3. Send `PoorDS4.elf` once through your ELF loader, then launch a game.
-   Leave PoorDS4 running when switching games.
-
-## Reporting a problem
-
-1. Launch a **native PS5 game** and try the D-pad and sticks in its
-   menu. If you use a store or launcher, test the game itself.
-2. While the game is still open, send this ZIP’s `PoorDS4-status.elf`.
-   When the notification names `PoorDS4-report.txt`, copy it from
-   `/data/poords4/` before switching apps. Each successful capture
-   replaces the file. If the game still ignores the DS4, save a second
-   report ten seconds later with the same game open.
-3. [Share the report](https://github.com/ItsBlurf/PoorDS4/issues/new?template=bug_report.yml)
-   with your firmware, loader and runtime versions, game name and update
-   version. Tell us which controls worked. Please keep detailed logs private.
-
-**No startup notification?** Check for a fresh
-`/data/poords4/game-pad-bridge.log` marked `version=0.3.1-beta.4 build=fw-dfcd88c`.
-If there’s no new log, tell us what the loader displayed. Please don’t
-send another copy while PoorDS4 may still be running.
 
 ## Contributors
 

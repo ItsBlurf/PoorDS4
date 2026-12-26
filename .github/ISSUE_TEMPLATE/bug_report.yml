@@ -47,4 +47,10 @@ body:
     id: diagnostics
     attributes:
       label: Diagnostics
-      description: On beta 2 or newer, run the matching PoorDS4-status.elf while the game is open. When the notification names PoorDS4-report.txt, share that fresh file from /data/poords4/. Keep raw logs private. If there is no new file, tell us what the loader or notification said.
+      description: >-
+        Leave the game open and run the matching PoorDS4-status.elf.
+        Copy /data/poords4/PoorDS4-report.txt to your PC before running the helper again.
+        If input is missing, capture a second report ten seconds later.
+        Drag both files into this box under different names.
+        If no report appears, include the loader message and any fresh errors
+        from game-pad-bridge.log after removing account IDs and addresses.
