@@ -4,6 +4,19 @@ PoorDS4 requires a jailbroken PS5 environment with the SDK services and remote
 syscall support used by the bridge. Firmware recognition and successful game
 input are separate checks.
 
+## v0.3.1-beta.4 recovery trial
+
+On firmware 14.x only, PoorDS4 checks again after 250, 500 and 1,000 ms
+if a launch leaves the game unclear. It then returns to the one-second
+interval. A focus change can trigger an earlier check. The game still
+has to qualify independently and complete the normal startup wait.
+A persistent ambiguity still prevents a session.
+
+The [timing comparison](TESTING.md#beta-4-timing-comparison) reproduced
+a temporary conflict that can starve the old loop. We do not know if the
+14.42 player encountered that exact pattern. There is no confirmed 14.x
+gameplay result.
+
 ## v0.3.1-beta.3 field diagnostics
 
 The [FC 27 report on 14.42](https://github.com/ItsBlurf/PoorDS4/issues/66#issuecomment-8084007923)

@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.3.1-beta.4 (local testing)
+
+- Retry sooner on 14.x if a launch temporarily leaves the game unclear.
+  A foreground change can wake the wait early without moving the next
+  scheduled check.
+- Show one recovery prompt for a lasting conflict between multiple apps.
+- Keep the original wait on earlier firmware, existing game startup
+  delays, controller handling, multiplayer routing and menu behavior.
+
 ## v0.3.1-beta.3 (local testing)
 
 - Distinguish different reasons why PoorDS4 cannot identify a single game.

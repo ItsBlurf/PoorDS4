@@ -63,6 +63,34 @@ gameplay testing. Report that remaining scope alongside the test result.
 
 ## Firmware beta results
 
+### Beta 4 timing comparison
+
+**Simulated events.** The wait test runs the supervisor's timing code with
+a simulated clock. It does not open a game or send controller input.
+One test alternates a 200 ms overlap with 2,300 ms of clear time. The
+original schedule hits the next overlap just as the 1,500 ms launch wait
+would end. It still has no session at 30 seconds. The new schedule
+finishes the same launch wait after 1,750 ms. No delay was shortened for
+Risk of Rain 2, which still waits ten seconds.
+
+In 45,149 synthetic combinations of overlap duration and period, 40,849
+passed on both schedules. Another 410 reached readiness with the new
+schedule. Both timed out in 3,890 cases. The corrected wait also passed
+a focus-change case where an early check initially displaced the next
+scheduled check. Persistent conflicts still block readiness. These counts
+describe the test inputs, not the likelihood of success on a console.
+
+**PC and console checks.** The final source passed 43 tests on both
+Windows and Linux. The isolated PS5 test on 11.60 repeated the timing
+comparison and passed two million simulated reads, 21,120 player joins
+and 69,120 disconnect and rejoin cycles. Physical co-op remains unverified.
+
+The first beta 4 candidate delivered input with one wireless DS4 in the
+same ten games on 11.60. All nine switches neutralized input and cleaned
+up. Two writes missed as Elden Ring exited. The next game received input.
+The final 14.x timing correction was tested separately on the PS5 using
+simulated events. The ten-game run did not use the final ELF.
+
 ### Local beta 3 checks
 
 The 14.42 report from [FC 27](https://github.com/ItsBlurf/PoorDS4/issues/66#issuecomment-8084007923)
@@ -236,7 +264,7 @@ still need checks on this beta. The multiplayer figures above use modeled player
 
 ## Firmware beta checks
 
-For v0.3.1-beta.3, record each stage separately for each firmware
+For v0.3.1-beta.4, record each stage separately for each firmware
 and runtime combination. Use the three files from the same build.
 
 1. Confirm a fresh bridge log with the beta version and a startup notification.

@@ -1,42 +1,39 @@
-# PoorDS4 v0.3.1-beta.3
+# PoorDS4 v0.3.1-beta.4
 
-**This diagnostic build helps explain why a connected DS4 may not control
-a game. Gameplay on firmware 14.x remains unconfirmed.** You can stay on
-[v0.3.0](https://github.com/ItsBlurf/PoorDS4/releases/tag/v0.3.0) if it
-works for you. Do not update your console just for this test.
+**This build tries to restore DS4 input when apps briefly overlap on
+firmware 14.x.** Gameplay on 14.x is still unconfirmed. If
+[v0.3.0](https://github.com/ItsBlurf/PoorDS4/releases/tag/v0.3.0) works
+for you, you can stay on it. Do not update your console for this test.
 
 ## What changed
 
-- The status report distinguishes multiple game or app matches from an
-  incomplete, inconsistent or oversized app list. It shows how many
-  consecutive reports recorded the same reason.
-- The report includes the session and output totals, reader sequence,
-  last read results and reset status.
-- The PC comparison tool flags old setup files and keeps the controller
-  readings visible when PoorDS4 cannot identify one game.
+- PoorDS4 checks sooner if it cannot identify one game during launch.
+  When focus changes, it can check again before the next scheduled retry.
+- If several apps remain visible, PoorDS4 prompts once. Save progress
+  and close other games or launchers. PoorDS4 keeps trying automatically.
+- Earlier firmware keeps the original timing. Game startup delays, per-player
+  controller routing, menu handling and vibration behavior are unchanged.
 
-## What we learned on 14.42
+## What we know
 
-[ReLyf47 tested FC 27](https://github.com/ItsBlurf/PoorDS4/issues/66#issuecomment-8084007923).
-Beta 2 recorded 11,316 successful queued reads and no queue errors, but
-it could not identify a single game. The setup files were from an
-earlier build. We still need a fresh report to distinguish the causes.
-
-This build keeps startup recognition for 14.00, 14.10, 14.20, 14.22,
-14.23, 14.40 and 14.42. Game selection, controller routing and vibration
-behavior are unchanged.
+[The FC 27 report on 14.42](https://github.com/ItsBlurf/PoorDS4/issues/66#issuecomment-8084007923)
+showed a working DS4 reader and no active game session. The report did
+not identify the game or say how long the conflict lasted. This change
+can help when the conflict clears. PoorDS4 still waits if it cannot
+identify one game safely.
 
 ## Testing
 
-One wireless DS4 delivered input across ten PS5 games and nine switches
-on 11.60. Both PC platforms passed all 42 tests. Isolated PS5 checks
-covered two million simulated reads, 21,120 player joins and 69,120
-disconnect and rejoin cycles. Physical multiplayer remains unverified.
-DS4 vibration remains unavailable. See `docs/TESTING.md` for details.
+The new timing recovered 410 previously unsuccessful simulated launches.
+All 43 tests passed on Windows and Linux. The first candidate delivered
+input in ten PS5 games on 11.60 with one wireless DS4. The final timing
+correction passed separate simulations on the PS5. See `docs/TESTING.md`
+for the full results and limitations. Physical multiplayer and 14.x
+gameplay need confirmation. DS4 vibration remains unavailable.
 
 ## Try the beta
 
-Download and extract `PoorDS4-v0.3.1-beta.3.zip`. Only `PoorDS4.elf`
+Download and extract `PoorDS4-v0.3.1-beta.4.zip`. Only `PoorDS4.elf`
 is needed for play. Keep the matching helpers for diagnostics and shutdown.
 
 1. If PoorDS4 is running, save your progress and close the game. Send
@@ -60,7 +57,7 @@ is needed for play. Keep the matching helpers for diagnostics and shutdown.
    version. Tell us which controls worked. Please keep detailed logs private.
 
 **No startup notification?** Check for a fresh
-`/data/poords4/game-pad-bridge.log` marked `version=0.3.1-beta.3 build=fw-dfcd88c`.
+`/data/poords4/game-pad-bridge.log` marked `version=0.3.1-beta.4 build=fw-dfcd88c`.
 If there’s no new log, tell us what the loader displayed. Please don’t
 send another copy while PoorDS4 may still be running.
 

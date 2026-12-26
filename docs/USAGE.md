@@ -80,7 +80,7 @@ acknowledgment cannot confirm physical movement.
 
 **No startup notification on 14.x?** Check for a fresh
 `/data/poords4/game-pad-bridge.log` with
-`version=0.3.1-beta.3 build=fw-dfcd88c`. An older log may belong to a
+`version=0.3.1-beta.4 build=fw-dfcd88c`. An older log may belong to a
 previous session. If there is no new log, record the exact firmware,
 loader and runtime versions and any loader message. The status helper
 also needs a compatible runtime. Avoid sending a second copy while
@@ -117,6 +117,11 @@ capture or the last read may have failed. Save a second report in the
 same game. An empty queue alone does not mean the DS4 disconnected.
 
 ### When PoorDS4 cannot identify one game
+
+On 14.x, beta 4 checks again sooner if two apps overlap during launch.
+If PoorDS4 keeps seeing multiple apps for ten seconds, it prompts once.
+Save your progress, close other games or launchers and return to the
+game you want to play. Leave PoorDS4 running. It checks again on its own.
 
 If `state=waiting_for_unique_game` persists at the main menu, save the
 report and a second copy ten seconds later. Include the game name and
