@@ -31,7 +31,9 @@ flowchart LR
 | `payload/reader_rumble_channel.h` | Source-side feedback transport and handle ownership. |
 | `payload/game_rumble_relay.h` | Per-controller feedback routing. |
 | `payload/trigger_effect_state.h` | Validated trigger requests and per-controller cached state. |
-| `payload/game_pad_bridge_status_main.c` | Finite diagnostic export. |
+| `payload/game_pad_bridge_status_main.c` | Shared capture logic for the one-shot export and optional live report. |
+| `payload/report_web.c` | Separate read-only web companion on port 5914. Serves the dashboard and a current shareable report. |
+| `web/index.html` | Live status, controller activity, downloads and GitHub comment drafts. Embedded by `tools/embed_report_page.py`. |
 | `payload/stop_game_pad_bridge_main.c` | Normal owned shutdown request. |
 
 ## Read path

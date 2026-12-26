@@ -88,6 +88,7 @@ pending_app_title(const char *supervisor, int owner, char title[15])
     return 1;
 }
 
+#ifndef POORDS4_WEB
 /* Same notification format as the main payload. A saved report can
  * describe an idle or disconnected controller. Confirm only the file. */
 static void
@@ -100,6 +101,8 @@ notify_status_saved(int saved)
                      "PoorDS4: status could not be saved. Check for an older report.");
     (void)sceKernelSendNotificationRequest(0, &request, sizeof(request), 0);
 }
+
+#endif
 
 static int
 live_supervisor(const char *text)
@@ -118,6 +121,7 @@ live_supervisor(const char *text)
     return poords4_report_number(lock, "pid=") == owner ? owner : -1;
 }
 
+#ifndef POORDS4_WEB
 static int
 save_support_report(const char *data, int length)
 {
@@ -172,6 +176,12 @@ finish_status_report(FILE *report, int *stream_result)
 
 int
 main(void)
+#else
+/* A separate read-only companion. HTTP supplies no file, process or
+ * controller identifiers. Reuse the status helper's validated snapshot. */
+int
+poords4_web_sample(char *summary, size_t capacity)
+#endif
 {
     char supervisor[4096];
     ssize_t supervisor_length = read_text(
@@ -217,6 +227,11 @@ main(void)
     char pending_title[15] = {0};
     int have_pending = pending_app_title(supervisor, observed, pending_title);
 
+#ifdef POORDS4_WEB
+    if (observed <= 1) return -1;
+    {
+        char current[4096];
+#else
     FILE *f = fopen(STATUS_REPORT_TMP, "w+");
     if (!f) {
         notify_status_saved(0);
@@ -528,6 +543,8 @@ main(void)
     int support_result = -1;
     if (report_file_result == 0) {
         char current[4096], summary[2048];
+        const size_t capacity = sizeof(summary);
+#endif
         static char last[65537];
         time_t modified = 0;
         uint32_t firmware = kernel_get_fw_version();
@@ -539,13 +556,18 @@ main(void)
             read_text(SUPERVISOR_REPORT, current, sizeof(current), NULL) > 0 &&
             live_supervisor(current) == observed &&
             support_same_capture(supervisor, current, observed, time(NULL));
-        int size = support_format(summary, sizeof(summary), captured, firmware,
+        int size = support_format(summary, capacity, captured, firmware,
             supervisor, observed, consistent, have_pending ? pending_title :
                 (app_info_result == 0 ? appinfo.title_id : NULL),
             reader_result == 0 ? &reader : NULL, bridge_result == 0 ? &bridge : NULL,
             bridge_pid, recent ? last : NULL, modified);
+#ifdef POORDS4_WEB
+        return consistent ? size : -1;
+#else
         support_result = save_support_report(summary, size);
+#endif
     }
+#ifndef POORDS4_WEB
     notify_status_saved(report_file_result != 0 ? 0 : support_result == 0 ? 2 : 1);
     /* Export this local snapshot directly, rather than requiring an FTP
      * deployment to read a possibly historical status file. Completion below
@@ -571,4 +593,5 @@ main(void)
     payload_exit(supervisor_length >= 0 && report_export_result == 0 &&
                  report_file_result == 0 ? 0 : 1);
     return 0;
+#endif
 }

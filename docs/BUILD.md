@@ -32,9 +32,11 @@ For distributable binaries, keep the same environment and run
 make -C payload release
 ```
 
-The release target checks the startup object and rebuilds all three payloads
+The release target checks the startup object and rebuilds all four payloads
 without including local debug paths in their build IDs. For development,
-`make -B -C payload all status stop` rebuilds with debug information.
+`make -B -C payload all status stop web` rebuilds with debug information.
+The optional `web` target embeds `web/index.html` into `PoorDS4-web.elf`
+using Python. It needs no JavaScript package manager or network assets.
 Set `LLVM_CONFIG` explicitly when several LLVM versions are installed; the SDK
 can otherwise select an older version even when Clang 23 is on PATH.
 Outputs are written to `payload/` and ignored by Git.
@@ -50,7 +52,7 @@ outside the source tree or under the ignored `build/` directory.
 ```sh
 set -e
 mkdir -p build
-for elf in payload/PoorDS4.elf payload/PoorDS4-status.elf payload/PoorDS4-stop.elf
+for elf in payload/PoorDS4.elf payload/PoorDS4-status.elf payload/PoorDS4-stop.elf payload/PoorDS4-web.elf
 do
     python3 tools/check_elf.py "$elf"
 done

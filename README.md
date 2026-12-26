@@ -60,14 +60,24 @@ keep the controller connected throughout. Release all four before repeating.
 | --- | --- |
 | `PoorDS4.elf` | Start the controller bridge. This is the only file needed for normal play. |
 | `PoorDS4-status.elf` | Save a diagnostic report while the issue is happening. |
+| `PoorDS4-web.elf` (dev.7 only) | Open the optional live panel on your phone or PC. |
 | `PoorDS4-stop.elf` | Request shutdown before changing builds. Wait for shutdown to finish. |
 
 Run one bridge at a time. Use the matching helpers from the same build.
-If input fails, send `PoorDS4-status.elf` while the game is open.
+If you’re using the live panel, choose **Download report**. Otherwise,
+send `PoorDS4-status.elf` while the game is open.
 When the notification names `PoorDS4-report.txt`, copy it from
 `/data/poords4/` before switching apps. Each capture replaces the last one.
 
 ## Share a test result
+
+**Live panel for dev.7** — run `PoorDS4-web.elf` once alongside
+`PoorDS4.elf`. On a phone or PC on the same trusted network, open the
+address shown on the TV. Live status opens immediately. Choose
+**Capture 10 seconds** and try the controls. Review the comment, then
+copy it into the relevant issue. You can also download the current
+report directly. No file manager needed.
+[Live panel guide](docs/USAGE.md#poords4-web).
 
 **Development build only** — if a 14.x setup fails and the TV shows a
 report, send a cropped photo of that message and the game name. You can

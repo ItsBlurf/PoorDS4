@@ -29,6 +29,9 @@ transfers. It covers the following behavior.
 - Incomplete joins, player reassignment, secondary withdrawal and lost writes.
 - Reset rearming, stale supervisor identities and malformed development settings.
 - Partial setup failures, ownership changes and interrupted report replacement.
+- On Linux and WSL, the optional web companion serves its embedded page
+  and first report without a sign-in. The socket test also checks a
+  failed capture and recovery on the next refresh.
 
 `tests/checks/` contains the compiled controls. `tests/fixtures/client-layout.json`
 is a small, readable table derived from a reported layout: its users are sample

@@ -78,6 +78,34 @@ acknowledgment cannot confirm physical movement.
 
 ## Diagnostics
 
+### PoorDS4 Web
+
+The optional dev.7 companion gives you a live report from the PS5.
+Use the matching build of PoorDS4. The published beta 4 does not include
+the panel.
+
+1. With PoorDS4 running, send `PoorDS4-web.elf` once. You can leave your
+   game open. No PKG, tile, FTP server or separate status capture is needed.
+2. On a phone or PC connected to the same trusted home network, open
+   the TV address, such as `http://192.168.1.50:5914/`. The dashboard opens
+   directly. If you miss the notification, use the PS5's IP and port 5914.
+3. Check the game ID, reader and player slots. The page refreshes every
+   five seconds. Select **Download report** for a single text file.
+4. For missing input, choose **Capture 10 seconds**. Keep the tab visible
+   and try the controls in the game. Enter the game, controllers, runtime
+   and what you saw. Review the comment, then copy it into GitHub.
+   If your browser only selects the text, use its Copy command.
+
+If the game changes, take a fresh pair. The PS5 clock may differ from
+your phone. Watch whether the game reads increase between captures.
+Only the player can confirm that the game responded on screen.
+
+Anyone on the same local network can open this read-only page. It
+serves only the shareable report. Your notes stay in the browser and
+nothing is posted automatically. The companion runs independently of
+the controller bridge. Close the tab to stop refreshing. The panel
+stays available while the web companion is running.
+
 ### Quick report
 
 1. Try the D-pad and a stick in the game menu.
