@@ -80,6 +80,7 @@ static intptr_t table[N];
 static int fault, at, uncertain, moved, entered;
 #define report_printf(fd, fmt, ...) do { if (strstr(fmt,"rollback_unconfirmed")) uncertain++; } while(0)
 #define wireless_ds4_game_bridge_image_state(target) moved
+#define report_protection_retry(fd, stage) ((void)0)
 static int game_bridge_process_read(int t, int i, void *p, size_t n) {
     assert(i>=0 && i<N && n==sizeof(table[i]));
     memcpy(p,&table[i],n);

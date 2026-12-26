@@ -35,6 +35,7 @@
 
 #include "pad_types.h"
 #include "game_process_watch.h"
+#include "protection_limit.h"
 
 #ifndef GC_FORCE_STRUCTURAL_FIRMWARE
 #define GC_FORCE_STRUCTURAL_FIRMWARE 0
@@ -104,6 +105,35 @@ poords4_remote_syscall(pid_t pid, uint64_t number,
         POORDS4_KEKCALL_REMOTE_SYSCALL);
 }
 
+static PoorDS4ProtectionRetry g_protection_retry;
+
+/* The original request always goes first. Earlier firmware, and any 14.x
+ * runtime that accepts it, never reaches the kernel map. */
+static int64_t
+poords4_remote_mprotect(pid_t pid, intptr_t address, size_t length,
+                        int current, int wanted)
+{
+    uint64_t arguments[6] = {
+        (uint64_t)address, (uint64_t)length,
+        (uint64_t)(uint32_t)wanted, 0, 0, 0};
+    int64_t result = poords4_remote_syscall(pid, SYS_mprotect, arguments);
+    if (result == 0 || (kernel_get_fw_version() >> 24) != 0x14)
+        return result;
+
+    unsigned entries = 0;
+    int widened = poords4_widen_max_protection(
+        pid, address, length, current, wanted, &entries);
+    ++g_protection_retry.refused;
+    g_protection_retry.entries += entries;
+    if (widened <= 0)
+        return result;
+    g_protection_retry.widened += (unsigned)widened;
+    result = poords4_remote_syscall(pid, SYS_mprotect, arguments);
+    if (result == 0)
+        ++g_protection_retry.recovered;
+    return result;
+}
+
 static int
 poords4_remote_map(pid_t pid, size_t length, intptr_t *out_address)
 {
@@ -159,11 +189,9 @@ poords4_remote_cow_write(pid_t pid, intptr_t address,
 
     uint64_t target_page = (uint64_t)address &
         ~(POORDS4_TARGET_PAGE_SIZE - 1u);
-    uint64_t writable_args[6] = {
-        target_page, POORDS4_TARGET_PAGE_SIZE,
-        PROT_READ | PROT_WRITE, 0, 0, 0};
-    stages[4] = poords4_remote_syscall(
-        pid, SYS_mprotect, writable_args);
+    stages[4] = poords4_remote_mprotect(
+        pid, (intptr_t)target_page, (size_t)POORDS4_TARGET_PAGE_SIZE,
+        final_protection, PROT_READ | PROT_WRITE);
     if (stages[4] != 0)
         goto done;
 
@@ -198,6 +226,20 @@ done:
 #define POORDS4_PAD_CLIENT_PRODUCT_1160 UINT32_C(0x62)
 
 static void report_printf(int fd, const char *format, ...);
+
+/* Silent unless a 14.x console refused a request. */
+static void
+report_protection_retry(int fd, const char *stage)
+{
+    const PoorDS4ProtectionRetry *retry = &g_protection_retry;
+    if (retry->refused)
+        report_printf(fd,
+            "%s_mprotect_widen result=%d refused=%u entries=%u widened=%u\n",
+            stage, retry->recovered == retry->refused ? 0 : -1,
+            retry->refused, retry->entries, retry->widened);
+    g_protection_retry = (PoorDS4ProtectionRetry){0};
+}
+
 static int remote_pad_identity(
     pid_t pid, intptr_t libpad_base, int32_t pad_handle,
     int32_t *out_connected, uint16_t *out_vendor, uint16_t *out_product);
@@ -7265,11 +7307,12 @@ wireless_ds4_game_bridge_run_passive(
         }
     }
 
-    uint64_t code_protection_args[6] = {
-        (uint64_t)code_address, (uint64_t)code_mapping_size,
-        PROT_READ | PROT_EXEC, 0, 0, 0};
-    if (poords4_remote_syscall(
-            target, SYS_mprotect, code_protection_args) != 0) {
+    g_protection_retry = (PoorDS4ProtectionRetry){0};
+    int64_t code_protection_result = poords4_remote_mprotect(
+        target, code_address, code_mapping_size,
+        PROT_READ | PROT_WRITE, PROT_READ | PROT_EXEC);
+    report_protection_retry(report_fd, "code");
+    if (code_protection_result != 0) {
         report_printf(report_fd, "error=code_mprotect_rx\n");
         goto done;
     }
@@ -7412,6 +7455,7 @@ wireless_ds4_game_bridge_run_passive(
     g_game_bridge_direct_packets = 0;
     if (out_args_kaddr)
         *out_args_kaddr = args_address;
+    report_protection_retry(report_fd, "slot");
     report_printf(
         report_fd,
         "stub_size=%zu\ncode_size=%zu\ncode_address=0x%lx\n"
@@ -7426,6 +7470,7 @@ rollback:
     /* Do not retry a partial installation. Only undo entries still owned
      * by this instance. Keep published memory alive until application exit. */
     result = POORDS4_GAME_BRIDGE_UNSAFE_RETRY;
+    report_protection_retry(report_fd, "slot");
     while (patched_count > 0 && wireless_ds4_game_bridge_image_state(target) == 0) {
         uint32_t index = --patched_count;
         intptr_t current = 0;
