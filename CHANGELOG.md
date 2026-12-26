@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.3.1-beta.3 (local testing)
+
+- Distinguish different reasons why PoorDS4 cannot identify a single game.
+- Include consecutive wait observations, session totals and reader results
+  in the short report.
+- Keep the specific waiting state and controller evidence in the PC
+  summary. Identify old setup reports from a different build.
+- Retain beta 2 game handling, firmware recognition and player routing.
+
 ## v0.3.1-beta.2
 
 - Add a short, shareable status report and a save notification for

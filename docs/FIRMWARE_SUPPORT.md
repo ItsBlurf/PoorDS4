@@ -4,6 +4,20 @@ PoorDS4 requires a jailbroken PS5 environment with the SDK services and remote
 syscall support used by the bridge. Firmware recognition and successful game
 input are separate checks.
 
+## v0.3.1-beta.3 field diagnostics
+
+The [FC 27 report on 14.42](https://github.com/ItsBlurf/PoorDS4/issues/66#issuecomment-8084007923)
+recorded a connected DS4 and zero game sessions. Beta 2 could not
+identify one game. Both setup files came from beta 1.
+[Another 14.42 report](https://github.com/ItsBlurf/PoorDS4/issues/67#issuecomment-8092853762)
+describes a startup notification and no input. It does not include a
+matching status report.
+
+Beta 3 keeps the current firmware list and game selection rules. Its
+[waiting reasons](USAGE.md#when-poords4-cannot-identify-one-game)
+distinguish multiple apps from incomplete, inconsistent or oversized
+app lists. None of these conditions is confirmed as the cause on 14.42.
+
 ## v0.3.1-beta.2
 
 Beta 2 adds a [shareable status report](USAGE.md#diagnostics) to help

@@ -124,7 +124,12 @@ version, any launcher used and your firmware and runtime versions.
 The DS4 can be connected even though no game has received input.
 
 Beta 3 adds `wait_reason` to this state. Earlier reports do not say
-which check prevented the session from starting.
+which check prevented the session from starting. The `wait_reports`
+counter counts consecutive supervisor reports with this reason. It
+normally advances about once every five seconds. Check `sessions` and
+`output_frames` to see whether PoorDS4 had already served a game.
+The reader sequence, last result, queue and fallback counters help
+distinguish an empty queue from repeated failures.
 
 | Reason | What the report shows |
 | --- | --- |
@@ -159,7 +164,9 @@ include the following.
 
 From this source checkout, run the following with Python 3.10 or newer.
 It reads `game-pad-bridge-status.txt` and, if available,
-`game-pad-bridge-last.txt` from the same folder. It does not
+`game-pad-bridge-last.txt` from the same folder. When no game is identified,
+it also checks the build recorded in `game-pad-bridge-first-failure.txt`
+if present. It does not
 connect to a console or upload files.
 
 ```sh

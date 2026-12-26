@@ -63,6 +63,35 @@ gameplay testing. Report that remaining scope alongside the test result.
 
 ## Firmware beta results
 
+### Local beta 3 checks
+
+The 14.42 report from [FC 27](https://github.com/ItsBlurf/PoorDS4/issues/66#issuecomment-8084007923)
+shows beta 2 receiving DS4 input with no active game. The current
+reader and status reports agree on 11,316 queued reads, zero queue
+errors and 1,232 fallbacks. Both setup reports are from beta 1. The
+latest setup file is identical to the older upload. It cannot explain
+the FC 27 session. The PC tool now identifies both older files.
+
+On firmware 11.60, one wireless DS4 delivered input to the same ten
+[PS5 games](FIRMWARE_SUPPORT.md#tested-games) tested with beta 2.
+Each game was launched once. All nine switches showed neutral input
+and successful cleanup. Paired captures showed advancing reader and
+game counters, the same input APIs as beta 2, one assigned player
+and three inactive slots.
+
+- Risk of Rain 2 connected after three automatic retries.
+- Elden Ring opened its controller after the first capture. A later
+  pair recorded 482 matched calls without a controller change.
+- Three writes missed as Split Fiction exited. The game was no longer
+  running at the next check. Cleanup succeeded, and the following game
+  received input. No change was made to controller routing or vibration.
+
+All 42 Windows and Linux tests passed on each platform. Isolated tests
+on PS5 covered two million simulated reads, 21,120 player joins and
+69,120 rejoin cycles. These do not verify live multiplayer or gameplay
+on 14.x. The distinct waiting reasons were tested with synthetic cases.
+
+
 **v0.3.1-beta.2 on PS5 firmware 11.60.** One wireless DS4 delivered input
 across [ten installed games](FIRMWARE_SUPPORT.md#tested-games), 12 launches
 and 11 switches. Each switch showed neutral input and successful game
@@ -207,7 +236,7 @@ still need checks on this beta. The multiplayer figures above use modeled player
 
 ## Firmware beta checks
 
-For v0.3.1-beta.2, record each stage separately for each firmware
+For v0.3.1-beta.3, record each stage separately for each firmware
 and runtime combination. Use the three files from the same build.
 
 1. Confirm a fresh bridge log with the beta version and a startup notification.

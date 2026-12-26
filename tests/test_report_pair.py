@@ -220,7 +220,12 @@ int main(void) {
     def test_unknown_title_and_previous_build(self):
         waiting = STATUS.replace("waiting_game_ready", "waiting_for_unique_game")
         waiting = waiting.replace("game_pid=42", "game_pid=-1").replace("beta.1", "beta.2")
+        (self.folder / "game-pad-bridge-first-failure.txt").write_text(LAST)
         result = self.compare(waiting)
+        self.assertIn("First failure report is from a different build", result)
+        self.assertIn("Last setup report is from a different build", result)
+        self.assertIn("Consecutive observations 4", self.compare(
+            waiting.replace("sessions=", "wait_reports=4\nsessions=")))
         for part in ("waiting_for_unique_game", "exact reason", "DS4 connected",
                      "sessions 0", "different build (0.3.1-beta.1)"):
             self.assertIn(part, result)

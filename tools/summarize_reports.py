@@ -37,7 +37,9 @@ def game_wait_message(state, supervisor):
         }
         reason = field(supervisor, "wait_reason", r"[a-z_]{1,32}")
         why = reasons.get(reason, "The exact reason was not recorded.")
-        return f"Could not identify a single game (waiting_for_unique_game). {why}"
+        count = field(supervisor, "wait_reports")
+        observations = f" Consecutive observations {count}." if count else ""
+        return f"Could not identify a single game (waiting_for_unique_game). {why}{observations}"
     if state == "waiting_for_next_game":
         return "Waiting for the next game."
     if state == "waiting_for_game":
@@ -110,9 +112,11 @@ def summarize(folder):
         answer.append(f"No stable active bridge in this snapshot. Cumulative sessions {sessions or 'unknown'}, output frames {frames or 'unknown'}.")
 
     if wait:
-        previous = field(last, "poords4_version", version)
-        if previous and previous != build:
-            answer.append(f"Last setup report is from a different build ({previous}).")
+        first = read_report(folder / "game-pad-bridge-first-failure.txt", 1048576)
+        for name, text in (("Last setup", last), ("First failure", first)):
+            previous = field(text, "poords4_version", version)
+            if previous and previous != build:
+                answer.append(f"{name} report is from a different build ({previous}).")
         return answer + ["No setup result can be attributed to this capture."]
     if not re.search(r"\nresult=-?[0-9]+\n\Z", last):
         answer.append("Last setup report missing or incomplete. Collect both files before switching apps.")

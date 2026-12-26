@@ -4,7 +4,12 @@ Play native PS5 games and homebrew with a wireless DualShock 4 (DS4).
 Start PoorDS4 once on your PS5. It follows you between games and keeps
 each player's input separate, including when a DualSense is connected.
 
-**v0.3.1-beta.2** adds [one report to share](docs/USAGE.md#diagnostics)
+**v0.3.1-beta.3 is a local diagnostic build.** It explains why PoorDS4
+may be waiting for a game even when the DS4 is connected. [Collect a
+report](docs/USAGE.md#diagnostics) with the game open. Input on firmware
+14.x is still unverified.
+
+The published **v0.3.1-beta.2** adds [one report to share](docs/USAGE.md#diagnostics)
 when a game ignores the controller. It keeps beta 1’s startup support for
 **14.00, 14.10, 14.20, 14.22, 14.23, 14.40 and 14.42**.
 
