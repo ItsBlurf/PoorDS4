@@ -126,7 +126,12 @@ function parseReport(text) {
   const app = data.game_title_id || data.pending_title_id;
   let result = data.state.replaceAll('_',' ');
   if (data.recent_setup==='memory_permission_failed') result = 'Memory permission failed';
-  else if (data.state==='active' && data.bridge==='active') result = 'Game session active';
+  else if (data.state==='active') {
+    if (data.reader==='disconnected') result = 'Controller disconnected';
+    else if (data.reader!=='connected') result = 'Controller status unverified';
+    else if (data.bridge!=='active') result = 'Game connection unconfirmed';
+    else result = 'Game session active';
+  }
   else if (data.state==='waiting_for_unique_game') result = 'Waiting to identify one game';
   else if (data.state==='game_skipped') result = 'Game setup stopped';
   return {data,fw,app,result,body:rows.join('\n')};
