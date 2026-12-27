@@ -99,8 +99,9 @@ static void fresh(void) {
     g_reader_pid=31;g_reader_args=32;
 }
 int main(void) {
-    const char *states[]={"game_skipped","bridge_cleanup_failed","stale_recovery_failed","recovery_incomplete"};
-    for(int i=0;i<4;i++) {
+    const char *states[]={"game_skipped","bridge_cleanup_failed","stale_recovery_failed","recovery_incomplete","bridge_ready_failed"};
+    const int uncertain[]={0,1,1,1,0};
+    for(int i=0;i<5;i++) {
         fresh();reset_at=4;stop_at=12;
         assert(wait_for_game_exit_or_stop(71,states[i],1,616)==!i);
         assert(ticks==(i?12:4));assert(!i || reads==0);
@@ -109,7 +110,7 @@ int main(void) {
         assert(ticks==(i?12:3));assert(marker==(i?1:0));
         fresh();reset_at=4;end_at=12;
         wait_for_game_exit_or_stop(71,states[i],1,616);
-        assert(g_unconfirmed_game==(i?-1:0)&&ticks==(i?12:4));
+        assert(g_unconfirmed_game==(uncertain[i]?-1:0)&&ticks==(i?12:4));
     }
     for(int wrong=1;wrong<=3;wrong++) {
         fresh();g_pad_state=wrong;reset_at=0;stop_at=10;
@@ -198,4 +199,67 @@ int main(void) {
             subprocess.run([os.environ.get("POORDS4_HOST_CC", "gcc"), "-std=c11", "-O2",
                             "-Wall", "-Wextra", "-Werror", "-I", str(ROOT / "payload"),
                             str(src), "-o", str(exe)], check=True)
+            subprocess.run([str(exe)], check=True, timeout=10)
+
+    def test_reset_file_requires_consumption(self):
+        source = (ROOT / "payload/game_pad_bridge_main.c").read_text()
+        active_source = function(source, "run_game_session")
+        start = active_source.index("            if (access(GAME_BRIDGE_RESET_FILE, F_OK)")
+        active = active_source[start:active_source.index("\n            }", start) + len("\n            }")]
+        start = source.index("        if (access(GAME_BRIDGE_RESET_FILE, F_OK)", source.index("main(void)"))
+        waiting = source[start:source.index("\n        }", start) + len("\n        }")]
+        program = r'''
+#include <assert.h>
+#define F_OK 0
+#define GAME_BRIDGE_RESET_FILE "modeled-reset"
+enum { SESSION_END_STOP_REQUESTED, SESSION_END_RESET_REQUESTED };
+static int marker, fail, consumes, notices, sleeps;
+static int model_access(const char *path,int mode) { (void)path;(void)mode;return marker?0:-1; }
+static int model_unlink(const char *path) { (void)path;++consumes;if(fail)return -1;marker=0;return 0; }
+#define access model_access
+#define unlink model_unlink
+#define poords4_log(...) ((void)0)
+static void game_bridge_notify(const char *message) { (void)message;++notices; }
+static int sleep_interruptible(unsigned delay) { assert(delay==500000);++sleeps;return 0; }
+static int active_request(void) {
+    int end_reason=SESSION_END_STOP_REQUESTED;
+    do {
+''' + active + r'''
+    }while(0);
+    return end_reason==SESSION_END_RESET_REQUESTED;
+}
+static int waiting_requests(void) {
+    int reader_restart_required=0,restarts=0;
+    for(int tick=0;tick<5;tick++) {
+        if(reader_restart_required) {++restarts;reader_restart_required=0;}
+''' + waiting + r'''
+    }
+    return restarts+reader_restart_required;
+}
+int main(void) {
+    for(fail=0;fail<2;fail++)for(int present=0;present<2;present++) {
+        marker=present;consumes=notices=sleeps=0;
+        int accepted=0;
+        for(int tick=0;tick<5;tick++)accepted+=active_request();
+        assert(accepted==(present&&!fail));
+        assert(marker==(present&&fail));
+        marker=present;consumes=notices=sleeps=0;
+        assert(waiting_requests()==(present&&!fail));
+        assert(notices==(present&&!fail)&&sleeps==notices);
+        assert(marker==(present&&fail));
+    }
+    /* Clearing an error must allow the next legitimate request without
+     * restarting the payload or losing the one-shot semantics. */
+    marker=1;fail=1;assert(!active_request()&&marker);
+    fail=0;assert(active_request()&&!marker);
+    marker=1;fail=1;assert(!waiting_requests()&&marker);
+    fail=0;assert(waiting_requests()==1&&!marker);
+    return 0;
+}
+'''
+        with tempfile.TemporaryDirectory() as tmp:
+            src, exe = Path(tmp) / "reset-file.c", Path(tmp) / "reset-file.exe"
+            src.write_text(program)
+            subprocess.run([os.environ.get("POORDS4_HOST_CC", "gcc"), "-std=c11", "-O2",
+                            "-Wall", "-Wextra", "-Werror", str(src), "-o", str(exe)], check=True)
             subprocess.run([str(exe)], check=True, timeout=10)

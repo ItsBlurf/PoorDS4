@@ -7,9 +7,10 @@ input are separate checks.
 ## v0.3.1-beta.7
 
 This beta fixes dashboard actions, saved-capture labeling and ordinary
-retry/reset handling. Controller routing is unchanged. The same functional
-code was checked locally on **11.60 with one wireless DS4** across ten PS5
-titles, native PS4 passthrough and a software reader reset.
+retry/reset handling, including the per-player held-control fallback when
+overlay observation is unavailable. Controller routing is unchanged. The final
+candidate was checked locally on **11.60 with one DS4** across ten PS5 titles,
+native PS4 passthrough and a software reader reset.
 See [the exact scope](TESTING.md#beta-7-verification).
 
 ### Community evidence from beta 6

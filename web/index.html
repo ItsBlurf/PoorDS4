@@ -184,6 +184,7 @@ const states = new Set(('active waiting_for_game waiting_for_next_game waiting_f
 const statusOnly = new Set(('game_skipped bridge_ready_failed bridge_cleanup_failed stale_recovery_failed recovery_incomplete recovering_wireless_controller').split(' '));
 const waitingForExit = new Map([
   ['game_skipped','Game setup stopped'],
+  ['bridge_ready_failed','Game connection failed'],
   ['stale_recovery_failed','Previous session recovery failed'],
   ['bridge_cleanup_failed','Game cleanup failed'],
   ['recovery_incomplete','Recovery incomplete']

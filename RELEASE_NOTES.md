@@ -6,24 +6,26 @@ One ELF includes the controller bridge and dashboard.
 
 ## What's changed
 
-- **Dashboard fixes:** Stop and diagnostic saves work in Firefox and WebKit browsers.
-- **Reports that stay clear:** saved captures show their game ID, session and time.
-  Changing games or controller labels warns before copying older readings.
-- **Recovery fixes:** recognized DS4 reset requests can retry a stopped setup
-  with fresh controller discovery. Reset requests are also handled during reader
-  recovery. Failed cleanup waits for the affected app to close.
+- **Recovery:** prevents repeated reader restarts from an unconsumed reset file.
+  Reset requests can retry stopped setup and are handled during reader recovery.
+- **Menus:** guards held controls for the affected player when the overlay
+  monitor is unavailable and the system intercepts input.
+- **Dashboard:** fixes Stop/diagnostic saves in Firefox and WebKit and explains
+  when the affected app must close.
+- **Reports:** shows the saved game ID, session and time, with warnings before
+  copying readings from a changed test.
 
 ## What was tested
 
-On **11.60 with one wireless DS4**, the dev.9 code prepared for this beta
-had advancing connected reads in **ten PS5 games**, native PS4 input in A Way Out,
-repeated Risk of Rain 2 launches and a software reader reset in Spider-Man 2.
-Dashboard diagnostics passed in Chrome, Firefox and WebKit; Stop was confirmed
-by process exit. The beta 7 release build was checked on PC.
+The final candidate had connected reads in **ten PS5 games on 11.60 with one
+DS4**, A Way Out's native PS4 path, repeated Risk of Rain 2 launches and an
+in-game software reader reset. Browser checks covered Chrome, Firefox and WebKit.
+Host tests covered recovery, player isolation and the missing-monitor fallback.
 
+GTA VI recorded one isolated read rejection while input continued.
 Physical reconnect, real multiplayer and 14.x hardware remain unverified locally.
-Beta 6 users reported working input in some 14.42 games and PS5SX3 on 14.00;
-other setup/recovery failures remain open. **Vibration is unchanged and unavailable.**
+Community beta 6 reports confirm some 14.42 games and PS5SX3 on 14.00;
+other failures remain open. **Vibration remains unavailable.**
 [Full test scope](https://github.com/ItsBlurf/PoorDS4/blob/v0.3.1-beta.7/docs/TESTING.md#beta-7-verification).
 
 ## How to send logs on GitHub

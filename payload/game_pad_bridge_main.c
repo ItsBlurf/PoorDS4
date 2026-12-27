@@ -897,6 +897,7 @@ make_neutral_connected_pad(ScePadData *pad)
 static void
 update_game_focus(GameInputFocus *focus, pid_t game_pid, unsigned tick)
 {
+    focus->intercepted_fallback = g_overlay_flag < 0;
     if (g_app_focus_flag >= 0 && !focus->app_id && tick % 120u == 0) {
         app_info_t info = {0};
         if (sceKernelGetAppInfo(game_pid, &info) == 0 &&
@@ -958,7 +959,9 @@ publish_game_pad(GameInputFocus *focus, pid_t game_pid, intptr_t bridge_args,
      * first usable report to seed only this player's held controls. */
     int seed = !intercepted && slot->await_menu_sample;
     if (intercepted) {
-        if (focus->blocked)
+        /* Without an overlay observer, system interception is the only
+         * ownership signal. Guard this player's held controls on return. */
+        if (focus->blocked || focus->intercepted_fallback)
             slot->await_menu_sample = 1;
     } else {
         slot->reset_held = !simulated && poords4_reset_held(source);
@@ -1903,8 +1906,8 @@ run_game_session(pid_t reader_pid, intptr_t reader_args,
                 end_reason = SESSION_END_RESET_REQUESTED;
                 break;
             }
-            if (access(GAME_BRIDGE_RESET_FILE, F_OK) == 0) {
-                (void)unlink(GAME_BRIDGE_RESET_FILE);
+            if (access(GAME_BRIDGE_RESET_FILE, F_OK) == 0 &&
+                unlink(GAME_BRIDGE_RESET_FILE) == 0) {
                 poords4_log(
                     "[PoorDS4] reset requested via reset trigger file\n");
                 end_reason = SESSION_END_RESET_REQUESTED;
@@ -2599,8 +2602,8 @@ main(void)
             continue;
         }
 
-        if (access(GAME_BRIDGE_RESET_FILE, F_OK) == 0) {
-            (void)unlink(GAME_BRIDGE_RESET_FILE);
+        if (access(GAME_BRIDGE_RESET_FILE, F_OK) == 0 &&
+            unlink(GAME_BRIDGE_RESET_FILE) == 0) {
             poords4_log(
                 "[PoorDS4] reset requested via file while waiting for game\n");
             game_bridge_notify(

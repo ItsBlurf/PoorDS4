@@ -10,11 +10,17 @@
   rediscover controllers before trying again.
 - Handle the normal reset file during reader recovery. Wait for the affected
   app to close if reset cleanup fails.
+- Avoid repeated reader restarts when a reset marker cannot be consumed.
+- Add close-app guidance for repeated bridge-readiness failure.
+- Guard returning held controls per player when the overlay observer is
+  unavailable and a source report shows system interception.
 - Explain stopped setup and cleanup waits in the dashboard.
 
-The dev.9 code prepared for this beta had advancing connected reads in ten
-PS5 titles on 11.60 with one DS4, native PS4 passthrough and a software reader
-reset. The versioned release build was checked on PC. Physical reconnection,
+The final beta 7 candidate had advancing connected reads in ten PS5 titles
+on 11.60 with one DS4, native PS4 passthrough and a software reader reset.
+It passed 53 controller/supervisor/reporting tests on Linux (51 passed with
+two platform skips on Windows). GTA VI recorded one isolated read rejection
+with continued input. Physical reconnection,
 real multiplayer and 14.x hardware remain outside the local hardware results.
 Controller routing and vibration behavior are unchanged.
 See [verification](docs/TESTING.md#beta-7-verification).

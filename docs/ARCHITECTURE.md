@@ -93,8 +93,10 @@ The supervisor compares the game's full application ID with
 `SceShellCoreUtilAppFocus` on each input cycle. Control Center can keep the
 game focused, so the supervisor also checks the overlay bit in
 `SceShellCoreUtilPowerControl`. Both reads are nonblocking and leave the
-system flags intact. The two signals operate independently. An unavailable
-signal cannot protect its path, and a failed poll retains the last known state.
+system flags intact. The two signals operate independently, and a failed
+poll retains the last known state. If the overlay observer cannot open, a
+system-intercepted source report arms only that player's return-release guard.
+Signals that were never observed remain unknown.
 
 While either signal blocks gameplay, every bridged DS4 publishes a connected
 neutral sample with its own timestamp and connection count. An intercepted

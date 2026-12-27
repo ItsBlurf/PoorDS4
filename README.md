@@ -19,6 +19,9 @@ if the stable release works for you.
 - **Recovery:** a recognized DS4 can request a fresh setup attempt after
   setup stops. Reset requests also work while waiting for reader recovery.
   Failed cleanup keeps the existing wait for the affected app to close.
+  An unconsumed reset file no longer causes repeated reader restarts.
+- **Menu fallback:** when the overlay monitor is unavailable, system-intercepted
+  reports guard that player's held controls until release.
 
 **14.x status:** successful beta 6 reports cover some 14.42 games and
 PS5SX3 on 14.00. Setup and reconnection failures remain under investigation.
@@ -74,14 +77,15 @@ or [advanced troubleshooting](docs/USAGE.md#diagnostics).
 
 ## What was checked
 
-On **11.60 with one wireless DS4**, the dev.9 code prepared for this beta
-had advancing connected reads in ten PS5 games. Checks also covered A Way Out's
-native PS4 path, repeated Risk of Rain 2 launches, attaching to an already-open
-game and a software reader reset in Spider-Man 2.
+The final beta 7 candidate had advancing connected reads in **ten PS5
+games on 11.60 with one DS4**. Checks also covered A Way Out's native PS4
+path, repeated Risk of Rain 2 launches, attaching to an already-open game
+and a software reader reset in Spider-Man 2.
 
 Chrome, Firefox and WebKit saved diagnostics on the PS5; Stop was followed by
-confirmed process exit. Host tests covered controller routing, recovery and
-reporting. The beta 7 release build was checked separately on PC.
+confirmed process exit. Host tests covered controller routing, recovery and reporting, including four-player
+interception fallback cases. GTA VI recorded one isolated read rejection
+while reads continued; see the detailed results.
 See [test scope and results](docs/TESTING.md#beta-7-verification).
 
 ## Known limits

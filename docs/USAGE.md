@@ -57,6 +57,10 @@ If PoorDS4 loses controller readings during menu navigation, it may treat
 the first input on return as a held control. Release that button and press
 again, or center the stick. Other controls can still be used.
 
+If the overlay monitor is unavailable, a system-intercepted report also
+guards that player's held controls on return. Release the held control once;
+the other players keep their own input.
+
 ## Changing controllers
 
 When switching from a DualSense to a DS4, choose the same profile and let
@@ -80,8 +84,8 @@ If the dashboard says **Game setup stopped**, choose **Use latest only**
 and copy or download the report first. A recognized DS4 can then use the shortcut to
 request a fresh controller scan and another bounded setup attempt.
 
-For **Game cleanup failed**, **Previous session recovery failed** or
-**Recovery incomplete**, save the report and your progress, then close the
+For **Game connection failed**, **Game cleanup failed**, **Previous session
+recovery failed** or **Recovery incomplete**, save the report and your progress, then close the
 affected app. Leave PoorDS4 running and check the next status. The shortcut
 does not override those cleanup waits.
 

@@ -24,6 +24,7 @@ typedef struct {
     int background, overlay, blocked;
     unsigned neutral_packets, menu_buttons;
     int writer_failed;
+    int intercepted_fallback;
     GameFocusSlot slots[POORDS4_MAX_SLOTS];
 } GameInputFocus;
 
