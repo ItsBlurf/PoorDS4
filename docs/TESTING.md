@@ -52,6 +52,14 @@ That comparison detects changes; it does not establish correctness or treat
 0.3.0 as a stability oracle. Shared code was checked against independent
 behavior contracts, which exposed the missing-observer interception gap.
 
+The shipped build (`641d805a…`) adds supervisor-side diagnostics on top of that
+candidate; its game and reader callback bytes are byte-identical to it (verified
+with `check_copied_code`), so the observations below carry over. The shipped
+build was re-verified on 11.60: a clean boot with error-free DS4 reads, and Risk
+of Rain 2 and GTA VI bridged with input flowing through game switches and a
+clean game exit. A Way Out could not be launched for the passthrough re-check on
+this run (not installed); that path is unchanged from the candidate above.
+
 The following console observations establish connected input reads and
 lifecycle behavior. Physical button response and full gameplay require
 player confirmation.

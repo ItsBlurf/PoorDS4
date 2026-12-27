@@ -14,6 +14,9 @@ One ELF includes the controller bridge and dashboard.
   when the affected app must close.
 - **Reports:** shows the saved game ID, session and time, with warnings before
   copying readings from a changed test.
+- **Diagnostics:** a failed setup now names the exact step that was refused
+  (including which allocation call on 14.x), and a read that returns no input
+  records why — so reports pinpoint the cause. Input handling is unchanged.
 
 ## What was tested
 
@@ -21,6 +24,11 @@ The final candidate had connected reads in **ten PS5 games on 11.60 with one
 DS4**, A Way Out's native PS4 path, repeated Risk of Rain 2 launches and an
 in-game software reader reset. Browser checks covered Chrome, Firefox and WebKit.
 Host tests covered recovery, player isolation and the missing-monitor fallback.
+
+This build adds the diagnostics above; its controller, reader and in-game bridge
+code is byte-identical to that candidate. It was re-verified on 11.60 with a
+clean boot, error-free DS4 reads, and Risk of Rain 2 and GTA VI bridged with
+input flowing through game switches and exit.
 
 GTA VI recorded one isolated read rejection while input continued.
 Physical reconnect, real multiplayer and 14.x hardware remain unverified locally.

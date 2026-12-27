@@ -15,14 +15,20 @@
 - Guard returning held controls per player when the overlay observer is
   unavailable and a source report shows system interception.
 - Explain stopped setup and cleanup waits in the dashboard.
+- Report the exact refused step on a failed setup (which allocation call on
+  14.x) and record why a read returned no input; observability only, with no
+  change to input acceptance.
 
 The final beta 7 candidate had advancing connected reads in ten PS5 titles
 on 11.60 with one DS4, native PS4 passthrough and a software reader reset.
-It passed 53 controller/supervisor/reporting tests on Linux (51 passed with
-two platform skips on Windows). GTA VI recorded one isolated read rejection
-with continued input. Physical reconnection,
-real multiplayer and 14.x hardware remain outside the local hardware results.
-Controller routing and vibration behavior are unchanged.
+This build adds the supervisor-side diagnostics above; its controller, reader
+and in-game bridge code is byte-identical to that candidate, and it was
+re-verified on 11.60 (clean boot, error-free DS4 reads, Risk of Rain 2 and GTA
+VI bridged through game switches and exit). The host suite passes, with two
+POSIX-socket tests that run on Linux/WSL only. GTA VI recorded one isolated read
+rejection with continued input. Physical reconnection, real multiplayer and
+14.x hardware remain outside the local hardware results. Controller routing and
+vibration behavior are unchanged.
 See [verification](docs/TESTING.md#beta-7-verification).
 
 ## v0.3.1-beta.6 (prerelease)
