@@ -13,8 +13,10 @@
  * refuses to make new game memory executable.
  *
  * mja00 found the field and the fix for kstuff-ng on 14.00 (b2c2a058).
- * Fenix46 extended it to later 14.x and 311budz confirmed it with PoorDS4
- * on 14.42. This version proves the layout before it changes anything. */
+ * Fenix46 extended it to later 14.x; ng643 implemented the same widen on
+ * kstuff-ng's no-TF syscall path (now in kstuff-NG v1.06); and 311budz
+ * confirmed it with PoorDS4 on 14.42. This version proves the layout before
+ * it changes anything. */
 #define POORDS4_VM_ENTRY_NEXT       0x08u
 #define POORDS4_VM_ENTRY_START      0x20u
 #define POORDS4_VM_ENTRY_END        0x28u

@@ -59,6 +59,10 @@ A report here does not imply the reporter tested this release.
   for controller and game setup reports on 14.10 and 14.42.
   [311budz, #71](https://github.com/ItsBlurf/PoorDS4/issues/71#issuecomment-8099517834)
   reported ProsperoEden results on a modified beta 4.
+  ReLyf47 also reported beta 6 dashboard Stop and late-connection failures.
+- [kamelpro413-eng](https://github.com/ItsBlurf/PoorDS4/issues/67#issuecomment-8103552315)
+  and [joanescluz](https://github.com/ItsBlurf/PoorDS4/issues/67#issuecomment-8109393932)
+  supplied successful beta 6 reports for 14.42 games and PS5SX3 on 14.00.
 - [sammy00007, #62](https://github.com/ItsBlurf/PoorDS4/issues/62)
   and [yayo1702, #12](https://github.com/ItsBlurf/PoorDS4/issues/12#issuecomment-5775029011)
   for Need for Speed Unbound reports and controller diagnostics.
@@ -97,6 +101,10 @@ at offset `0x66`) before the `mprotect` originates with
 [mja00](https://github.com/mja00/kstuff-ng/commit/b2c2a058) for kstuff-ng on
 14.00 and was extended to later 14.x by
 [Fenix46](https://github.com/Fenix46/kstuff-ng-14.xx) (ElKerninoStuff).
+[ng643](https://github.com/mja00/kstuff-ng/pull/3) implemented the same widen
+on kstuff-ng's 14.x no-TF syscall path, now shipping upstream in
+[kstuff-NG v1.06](https://github.com/EchoStretch/kstuff-ng/releases/tag/v1.06)
+(`kstuff-14xx.elf`) with the same field and offset PoorDS4 uses.
 [311budz](https://github.com/ItsBlurf/PoorDS4/issues/71#issuecomment-8099517834)
 reported that the same approach makes PoorDS4 work on 14.42. PoorDS4's
 `payload/protection_limit.h` is an independent implementation of that idea:

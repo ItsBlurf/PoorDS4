@@ -4,6 +4,34 @@ PoorDS4 requires a jailbroken PS5 environment with the SDK services and remote
 syscall support used by the bridge. Firmware recognition and successful game
 input are separate checks.
 
+## v0.3.1-beta.7
+
+This beta fixes dashboard actions, saved-capture labeling and ordinary
+retry/reset handling. Controller routing is unchanged. The same functional
+code was checked locally on **11.60 with one wireless DS4** across ten PS5
+titles, native PS4 passthrough and a software reader reset.
+See [the exact scope](TESTING.md#beta-7-verification).
+
+### Community evidence from beta 6
+
+| Firmware | What the reports establish |
+| --- | --- |
+| 14.42 | Users reported working DS4 input in [Juicy Realm](https://github.com/ItsBlurf/PoorDS4/issues/67#issuecomment-8103552315) and [FC 27](https://github.com/ItsBlurf/PoorDS4/issues/66#issuecomment-8109415861). Other setup and recovery failures remain open. |
+| 14.00 | A user reported working DS4 input in [PS5SX3 / Project Diva](https://github.com/ItsBlurf/PoorDS4/issues/67#issuecomment-8109393932). This is emulator evidence. |
+| 14.40 | A [Hades setup report](https://github.com/ItsBlurf/PoorDS4/issues/66#issuecomment-8122198095) stopped after six attempts without an active session. The cause is unconfirmed. |
+| 14.10 / 14.23 | No matched beta 6 success was established in the reviewed reports. An issue's title does not establish the firmware of every reply. |
+
+The Tekken 8 mixed-controller comment repeats FC 27's saved readings.
+The player's success report is useful, but those readings do not verify
+a separate multiplayer session. Beta 7 makes old or changed captures clearer.
+
+Physical late connection/reconnection and mixed-controller play still need
+matched before/after evidence. Local software-reset tests do not establish
+Bluetooth pairing behavior on 14.x. Do not update your console just to test.
+
+The older qualification notes below describe what was known for each build
+at the time; the community results above are newer.
+
 ## v0.3.1-beta.6
 
 Beta 6 addresses the memory-permission failure that stopped game setup on
@@ -12,7 +40,7 @@ protection check, so the request to make PoorDS4's in-game code executable
 (`error=code_mprotect_rx`) was refused. PoorDS4 now widens the game mapping's
 maximum protection and retries, the same cause and approach a
 [14.42 report](https://github.com/ItsBlurf/PoorDS4/issues/71#issuecomment-8099517834)
-identified. Credit for the approach is in [NOTICE](NOTICE.md).
+identified. Credit for the approach is in [NOTICE](../NOTICE.md).
 
 This is gated tightly so nothing else changes:
 
@@ -33,6 +61,13 @@ bit and the page then ran; and beta 6 itself started on 11.60, detected a
 wireless DS4 and ran its reader with no regression. **In-game input on
 14.x is not yet confirmed** and needs a tester on that firmware; on 11.60
 the new path never runs.
+
+Testing on 14.x needs a current kstuff for that firmware, such as
+[kstuff-NG v1.06](https://github.com/EchoStretch/kstuff-ng/releases/tag/v1.06)
+`kstuff-14xx.elf` (the 14.x file, not `kstuff.elf`). That build also performs
+the same `max_protection` widen in its own 14.x `mprotect` path, so PoorDS4's
+request may already succeed before its recovery runs; the recovery still
+covers kstuff builds without it.
 
 ## v0.3.1-beta.5
 

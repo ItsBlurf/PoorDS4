@@ -5,8 +5,8 @@ body:
     id: build
     attributes:
       label: PoorDS4 version or build
-      description: Include the exact build from the log and the last working version if you know it.
-      placeholder: "Example: 0.3.1-beta.6, previously working on v0.3.0"
+      description: Use the version from the dashboard, report or log. Add the last working version if known.
+      placeholder: "Example: 0.3.1-beta.7, previously working on v0.3.0"
     validations:
       required: true
   - type: input
@@ -48,9 +48,9 @@ body:
     attributes:
       label: Diagnostics
       description: >-
-        If PoorDS4 shows a failure notification, attach a cropped photo or
-        /data/poords4/PoorDS4-failure.txt. With the built-in dashboard,
-        open the PS5 address on port 5914, select Capture 10 seconds while
-        trying the controls and paste the comment here. On older builds,
-        use the matching status helper and attach PoorDS4-report.txt.
-        Keep raw logs and account details private.
+        Open the dashboard address shown in the PS5 notification (port 5914).
+        Add the test details, choose Capture 10 seconds while trying the controls,
+        then paste the
+        prepared comment here. If setup stopped, choose Use latest only.
+        If the page will not open, attach a cropped photo of the PoorDS4
+        notification. Include whether the DS4 worked in the PS5 menu.

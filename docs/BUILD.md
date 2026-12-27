@@ -34,8 +34,7 @@ make -C payload release
 
 The release target checks the startup object and builds one distributable
 file, `payload/PoorDS4.elf`. The build embeds `web/index.html` using Python.
-It needs no JavaScript packages or external network assets. Only package
-this ELF for beta 5. Use `make -B -C payload all` for a
+It needs no JavaScript packages or external network assets. Package this ELF with `SHA256SUMS.txt`. Use `make -B -C payload all` for a
 debug build. The explicit `status` and `stop` targets remain available for
 developer checks and are excluded from the release build.
 Set `LLVM_CONFIG` explicitly when several LLVM versions are installed; the SDK
@@ -64,9 +63,7 @@ the matching line in the release’s `SHA256SUMS.txt`. Use
 `sha256sum PoorDS4.elf` on Linux or
 `Get-FileHash -Algorithm SHA256 .\PoorDS4.elf` in PowerShell.
 
-The ZIP is optional. It also includes the guides and offline report page.
-To verify all its files on Linux, run `sha256sum -c SHA256SUMS.txt` in
-the extracted directory.
+The guides and optional offline report page are available in the source checkout.
 
 ## Native Windows
 

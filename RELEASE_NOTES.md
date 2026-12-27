@@ -1,43 +1,55 @@
-# PoorDS4 v0.3.1-beta.6
+# PoorDS4 v0.3.1-beta.7
 
-**[Download PoorDS4.elf](https://github.com/ItsBlurf/PoorDS4/releases/download/v0.3.1-beta.6/PoorDS4.elf)**
+**[Download PoorDS4.elf](https://github.com/ItsBlurf/PoorDS4/releases/download/v0.3.1-beta.7/PoorDS4.elf)**
 
-This one file includes the controller bridge and dashboard.
+One ELF includes the controller bridge and dashboard.
 
-1. Connect your DS4 and choose your PS5 profile.
-2. Send `PoorDS4.elf` to your ELF loader once.
-3. Open a game and try the D-pad, left stick and X button.
+## What's changed
 
-**Upgrading?** Save and close your game and stop the old version first.
+- **Dashboard fixes:** Stop and diagnostic saves work in Firefox and WebKit browsers.
+- **Reports that stay clear:** saved captures show their game ID, session and time.
+  Changing games or controller labels warns before copying older readings.
+- **Recovery fixes:** recognized DS4 reset requests can retry a stopped setup
+  with fresh controller discovery. Reset requests are also handled during reader
+  recovery. Failed cleanup waits for the affected app to close.
 
-**14.x: please test.** Beta 6 fixes the memory-permission failure that
-stopped game setup on 14.x (`error=code_mprotect_rx`), using the approach a
-[14.42 report](https://github.com/ItsBlurf/PoorDS4/issues/71#issuecomment-8099517834)
-found. Earlier firmware is unchanged. In-game input on 14.x is not yet
-confirmed, so if you are on 14.x please try a game and send the reports below.
+## What was tested
+
+On **11.60 with one wireless DS4**, the dev.9 code prepared for this beta
+had advancing connected reads in **ten PS5 games**, native PS4 input in A Way Out,
+repeated Risk of Rain 2 launches and a software reader reset in Spider-Man 2.
+Dashboard diagnostics passed in Chrome, Firefox and WebKit; Stop was confirmed
+by process exit. The beta 7 release build was checked on PC.
+
+Physical reconnect, real multiplayer and 14.x hardware remain unverified locally.
+Beta 6 users reported working input in some 14.42 games and PS5SX3 on 14.00;
+other setup/recovery failures remain open. **Vibration is unchanged and unavailable.**
+[Full test scope](https://github.com/ItsBlurf/PoorDS4/blob/v0.3.1-beta.7/docs/TESTING.md#beta-7-verification).
 
 ## How to send logs on GitHub
 
-Keep the game open. On a phone or PC on the same network, visit the
-address shown in the PS5 notification (port **5914**).
+**Upgrading?** Save and close your game. Stop the old version and wait for the
+PoorDS4 stopped notification before sending the new ELF.
 
-Choose **Capture 10 seconds** and try the controls. Add the game,
-controller order, loader and runtime versions. Review and copy the comment
-to [#66](https://github.com/ItsBlurf/PoorDS4/issues/66) or
-[#67 for 14.10](https://github.com/ItsBlurf/PoorDS4/issues/67).
+1. Connect your DS4, select your profile and send **PoorDS4.elf** once.
+   Open a game and try the D-pad, left stick and X.
+2. On a phone or PC on the same network, open the address shown in the
+   PS5 notification (port **5914**). Add the game, controller order,
+   loader/runtime versions and what happened.
+3. Choose **Capture 10 seconds** and try the controls. Review and copy
+   the comment to your issue, [#66](https://github.com/ItsBlurf/PoorDS4/issues/66)
+   or [#67 for 14.10](https://github.com/ItsBlurf/PoorDS4/issues/67).
 
-If the page won’t open, share a cropped photo of the PS5 notification instead.
+**Setup stopped?** Choose **Use latest only** and follow the dashboard's advice.
+**Page won't open?** Share a cropped photo of the PoorDS4 notification.
 
-## Testing and credits
+## Thanks
 
-The development build showed input in 10 PS5 games on 11.60 with one
-wireless DS4. Physical co-op is unverified. DS4 vibration remains unavailable.
-
-Thanks to ReLyf47, SomeoneWithoutAname, Nessim69 and 311budz for the
-14.x reports, and to the [PS5 payload SDK contributors](https://github.com/ps5-payload-dev/sdk).
-The 14.x memory-permission fix follows the `max_protection` approach from
-mja00's kstuff-ng work, extended by Fenix46, which 311budz confirmed for
-PoorDS4; see [NOTICE](NOTICE.md).
+Thanks to ReLyf47 for the reconnection and dashboard reports; kamelpro413-eng,
+joanescluz, SomeoneWithoutAname, Nessim69 and 311budz for compatibility reports;
+and the [PS5 payload SDK contributors](https://github.com/ps5-payload-dev/sdk).
+Credits for the earlier 14.x work include mja00, Fenix46 and ng643;
+see [NOTICE](https://github.com/ItsBlurf/PoorDS4/blob/v0.3.1-beta.7/NOTICE.md).
 
 A huge shoutout to [reyzinhoplayoliver-design](https://github.com/reyzinhoplayoliver-design)
 / `ElCauaRey` on Discord for helping with a lot of testing and finding bugs!

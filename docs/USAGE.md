@@ -2,7 +2,7 @@
 
 ## Start and stop
 
-[Download PoorDS4.elf](https://github.com/ItsBlurf/PoorDS4/releases/download/v0.3.1-beta.5/PoorDS4.elf).
+[Download PoorDS4.elf](https://github.com/ItsBlurf/PoorDS4/releases/download/v0.3.1-beta.7/PoorDS4.elf).
 Connect your DS4, select your PS5 profile and send the file to your ELF
 loader once. Open your game. The dashboard starts automatically.
 
@@ -10,7 +10,7 @@ The bridge remains in the background across application changes. Its source
 reader uses the console's Sony input service. A PC Remote Play stream or virtual
 controller is not required.
 
-To replace or unload beta 5, save and close your game. Open the
+To replace or unload PoorDS4, save and close your game. Open the
 [dashboard](#poords4-web), choose **Stop PoorDS4** and confirm. This ends
 the bridge for every player and stops the dashboard. Wait for the PS5 notification
 confirming that PoorDS4 has stopped before sending `PoorDS4.elf` again. A lost connection
@@ -76,6 +76,15 @@ A successful in-place reset now shows **PoorDS4: DS4 reader reset complete**.
 The message confirms the reader restarted. A game's own reconnect prompt
 may still require input. Release all four controls before trying again.
 
+If the dashboard says **Game setup stopped**, choose **Use latest only**
+and copy or download the report first. A recognized DS4 can then use the shortcut to
+request a fresh controller scan and another bounded setup attempt.
+
+For **Game cleanup failed**, **Previous session recovery failed** or
+**Recovery incomplete**, save the report and your progress, then close the
+affected app. Leave PoorDS4 running and check the next status. The shortcut
+does not override those cleanup waits.
+
 ## Vibration
 
 The bridge attempts to forward ordinary two-motor commands. Physical
@@ -89,18 +98,18 @@ acknowledgment cannot confirm physical movement.
 
 ### PoorDS4 Web
 
-Beta 5 starts the dashboard when you send `PoorDS4.elf`. You can play
+PoorDS4 starts the dashboard when you send `PoorDS4.elf`. You can play
 without opening it. Beta 4 has no web panel.
 
 1. On a phone or PC on the same network, open the address shown in the
    PS5 notification.
    If you missed it, use the PS5's IPv4 address and port **5914**,
-   for example `http://192.168.1.50:5914/`.
+   for example `http://YOUR-PS5-IP:5914/`.
 2. Check the game ID, DS4 reader and player slots. Readings update
    every five seconds. Choose **Download report** for one text file.
-3. For missing input, keep the game open, choose **Capture 10 seconds**
-   and try a stick or the D-pad. Leave the tab visible. Add the game,
-   controller order, runtime and what happened in the game.
+3. For missing input, keep the game open. Add the game, controller order,
+   loader/runtime versions and what happened. Choose **Capture 10 seconds**
+   and try a stick or the D-pad. Leave the tab visible.
 4. Review the comment, then copy and paste it into the relevant issue.
    If the browser only selects the text, use its Copy command.
 
@@ -115,34 +124,31 @@ is unavailable. Playing does not require the page to be open. Closing the
 tab stops the automatic updates. **Stop PoorDS4** shuts down the whole
 payload. A fresh send starts it again.
 
-If the game changes during a capture, take a new pair. The PS5 clock may
-differ from your phone. Increasing reads show the game is requesting input.
-Only the player can confirm the response on screen.
+Saved captures show their game ID, session and time. Take a fresh capture
+for each game or controller setup. If you intend to share an earlier test,
+check the warning and notes before choosing **Copy saved capture**.
+The PS5 clock may differ from your phone. Increasing reads show the game
+is requesting input; the player must confirm the response on screen.
 
 ### Quick report
 
-1. Try the D-pad and a stick in the game menu.
-2. If the 14.x development build shows a failure notification, send a
-   cropped photo and the game name. You can also share
-   `/data/poords4/PoorDS4-failure.txt` if the notice names it. Check
-   the time and title first. An older file can remain after a failed save.
-3. For beta 5, download a report from the dashboard. For beta 4, keep
-   the game open and send the matching `PoorDS4-status.elf`. After the
-   save notification, copy `/data/poords4/PoorDS4-report.txt`.
-4. Open [PoorDS4-report.html](../PoorDS4-report.html) locally in your
-   browser. Choose up to four reports or type the notification text.
-   Add the game, controller order and runtime version. Review the
-   comment, copy it and paste it into the issue.
+1. Keep the game open and try the D-pad, a stick and X.
+2. Open the dashboard address from the PS5 notification. Add the game,
+   controller order, loader/runtime versions and what happened.
+3. Choose **Capture 10 seconds** and try the controls, or **Use latest only**
+   if setup stopped. Review and copy the comment into your GitHub issue.
 
-If BFpilot is already running on a trusted network, open **Files**, go to
-`/data/poords4/`, select just the report and choose **Download**.
-Keep detailed status and setup logs private. The offline page does not
-control your PS5 or post to GitHub. Reader counts in automatic reports
-describe the DS4 immediately before setup. They cannot confirm gameplay.
+If the page will not open, share a cropped photo of the PoorDS4 notification.
+If it names `PoorDS4-failure.txt`, that file is another reporting option.
+
+The optional [offline report page](../PoorDS4-report.html) accepts saved
+reports. Older builds without the dashboard need their matching status
+helper. The offline page prepares a comment without controlling your PS5
+or posting anything.
 
 ### If the automatic report is missing
 
-On 14.x, beta 5 also records a short `[PoorDS4] TEST` line when setup
+On 14.x, PoorDS4 also records a short `[PoorDS4] TEST` line when setup
 exhausts its retries. It goes to the normal PoorDS4 log and the system
 log. A tester can share just that line with the game name. No debugger
 or extra service is needed. Keep full logs private.

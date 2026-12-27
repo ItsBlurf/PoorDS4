@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.3.1-beta.7 (prerelease)
+
+- Fix dashboard Stop and diagnostic saves in Firefox and WebKit browsers.
+- Identify saved captures by game ID, session and time; warn about changed
+  labels, games, controller layouts or counters before copying older readings.
+- Preserve drafts across status failures and flag captures that span a change.
+- Allow a fresh recognized-controller request to retry a skipped setup and
+  rediscover controllers before trying again.
+- Handle the normal reset file during reader recovery. Wait for the affected
+  app to close if reset cleanup fails.
+- Explain stopped setup and cleanup waits in the dashboard.
+
+The dev.9 code prepared for this beta had advancing connected reads in ten
+PS5 titles on 11.60 with one DS4, native PS4 passthrough and a software reader
+reset. The versioned release build was checked on PC. Physical reconnection,
+real multiplayer and 14.x hardware remain outside the local hardware results.
+Controller routing and vibration behavior are unchanged.
+See [verification](docs/TESTING.md#beta-7-verification).
+
 ## v0.3.1-beta.6 (prerelease)
 
 - Recover from the memory-permission failure (`error=code_mprotect_rx`) that

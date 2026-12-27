@@ -42,6 +42,83 @@ The optional `check_trigger_effect_readback.py` accepts `--reference` pointing
 to a separately obtained KytyPS5 `controller.cpp` for a differential comparison.
 The default suite requires no downloaded game files, private logs or console.
 
+## Beta 7 verification
+
+### Scope and builds
+
+The console checks used **0.3.1-dev.9**, commit `feb1069`, on **11.60
+with one genuine wireless DS4**. Beta 7 keeps that functional code and
+changes the version label. Its release build is checked separately on PC.
+The observations below establish connected input reads and lifecycle
+behavior; physical button response and full gameplay need player confirmation.
+
+### Console observations
+
+Ten PS5 titles had advancing connected DS4 samples. Slots two through four
+remained inactive. Each number below is the increase within a paired capture;
+capture intervals were five or six seconds, so these are not benchmarks.
+
+| Title | Title ID | Added connected samples |
+| --- | --- | --- |
+| Risk of Rain 2 | `PPSA06516` | 242, 223 |
+| EA SPORTS FC 26 | `PPSA27360` | 1447 |
+| Hollow Knight: Silksong | `PPSA12544` | 605 |
+| TEKKEN 8 | `PPSA10595` | 326 |
+| Split Fiction | `PPSA08560` | 347 |
+| Elden Ring | `PPSA04609` | 344 |
+| PRAGMATA | `PPSA02530` | 1051 |
+| Resident Evil Requiem | `PPSA31246` | 1045 |
+| Marvel's Spider-Man 2 | `PPSA08338` | 693, 624 |
+| Grand Theft Auto VI | `PPSA38500` | 172 |
+| A Way Out | `CUSA08004` | native PS4 |
+
+- **Game changes:** the bridge continued across the listed titles. It also
+  attached to Silksong while the game was already running.
+- **Risk of Rain 2:** cold and warm launches reached active sessions. Its
+  extra disconnected accessory handle and Silksong's remain separate from
+  the working gamepad.
+- **A Way Out:** used native PS4 passthrough without starting a PS5 bridge session.
+- **Software reset:** a normal reset-file request in Spider-Man 2 created
+  a fresh reader. The game, bridge and session stayed the same, and connected
+  reads continued. The trigger file was consumed.
+- **Health:** all 59 checked periodic records had equal input/output counts
+  and zero stale frames, read failures, write failures, bridge-health failures
+  or expired leases.
+- **Real dashboard:** Chrome 150, Firefox 156 and WebKit 26.6 saved
+  diagnostics on the console. Firefox Stop was accepted both idle and with
+  Silksong open; process exit and reader shutdown were confirmed separately.
+  A real ten-second GTA VI capture produced matching title/version readings.
+
+### Host checks
+
+- Controller, supervisor and reporting suite: **51 tests on Linux**; **49 passed and two POSIX
+  socket tests skipped on Windows**. The final caller integration passed on both.
+- Four deliberate recovery faults were rejected by behavioral assertions:
+  ignoring the refresh request, accepting a reset during uncertain cleanup,
+  ignoring failed reset cleanup and accepting a foreign reader.
+- Actual SDK callback bytes exercised two million modeled reads, 10,560
+  join orders, 9,216 reorders, 354,240 generation checks, 69,120 drop/rejoin
+  cycles and 245,760 mixed-player checks. Sony APIs and controller events
+  were modeled on the host.
+- Browser checks covered changed games/sessions/labels, mixed captures,
+  offline drafts, clipboard fallback, retries, slow actions, keyboard
+  cancellation, phone/desktop layouts and accessibility checks.
+- Beta 7 passed the same 51-test suite on Linux (49 passed and two socket
+  checks skipped on Windows). Two clean release builds produced identical ELFs.
+  ELF and copied-code audits passed; game and reader bytes match the tested
+  dev.9 build and betas 5/6.
+
+### Still needs hardware evidence
+
+Physical Bluetooth disconnect/reconnect and late pairing, the physical
+four-button gesture, real two/four-controller play, live DualSense swaps,
+standby recovery and 14.x hardware were not exercised by the local console
+run. Need for Speed Unbound, NBA 2K27 and Stellar Blade were unavailable.
+Vibration remains unresolved. [Community firmware reports](FIRMWARE_SUPPORT.md#v031-beta7)
+are separate from these local tests.
+
+Earlier sections below retain results for their named builds.
+
 ## Beta 5 verification
 
 The beta 5 release ELF was built and checked on PC. Its controller
@@ -312,7 +389,7 @@ still need checks on this beta. The multiplayer figures above use modeled player
 
 ## Firmware beta checks
 
-For beta 5, record each stage separately for each firmware and runtime.
+For the current beta, record each stage separately for each firmware and runtime.
 
 1. Send `PoorDS4.elf` once and confirm the startup notification.
 2. On the same network, open the address shown in the PS5 notification.
