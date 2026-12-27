@@ -63,12 +63,14 @@ wireless DS4 and ran its reader with no regression. **In-game input on
 14.x is not yet confirmed** and needs a tester on that firmware; on 11.60
 the new path never runs.
 
-Testing on 14.x needs a current kstuff for that firmware, such as
+Testing on 14.x needs a current kstuff for that firmware.
 [kstuff-NG v1.06](https://github.com/EchoStretch/kstuff-ng/releases/tag/v1.06)
-`kstuff-14xx.elf` (the 14.x file, not `kstuff.elf`). That build also performs
+shipped it as a separate `kstuff-14xx.elf`; later releases ship a single
+`kstuff.elf` that covers 1.00-14.42 and selects the 14.x path at runtime, so
+use whichever file your kstuff release provides. A current kstuff also performs
 the same `max_protection` widen in its own 14.x `mprotect` path, so PoorDS4's
-request may already succeed before its recovery runs; the recovery still
-covers kstuff builds without it.
+request may already succeed before its recovery runs; the recovery still covers
+kstuff builds whose widen does not reach PoorDS4's cross-process request.
 
 ## v0.3.1-beta.5
 

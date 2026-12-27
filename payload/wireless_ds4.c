@@ -136,21 +136,39 @@ poords4_remote_mprotect(pid_t pid, intptr_t address, size_t length,
     return result;
 }
 
+/* Last remote-allocation attempt, so a 14.x refusal can report which step
+ * failed (the mmap or the mlock) and its raw remote-syscall return, instead of
+ * only that setup stopped. stage: 0 ok, 1 mmap refused, 2 mlock refused. */
+static struct {
+    int stage;
+    int64_t mmap_result;
+    int64_t mlock_result;
+} g_remote_map_diag;
+
 static int
 poords4_remote_map(pid_t pid, size_t length, intptr_t *out_address)
 {
+    g_remote_map_diag.stage = 0;
+    g_remote_map_diag.mmap_result = 0;
+    g_remote_map_diag.mlock_result = 0;
     if (pid <= 0 || length == 0 || !out_address)
         return -1;
     uint64_t arguments[6] = {
         0, (uint64_t)length, PROT_READ | PROT_WRITE,
         MAP_PRIVATE | MAP_ANON, UINT64_MAX, 0};
     int64_t mapped = poords4_remote_syscall(pid, SYS_mmap, arguments);
-    if (mapped <= 0 || (uint64_t)mapped > (uint64_t)INTPTR_MAX)
+    g_remote_map_diag.mmap_result = mapped;
+    if (mapped <= 0 || (uint64_t)mapped > (uint64_t)INTPTR_MAX) {
+        g_remote_map_diag.stage = 1;
         return -1;
+    }
 
     uint64_t lock_arguments[6] = {
         (uint64_t)mapped, (uint64_t)length, 0, 0, 0, 0};
-    if (poords4_remote_syscall(pid, SYS_mlock, lock_arguments) != 0) {
+    int64_t locked = poords4_remote_syscall(pid, SYS_mlock, lock_arguments);
+    g_remote_map_diag.mlock_result = locked;
+    if (locked != 0) {
+        g_remote_map_diag.stage = 2;
         uint64_t unmap_arguments[6] = {
             (uint64_t)mapped, (uint64_t)length, 0, 0, 0, 0};
         (void)poords4_remote_syscall(
@@ -4089,6 +4107,34 @@ cleanup:
 #endif
 }
 
+/* Why the last supervisor read of the reader snapshot did not yield fresh
+ * input, so the supervisor can log a cause rather than a bare failure. This
+ * runs in the supervisor (it reads the remote snapshot); it does not touch the
+ * injected reader and never changes whether input is accepted. */
+static struct {
+    uint32_t last_reason;
+    uint32_t last_seq;
+    uint32_t counts[5];
+} g_reader_read_diag;
+
+static void
+reader_read_note(unsigned reason, uint32_t seq)
+{
+    g_reader_read_diag.last_reason = reason;
+    g_reader_read_diag.last_seq = seq;
+    if (reason < 5u)
+        g_reader_read_diag.counts[reason]++;
+}
+
+uint32_t
+wireless_ds4_reader_read_diag(uint32_t counts[5])
+{
+    if (counts)
+        for (unsigned i = 0; i < 5u; ++i)
+            counts[i] = g_reader_read_diag.counts[i];
+    return g_reader_read_diag.last_reason;
+}
+
 int
 wireless_ds4_remote_reader_read(pid_t pid, intptr_t args_kaddr,
                                void *pad_data, uint32_t pad_data_len,
@@ -4099,11 +4145,15 @@ wireless_ds4_remote_reader_read(pid_t pid, intptr_t args_kaddr,
     (void)pad_data_len; (void)out_seq;
     return -1;
 #else
-    if (!pad_data || !args_kaddr)
+    if (!pad_data || !args_kaddr) {
+        reader_read_note(POORDS4_READ_FAIL_ARGS, 0);
         return -1;
+    }
     if (pad_data_len > POORDS4_REMOTE_PAD_CAPACITY)
         pad_data_len = POORDS4_REMOTE_PAD_CAPACITY;
 
+    int saw_coherent = 0;
+    uint32_t coherent_seq = 0;
     for (unsigned attempt = 0; attempt < 3; attempt++) {
         RemotePadReaderArgs snapshot;
         uint32_t seq_before = 0;
@@ -4114,26 +4164,38 @@ wireless_ds4_remote_reader_read(pid_t pid, intptr_t args_kaddr,
         if (remote_reader_copyout(
                 pid,
                 args_kaddr + (intptr_t)offsetof(RemotePadReaderArgs, seq),
-                &seq_before, sizeof(seq_before)) != 0)
+                &seq_before, sizeof(seq_before)) != 0) {
+            reader_read_note(POORDS4_READ_FAIL_COPYOUT, 0);
             return -1;
+        }
         if (seq_before == 0 || (seq_before & 1u) != 0)
             continue;
         if (remote_reader_copyout(pid, args_kaddr, &snapshot,
-                                  sizeof(snapshot)) != 0)
+                                  sizeof(snapshot)) != 0) {
+            reader_read_note(POORDS4_READ_FAIL_COPYOUT, 0);
             return -1;
+        }
         if (remote_reader_copyout(
                 pid,
                 args_kaddr + (intptr_t)offsetof(RemotePadReaderArgs, seq),
-                &seq_after, sizeof(seq_after)) != 0)
+                &seq_after, sizeof(seq_after)) != 0) {
+            reader_read_note(POORDS4_READ_FAIL_COPYOUT, 0);
             return -1;
+        }
         if (snapshot.seq == seq_before && seq_before == seq_after &&
-            snapshot.ready == 1 &&
-            snapshot.last_result == 0 && snapshot.seq != 0) {
-            memcpy(pad_data, snapshot.pad_data, pad_data_len);
-            if (out_seq) *out_seq = snapshot.seq;
-            return 0;
+            snapshot.seq != 0) {
+            saw_coherent = 1;
+            coherent_seq = snapshot.seq;
+            if (snapshot.ready == 1 && snapshot.last_result == 0) {
+                memcpy(pad_data, snapshot.pad_data, pad_data_len);
+                if (out_seq) *out_seq = snapshot.seq;
+                reader_read_note(POORDS4_READ_FAIL_NONE, snapshot.seq);
+                return 0;
+            }
         }
     }
+    reader_read_note(saw_coherent ? POORDS4_READ_FAIL_NOT_READY
+                                  : POORDS4_READ_FAIL_UNSTABLE, coherent_seq);
     return -1;
 #endif
 }
@@ -4205,9 +4267,38 @@ wireless_ds4_remote_reader_status(
         return -1;
     RemotePadReaderArgs snapshot;
     memset(&snapshot, 0, sizeof(snapshot));
-    if (remote_reader_copyout(
-            pid, args_kaddr, &snapshot, sizeof(snapshot)) != 0 ||
-        snapshot.fp_readstate <= 0 || snapshot.fp_usleep <= 0 ||
+    /* Prefer a snapshot whose producer sequence did not advance across the
+     * bulk copy, so every reported field is from one coherent reader tick
+     * (the reset/refresh flags drive control flow). If no quick attempt is
+     * stable (a busy producer), fall back to a plain copy so status never
+     * newly fails where it used to succeed. */
+    int coherent = 0;
+    for (unsigned attempt = 0; attempt < 3 && !coherent; attempt++) {
+        uint32_t seq_before = 0;
+        uint32_t seq_after = 0;
+        if (remote_reader_copyout(
+                pid,
+                args_kaddr + (intptr_t)offsetof(RemotePadReaderArgs, seq),
+                &seq_before, sizeof(seq_before)) != 0)
+            break;
+        if ((seq_before & 1u) != 0)
+            continue;
+        if (remote_reader_copyout(
+                pid, args_kaddr, &snapshot, sizeof(snapshot)) != 0)
+            break;
+        if (remote_reader_copyout(
+                pid,
+                args_kaddr + (intptr_t)offsetof(RemotePadReaderArgs, seq),
+                &seq_after, sizeof(seq_after)) != 0)
+            break;
+        if (snapshot.seq == seq_before && seq_before == seq_after)
+            coherent = 1;
+    }
+    if (!coherent &&
+        remote_reader_copyout(
+            pid, args_kaddr, &snapshot, sizeof(snapshot)) != 0)
+        return -1;
+    if (snapshot.fp_readstate <= 0 || snapshot.fp_usleep <= 0 ||
         snapshot.fp_kill <= 0 || snapshot.owner_pid <= 1 ||
         snapshot.owner_check_interval == 0)
         return -1;
@@ -7272,7 +7363,11 @@ wireless_ds4_game_bridge_run_passive(
     }
     if (poords4_remote_map(
             target, remote_mapping_size, &remote_mapping) != 0) {
-        report_printf(report_fd, "error=target_anonymous_map\n");
+        report_printf(report_fd,
+            "error=target_anonymous_map stage=%s mmap=0x%llx mlock=0x%llx\n",
+            g_remote_map_diag.stage == 2 ? "mlock" : "mmap",
+            (unsigned long long)g_remote_map_diag.mmap_result,
+            (unsigned long long)g_remote_map_diag.mlock_result);
         result = 0;
         goto done;
     }

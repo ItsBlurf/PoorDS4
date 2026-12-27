@@ -1461,6 +1461,7 @@ run_game_session(pid_t reader_pid, intptr_t reader_args,
     unsigned consecutive_bridge_health_failures = 0;
     unsigned loop_count = 0;
     unsigned last_health_frame = 0;
+    unsigned reader_status_stale_loops = 0;
     unsigned activity_frames = 0;
     unsigned input_transitions = 0;
     unsigned transition_logs = 0;
@@ -1749,6 +1750,8 @@ run_game_session(pid_t reader_pid, intptr_t reader_args,
         }
         if (input_frames != 0 && (input_frames % 600u) == 0 &&
             input_frames != last_health_frame) {
+            uint32_t rr_counts[5] = {0};
+            (void)wireless_ds4_reader_read_diag(rr_counts);
             poords4_log(
                 "[PoorDS4] BRIDGE HEALTH in=%u out=%u seq=%u conn=%u "
                 "buttons=0x%08x sticks=%u,%u,%u,%u triggers=%u,%u "
@@ -1765,7 +1768,8 @@ run_game_session(pid_t reader_pid, intptr_t reader_args,
                 "native_sample=%llu activity:%llu conn:%u "
                 "buttons:0x%08x sticks:%u,%u,%u,%u triggers:%u,%u "
                 "timestamp:%llu count:%u "
-                "imports=%u\n",
+                "imports=%u read_fail=copyout:%u,unstable:%u,notready:%u "
+                "fallback_result=%d status_stale=%u\n",
                 input_frames, output_frames, last_seq, pad.connected,
                 pad.buttons, pad.leftStick.x, pad.leftStick.y,
                 pad.rightStick.x, pad.rightStick.y,
@@ -1822,7 +1826,12 @@ run_game_session(pid_t reader_pid, intptr_t reader_args,
                 (unsigned long long)
                     last_bridge_status.last_native_timestamp,
                 last_bridge_status.last_native_count,
-                last_bridge_status.import_hook_count);
+                last_bridge_status.import_hook_count,
+                rr_counts[POORDS4_READ_FAIL_COPYOUT],
+                rr_counts[POORDS4_READ_FAIL_UNSTABLE],
+                rr_counts[POORDS4_READ_FAIL_NOT_READY],
+                last_reader_status.last_result,
+                reader_status_stale_loops);
             if (poords4_diagnostic_logging(&g_diagnostic_logging, monotonic_milliseconds())) {
                 for (unsigned slot = 0; slot < POORDS4_MAX_SLOTS; ++slot) {
                     poords4_log("[PoorDS4] DIAGNOSTIC SLOT slot=%u handle=0x%08x active=%u connected=%u native=%u simulated=%u seq=%u packets=%u state_calls=%llu read_calls=%llu\n",
@@ -1931,8 +1940,12 @@ run_game_session(pid_t reader_pid, intptr_t reader_args,
             PoorDS4RemoteReaderStatus reader_status;
             memset(&reader_status, 0, sizeof(reader_status));
             if (wireless_ds4_remote_reader_status(
-                    reader_pid, reader_args, &reader_status) == 0)
+                    reader_pid, reader_args, &reader_status) == 0) {
                 last_reader_status = reader_status;
+                reader_status_stale_loops = 0;
+            } else {
+                reader_status_stale_loops++;
+            }
         }
         if ((loop_count % 120u) == 0) {
             errno = 0;

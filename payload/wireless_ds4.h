@@ -41,6 +41,20 @@ int wireless_ds4_remote_reader_stop(pid_t pid, intptr_t args_address);
 int wireless_ds4_remote_reader_read_game_slot(pid_t pid, intptr_t args_address,
                                              unsigned slot, void *pad_data,
                                              uint32_t pad_data_len, uint32_t *out_seq);
+/* Why a supervisor read of the reader snapshot yielded no fresh input. Lets a
+ * game that never receives input be told apart from a torn or not-ready sample.
+ * Diagnostics only; this never changes whether input is accepted. */
+enum {
+    POORDS4_READ_FAIL_NONE = 0,
+    POORDS4_READ_FAIL_ARGS = 1,
+    POORDS4_READ_FAIL_COPYOUT = 2,
+    POORDS4_READ_FAIL_UNSTABLE = 3,
+    POORDS4_READ_FAIL_NOT_READY = 4
+};
+/* Fill counts[POORDS4_READ_FAIL_*] (reads since reader start) and return the
+ * most recent reason. */
+uint32_t wireless_ds4_reader_read_diag(uint32_t counts[5]);
+
 /* Refresh supervisor-local routes after reader recovery. Zero preserves the
  * installed bridge; other results request its existing normal reinstall path. */
 int wireless_ds4_game_bridge_rebind_readers(pid_t pid, intptr_t args_address,

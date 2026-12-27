@@ -55,6 +55,7 @@ static int remote_reader_copyout(pid_t pid,intptr_t address,void *out,size_t siz
  }
  return -1;
 }
+static void reader_read_note(unsigned reason,uint32_t seq){(void)reason;(void)seq;}
 '''+ 'int '+function(source,'wireless_ds4_remote_reader_read')+'\n'+'int '+function(source,'wireless_ds4_remote_reader_read_slot')+r'''
 #define CHECK(x) do{if(!(x)){fprintf(stderr,"line=%d check=%s\n",__LINE__,#x);return 1;}}while(0)
 static void setup(unsigned slot,unsigned interleave){
