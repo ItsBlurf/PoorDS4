@@ -57,7 +57,8 @@ th:first-child,td:nth-child(2),th:nth-child(2){text-align:left}
 thead{color:var(--muted)}tbody th{color:#283bb7}
 details{border-top:1px solid var(--line)}
 pre,#draft{background:#f6f8fe;border:1px solid #dbe1f1;border-radius:9px;font:.87rem/1.5 Consolas,monospace;padding:12px;max-height:280px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
-#draft{margin-bottom:10px}#copy{width:100%;margin-top:10px}
+#draft{margin-bottom:10px}#copy,#copySaved{width:100%;margin-top:10px}
+#selection{white-space:pre-line}
 #actions{gap:8px;margin-top:16px}#actions button{flex:auto}
 #links a{font-size:.9rem}footer{margin-top:22px;border-top:1px solid var(--line);padding-top:14px}
 #diagnostics{margin-top:12px}footer .muted{flex:1 1 230px}
@@ -128,7 +129,7 @@ PoorDS4</div>
 </section>
 <section class="paper" id="share" aria-labelledby="shareTitle">
 <h2 id="shareTitle">Report a test</h2>
-<p class="muted" id="captureHint">Keep the game open. Capture two reports 10 seconds apart while you try the D-pad and a stick.</p>
+<p class="muted" id="captureHint">Wait for a live reading to choose a report.</p>
 <div class="row" id="actions"><button id="capture" disabled>Capture 10 seconds</button><button class="light" id="single" disabled>Use latest only</button></div>
 <p class="message" id="progress" role="status"></p>
 <div class="fields">
@@ -140,7 +141,10 @@ PoorDS4</div>
 <details id="preview"><summary>Review GitHub comment</summary>
 <textarea id="draft" aria-label="GitHub comment" rows="10" readonly spellcheck="false" autocomplete="off" placeholder="Choose a capture above…"></textarea>
 </details>
-<button id="copy" disabled>Copy comment</button>
+<p class="message" id="selection" translate="no"></p>
+<p class="message" id="captureWarning" role="status" data-state="bad"></p>
+<button id="copy" aria-describedby="selection" disabled>Copy comment</button>
+<button id="copySaved" aria-describedby="selection captureWarning" hidden disabled>Copy saved capture</button>
 <p id="success" class="message good" role="status"></p>
 <p class="muted">Leave out personal details. Nothing posts automatically. Paste your comment into the relevant issue.</p>
 <div class="row" id="links"><a href="https://github.com/ItsBlurf/PoorDS4/issues/66" target="_blank" rel="noopener noreferrer">Open issue #66 ↗</a>
@@ -178,6 +182,12 @@ const cap = s => s[0].toUpperCase() + s.slice(1).replaceAll('_',' ');
 // Keep this allowlist in sync with support_format and the offline report page.
 const states = new Set(('active waiting_for_game waiting_for_next_game waiting_for_unique_game waiting_for_wireless_controller waiting_game_ready waiting_game_launch_grace waiting_game_modules waiting_bridge_ready game_skipped native_ps4_passthrough bridge_ready_failed bridge_cleanup_failed stale_recovery_failed recovery_incomplete recovering_wireless_controller supervisor_unverified capture_changed unknown').split(' '));
 const statusOnly = new Set(('game_skipped bridge_ready_failed bridge_cleanup_failed stale_recovery_failed recovery_incomplete recovering_wireless_controller').split(' '));
+const waitingForExit = new Map([
+  ['game_skipped','Game setup stopped'],
+  ['stale_recovery_failed','Previous session recovery failed'],
+  ['bridge_cleanup_failed','Game cleanup failed'],
+  ['recovery_incomplete','Recovery incomplete']
+]);
 const waitCounts = 'wait_reports wait_checks wait_observed_ms heartbeat_epoch'.split(' ');
 const numbers = new Set([...waitCounts, ...('sessions output_frames setup_attempts reader_queued_success_frames reader_queued_empty_frames reader_queued_error_frames reader_state_fallback_frames reader_seq reader_mode reader_owner_miss_count reader_discovery_close_errors reader_reset_requested published_packets matched_calls other_handle_calls game_samples disconnected_samples').split(' ')]);
 const formats = {
@@ -232,24 +242,37 @@ function parseReport(text) {
     else if (d.bridge!=='active') result='Game connection unconfirmed';
     else result='Game session active';
   } else if (d.state==='waiting_for_unique_game') result='Waiting to identify one game';
-  else if (d.state==='game_skipped') result='Game setup stopped';
+  else if (waitingForExit.has(d.state)) result=waitingForExit.get(d.state);
+  else if (d.state==='waiting_for_wireless_controller') result='Waiting for a wireless DS4';
   else if (d.state==='native_ps4_passthrough') result='Native PS4 input';
   else if (d.state==='supervisor_unverified') result='PoorDS4 status unverified';
   else if (d.state==='capture_changed') result='Game or controller changed';
   return {data,slots,fw,app,result,text};
 }
 
+// Compare only what the public reports can establish. A session count can
+// repeat after a restart, so also check for counters going backwards.
+function change(a,b) {
+  const d=b.data, prev=a.data;
+  if (a.app!==b.app || !!prev.pending_title_id!==!!d.pending_title_id) return 'The game ID or its status changed.';
+  if (d.version!==prev.version || d.firmware!==prev.firmware) return 'PoorDS4 or the PS5 firmware changed.';
+  if (d.sessions!==prev.sessions) return 'The session count changed.';
+  if (d.state!==prev.state || d.bridge!==prev.bridge) return 'The game connection or status changed.';
+  if (d.reader!==prev.reader) return 'The controller connection changed.';
+  if (a.slots.length!==b.slots.length || b.slots.some((s,i)=>s.source!==a.slots[i].source)) return 'The controller slots changed.';
+  if (['captured_epoch','output_frames','reader_seq','published_packets','matched_calls'].some(k=>
+      d[k] && prev[k] && BigInt(d[k])<BigInt(prev[k])) ||
+      b.slots.some((s,i)=>s.reads<a.slots[i].reads || s.packets<a.slots[i].packets))
+    return 'The clock or session counters moved backwards.';
+  return '';
+}
 function activity(a,b) {
   const d=b.data;
   if (d.bridge!=='active') return 'No confirmed game connection';
   if (d.reader!=='connected') return 'Waiting for a connected controller';
   if (!a || a.data.reader!=='connected' || a.data.bridge!=='active') return 'Waiting for a second reading…';
   const delta=k=>BigInt(d[k])-BigInt(a.data[k]);
-  if (b.app==='UNKNOWN' || b.app!==a.app || !d.sessions ||
-      ['version','firmware','sessions'].some(k=>d[k]!==a.data[k]) ||
-      !d.reader_seq || !a.data.reader_seq || delta('reader_seq')<0n ||
-      delta('published_packets')<0n || delta('matched_calls')<0n ||
-      b.slots.some((s,i)=>s.source!==a.slots[i].source || s.reads<a.slots[i].reads || s.packets<a.slots[i].packets))
+  if (b.app==='UNKNOWN' || !d.sessions || !d.reader_seq || !a.data.reader_seq || change(a,b))
     return 'Session changed. Waiting for a new reading…';
   const seconds=delta('captured_epoch');
   if (seconds<=0n) return 'Waiting for a newer report…';
@@ -261,18 +284,32 @@ function activity(a,b) {
 }
 function render(r,previous) {
   const d=r.data;
-  let detail = d.bridge==='active' ? 'Try the D-pad or a stick in the game menu.' : 'Keep the game open to check its connection.';
+  let detail = d.bridge==='active' ? 'Try the D-pad or a stick in the game menu.' : 'Check the next status reading.';
+  let hint = d.bridge==='active' ? 'Keep the game open. Capture two reports 10 seconds apart while you try the D-pad and a stick.' :
+    'Choose “Use latest only” to report the current status.';
   if (d.state==='native_ps4_passthrough') detail='PS4 games handle the controller directly.';
-  if (d.state==='game_skipped') detail='Setup ended for this launch. Save a report while the game is open.';
+  if (d.state==='waiting_for_game' || d.state==='waiting_for_next_game') detail='Open a PS5 game to check controller activity.';
   if (d.wait_reason) detail=cap(d.wait_reason)+'.';
   if (d.recent_setup==='memory_permission_failed') detail='A recent setup attempt failed a memory permission check.';
   else if (d.recent_setup==='failed') detail='A recent setup attempt failed.';
+  else if (d.state==='game_skipped') detail='The cause is unconfirmed.';
+  else if (waitingForExit.has(d.state)) detail='PoorDS4 is waiting for the app to close.';
   if (d.setup_attempts) detail+=' Attempts: '+count(d.setup_attempts)+'.';
-  if (d.reader==='disconnected') detail='Reconnect the DS4 and check the next reading.';
+  if (d.state==='game_skipped') {
+    detail+=' Capture once before retrying. You can also save your progress and close the affected app, then check the next status.';
+    hint='Choose “Use latest only” first. If the DS4 works in the PS5 menu, hold L1 + R1 + L2 + R2 to retry setup once. Include the PoorDS4 notification and runtime version.';
+  } else if (waitingForExit.has(d.state)) {
+    detail+=' Capture once, save your progress and close the affected app. Check the next status.';
+    hint='Choose “Use latest only” before closing the app. Include the PoorDS4 notification and runtime version. The reset shortcut won’t work during this wait.';
+  } else if (d.reader==='disconnected' || d.state==='waiting_for_wireless_controller' || d.state==='recovering_wireless_controller') {
+    detail='Press the PS button on the DS4. Check that it works in the PS5 menu, then check the next reading.';
+    hint='Choose “Use latest only” and note whether the DS4 worked in the PS5 menu. Say if this was the first connection or a reconnect.';
+  }
+  show('captureHint',hint);
   show('headline',r.result);
   show('detail',detail);
   show('updated','Captured '+time(r)+' · Every 5 s');
-  show('titleLabel',d.pending_title_id ? 'Pending game' : 'Game ID');
+  show('titleLabel',d.pending_title_id ? 'Pending app ID' : 'Game ID');
   show('titleId',r.app==='UNKNOWN' ? 'Unavailable' : r.app);
   show('reader',cap(d.reader));
   show('firmware',r.fw);
@@ -296,15 +333,42 @@ function render(r,previous) {
 
 let latest=null, pair=null, selected=[], poll=null;
 let timer, received=0, running=false;
-let action=null, stopRequested=false;
+let action=null, stopRequested=false, warning='', mixed=false, captureLabels=[];
 const notes=['game','pads','system','notes'].map($);
+function selectionWarning() {
+  const labelsChanged=selected.length && captureLabels.some((value,i)=>value!==notes[i].value.trim());
+  return [warning,labelsChanged ? 'Your game or controller label changed after this capture. These labels are your notes; PoorDS4 cannot verify game names.' : ''].filter(Boolean).join(' ');
+}
+function describeCapture(r) {
+  const d=r.data;
+  const slots=r.slots.map((s,i)=>s.source==='Inactive' ? '' : 'Slot '+(i+1)+' '+s.source).filter(Boolean);
+  return [(d.pending_title_id ? 'Pending ' : '')+r.app,
+    d.sessions ? count(d.sessions)+(d.sessions==='1' ? ' session' : ' sessions') : 'Sessions unknown',
+    'PoorDS4 '+d.version+' on PS5 '+r.fw,
+    r.slots.length ? slots.join(', ') || 'No active slots' : 'DS4 reader '+d.reader].join(' · ');
+}
+function copyControls() {
+  const reason=selectionWarning();
+  $('copy').hidden=!!reason;
+  $('copy').disabled=!selected.length || !!pair || !!reason;
+  $('copySaved').hidden=!reason;
+  $('copySaved').disabled=!reason || !!pair;
+  const choice=stopRequested ? '' : 'Take a new capture above or copy these readings. ';
+  show('captureWarning',reason ? reason+' '+choice+'Check that your notes match.' : '');
+}
+function warnBeforeLeaving(event) {
+  event.preventDefault();
+  event.returnValue=true;
+}
 function draft() {
   const fields=notes.map(el=>el.value.trim().replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'));
   const text=fields.map((v,i)=>v && ['Game','Controllers','Runtime','Symptoms'][i]+': '+v).filter(Boolean);
   if (selected.length) {
-    const info=selected.map(r=>'PoorDS4 '+r.data.version+' on PS5 '+r.fw+' · '+r.app+' · '+r.result);
+    const reason=selectionWarning();
+    if (reason) text.unshift('Saved capture. '+reason);
+    const info=selected.map(r=>describeCapture(r)+' · '+r.result);
     text.push([...new Set(info)].join('\n'));
-    if (selected.length===2 && selected.every(r=>r.data.bridge==='active')) text.push(activity(...selected));
+    if (selected.length===2 && !mixed && selected.every(r=>r.data.bridge==='active')) text.push(activity(...selected));
     selected.forEach((r,i)=>{
       const fence='```';
       text.push('<details>\n<summary>Report '+(i+1)+' · '+r.app+' · '+time(r)+'</summary>\n\n'+fence+'text\n'+r.text+fence+'\n</details>');
@@ -312,23 +376,33 @@ function draft() {
   }
   $('draft').value=text.join('\n\n');
   show('success','');
-  $('copy').disabled=!selected.length || !!pair;
+  copyControls();
 }
-notes.forEach(el=>el.addEventListener('input',draft));
-$('copy').onclick=async()=>{
+notes.forEach(el=>el.addEventListener('input',()=>{
+  draft();
+  if (notes.some(field=>field.value.trim())) window.addEventListener('beforeunload',warnBeforeLeaving);
+  else window.removeEventListener('beforeunload',warnBeforeLeaving);
+}));
+function copied() {
+  window.removeEventListener('beforeunload',warnBeforeLeaving);
+  show('success','Copied. Paste the comment into GitHub.');
+}
+$('copy').onclick=$('copySaved').onclick=async()=>{
   const value=$('draft').value;
   try {
     await navigator.clipboard.writeText(value);
-    show('success','Copied. Paste the comment into GitHub.');
+    if (value===$('draft').value) copied();
   } catch {
     // An HTTP page on a LAN may have no Clipboard API.
+    if (value!==$('draft').value || pair) return;
     $('preview').open=true;
     $('draft').focus();
     $('draft').select();
     $('draft').setSelectionRange(0,$('draft').value.length);
-    let copied=false;
-    try { copied=document.execCommand('copy'); } catch {}
-    show('success',copied ? 'Copied. Paste the comment into GitHub.' : 'Comment selected. Choose Copy or press Ctrl+C or ⌘C.');
+    let ok=false;
+    try { ok=document.execCommand('copy'); } catch {}
+    if (ok) copied();
+    else show('success','Comment selected. Choose Copy or press Ctrl+C or ⌘C.');
   }
 };
 $('download').onclick=()=>{
@@ -345,17 +419,24 @@ function controls() {
   const locked=!!action || stopRequested;
   $('stop').disabled=$('diagnostics').disabled=locked || !!pair;
   $('refresh').disabled=locked || !!poll || !!pair;
-  $('capture').disabled=locked || (!pair && (!running || !!poll || !latest));
+  $('capture').disabled=locked || (!pair && (!running || !!poll || !latest || waitingForExit.has(latest.data.state)));
   $('single').disabled=locked || !running || !latest || !!pair;
   $('download').disabled=!running || !latest;
-  $('copy').disabled=!selected.length || !!pair;
+  copyControls();
   show('refreshLabel',poll && !running ? 'Refreshing…' : 'Refresh');
   show('capture',pair ? 'Cancel capture' : 'Capture 10 seconds');
 }
-function finish(message,reports) {
+function finish(message,reports,reason='') {
   pair=null;
   if (reports) {
     selected=reports;
+    captureLabels=notes.slice(0,2).map(el=>el.value.trim());
+    mixed=!!reason;
+    warning=mixed ? 'The capture spans a change. '+reason : '';
+    const summary=reports.map(describeCapture);
+    const captured=r=>new Date(Number(r.data.captured_epoch)*1000).toLocaleString();
+    show('selection',mixed ? reports.map((r,i)=>captured(r)+' · '+summary[i]).join('\n') :
+      'Saved '+reports.map(captured).join(' – ')+' · '+summary[0]);
     draft();
   } else if (selected.length) message+=' The previous selection is unchanged.';
   show('progress',message);
@@ -384,15 +465,30 @@ function accept(r,started) {
   show('linkState','Live status');
   $('linkState').dataset.state='ok';
   render(r,previous);
+  // Keep the warning even if the original title or slot layout returns.
+  if (selected.length && !warning && previous) {
+    const reason=change(previous,r);
+    if (reason) {
+      warning=reason+' These readings are from an earlier test.';
+      draft();
+    }
+  }
   if (!pair) return;
+  if (waitingForExit.has(r.data.state)) {
+    finish('Capture stopped. Choose “Use latest only” to save this status.');
+    return;
+  }
   if (!pair.first) {
     pair.first=r;
     pair.due=started+10000;
-    show('progress','First report saved. Keep the game open for 10 seconds…');
-  } else if (started>=pair.due) {
+    show('progress','First reading taken. Keep this tab open for 10 seconds…');
+  } else {
+    if (!pair.change) pair.change=change(previous,r);
+    if (started<pair.due) return;
     const elapsed=Number(r.data.captured_epoch)-Number(pair.first.data.captured_epoch);
     if (elapsed<9 || elapsed>15) finish('Timing changed. Keep this tab open and try again.');
-    else finish('Two reports ready, '+elapsed+' seconds apart.'+(pair.first.app!==r.app ? ' The game changed.' : ''),[pair.first,r]);
+    else finish(pair.change ? 'The setup changed during capture. Review both readings.' :
+      'Two reports ready, '+elapsed+' seconds apart.',[pair.first,r],pair.change);
   }
 }
 function unavailable(message) {
@@ -405,6 +501,7 @@ function unavailable(message) {
   $('linkState').dataset.state='bad';
   show('headline','Status unavailable');
   show('detail','Checking again every 5 seconds…');
+  show('captureHint',selected.length ? 'Your saved readings and notes are still available.' : 'Wait for live status to return before capturing.');
 }
 async function refresh() {
   if (poll || action || stopRequested) return;
@@ -451,9 +548,9 @@ function acceptedStop() {
   show('linkState','Updates paused');
   $('linkState').dataset.state='';
   show('headline','Stop requested');
-  show('detail','Check your TV for confirmation. Send PoorDS4.elf again to restart.');
+  show('detail','Check the PoorDS4 stopped notification for confirmation. Send PoorDS4.elf again to restart.');
   show('captureHint',selected.length ? 'You can still edit and copy your captured test here.' : 'Start PoorDS4 again to capture a test.');
-  show('stopResult','Stop requested. Check your TV for confirmation before sending PoorDS4.elf again.');
+  show('stopResult','Stop requested. Check the PoorDS4 stopped notification before sending PoorDS4.elf again.');
   $('stopResult').focus();
 }
 async function requestAction(name) {
@@ -473,19 +570,19 @@ async function requestAction(name) {
   const timeout=setTimeout(()=>controller.abort(),8000);
   try {
     const response=await fetch('/api/'+name,{
-      method:'POST',credentials:'omit',cache:'no-store',redirect:'error',mode:'same-origin',
+      method:'POST',credentials:'omit',cache:'no-store',redirect:'error',mode:'same-origin',referrerPolicy:'same-origin',
       headers:{'X-PoorDS4-Action':name},signal:controller.signal
     });
     if (stopping && response.status===202) acceptedStop();
     else if (!stopping && response.status===200) show(result,'Diagnostics saved on your PS5. Share only PoorDS4-report.txt.');
     else {
       $(result).dataset.state='bad';
-      show(result,stopping ? 'PoorDS4 did not accept the stop request. Check the TV and refresh the status.' :
+      show(result,stopping ? 'PoorDS4 did not accept the stop request. Check the PoorDS4 notification and refresh the status.' :
         'Could not save diagnostics. Check PoorDS4 on your PS5 and try again.');
     }
   } catch {
     $(result).dataset.state='bad';
-    show(result,stopping ? 'No response from the PS5. Check your TV to see if PoorDS4 stopped.' :
+    show(result,stopping ? 'No response from the PS5. Check for the PoorDS4 stopped notification.' :
       'Save unconfirmed. Check /data/poords4/ on your PS5.');
   } finally {
     clearTimeout(timeout);

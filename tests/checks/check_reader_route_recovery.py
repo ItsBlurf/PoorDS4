@@ -33,6 +33,12 @@ program=r'''
 #include "wireless_ds4.h"
 #include "pad_types.h"
 #define __PROSPERO__ 1
+#define GAME_BRIDGE_RESET_FILE "modeled-reset"
+#define F_OK 0
+/* This fixture exercises slot rebinding; reset-file events are covered by
+ * test_controller_recovery without touching host or console files. */
+#define access(path, mode) (-1)
+#define unlink(path) (-1)
 '''+types+obj+r'''
 static int32_t g_reader_users[4],game_users[4];
 static uint32_t eligible[4],table_native[4];

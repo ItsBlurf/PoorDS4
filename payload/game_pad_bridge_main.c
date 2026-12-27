@@ -2095,7 +2095,22 @@ wait_for_game_bridge_ready(pid_t game_pid, intptr_t bridge_args)
     return -1;
 }
 
-static void
+static int
+waiting_reader_refresh_requested(void)
+{
+    if (access(GAME_BRIDGE_RESET_FILE, F_OK) == 0 &&
+        unlink(GAME_BRIDGE_RESET_FILE) == 0)
+        return 1;
+    if (g_reader_pid <= 1 || !g_reader_args || !process_alive(g_reader_pid))
+        return 0;
+    PoorDS4RemoteReaderStatus reader;
+    memset(&reader, 0, sizeof(reader));
+    return wireless_ds4_remote_reader_status(g_reader_pid, g_reader_args, &reader) == 0 &&
+        reader.owner_pid == getpid() && reader.ready == 1 && !reader.stop &&
+        reader.reset_requested != 0;
+}
+
+static int
 wait_for_game_exit_or_stop(pid_t game_pid, const char *state,
                            unsigned sessions,
                            unsigned long long output_frames)
@@ -2105,12 +2120,21 @@ wait_for_game_exit_or_stop(pid_t game_pid, const char *state,
                     !strcmp(state, "recovery_incomplete");
     if (uncertain) g_unconfirmed_game = game_pid;
     while (!lifecycle_should_stop() && process_alive(game_pid)) {
+        /* A skipped launch has no retained bridge. A fresh controller
+         * request may restart its bounded setup budget. Uncertain cleanup
+         * still requires the old application to exit before another try. */
+        if (!uncertain && !strcmp(state, "game_skipped") &&
+            waiting_reader_refresh_requested()) {
+            poords4_log("[PoorDS4] controller refresh while game setup is waiting\n");
+            return 1;
+        }
         write_supervisor_state(
             state, game_pid, sessions, output_frames, 0);
         if (sleep_interruptible(500000) != 0)
             break;
     }
     if (uncertain && !process_alive(game_pid)) g_unconfirmed_game = -1;
+    return 0;
 }
 
 static void
@@ -2284,6 +2308,11 @@ recover_wireless_reader_in_place(
             return -3;
         if (!process_alive(game_pid))
             return -2;
+        if (access(GAME_BRIDGE_RESET_FILE, F_OK) == 0 &&
+            unlink(GAME_BRIDGE_RESET_FILE) == 0) {
+            poords4_log("[PoorDS4] reset requested via file during reader recovery\n");
+            return -4;
+        }
         if (wireless_ds4_game_bridge_update(
                 game_pid, bridge_args, &neutral, sizeof(neutral)) != 0)
             return -1;
@@ -2750,9 +2779,10 @@ main(void)
                     poords4_log("%s\n", g_skipped_report.summary);
                     game_bridge_notify(g_skipped_report.notice);
                 }
-                wait_for_game_exit_or_stop(
+                if (wait_for_game_exit_or_stop(
                     game_pid, "game_skipped", sessions,
-                    total_output_frames);
+                    total_output_frames))
+                    reader_restart_required = 1;
                 g_skipped_report = (SkippedReport){0};
                 retry_pid = -1;
                 install_retries = 0;
@@ -2921,7 +2951,14 @@ main(void)
                         "[PoorDS4] recovery reset bridge cleanup=%s result=%d\n",
                         reset_cleanup_mode ? reset_cleanup_mode : "unknown",
                         reset_cleanup);
-                    end_reason = SESSION_END_RESET_REQUESTED;
+                    if (process_alive(game_pid) && reset_cleanup != 0)
+                        end_reason = SESSION_END_CLEANUP_FAILED;
+                    else if (!process_alive(game_pid))
+                        end_reason = SESSION_END_GAME_EXITED;
+                    else if (lifecycle_should_stop())
+                        end_reason = SESSION_END_LIFECYCLE;
+                    else
+                        end_reason = SESSION_END_RESET_REQUESTED;
                     break;
                 }
             }
